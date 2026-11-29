@@ -21,7 +21,7 @@ class PsyLibraryRepository(
 	private val api: ApiClient,
 	private val preferencesRepository: PreferencesRepository,
 ) {
-	data class StoredOptions(val sort: PsyLibrarySort, val order: SortOrder, val filter: PsyLibraryFilter)
+	data class StoredOptions(val sort: PsyLibrarySort, val order: SortOrder, val filter: PsyLibraryFilter, val view: PsyLibraryView = PsyLibraryView.LIST)
 
 	private suspend fun libraryPreferences(view: UUID): LibraryPreferences? {
 		val displayId = api.userLibraryApi.getItem(itemId = view).content.displayPreferencesId ?: return null
@@ -41,6 +41,7 @@ class PsyLibraryRepository(
 				played = playedFromStored(prefs[playedFilterPreference], prefs[LibraryPreferences.filterUnwatchedOnly]),
 				favoritesOnly = prefs[LibraryPreferences.filterFavoritesOnly],
 			),
+			view = viewFromStored(prefs[viewPreference], level),
 		)
 	}
 
@@ -52,6 +53,7 @@ class PsyLibraryRepository(
 		prefs[LibraryPreferences.filterUnwatchedOnly] = options.filter.played == false
 		prefs[LibraryPreferences.filterFavoritesOnly] = options.filter.favoritesOnly
 		prefs[playedFilterPreference] = playedToStored(options.filter.played)
+		prefs[viewPreference] = options.view.name
 		prefs.commit()
 	}
 
@@ -101,6 +103,9 @@ class PsyLibraryRepository(
 
 /** Own key next to upstream's library preferences: "all", "unwatched" or "watched". */
 private val playedFilterPreference = stringPreference("PsyFilterPlayed", "")
+
+/** Own key: the Estuary view of the library ("WALL", "SHIFT" …). */
+private val viewPreference = stringPreference("PsyView", "")
 
 /** Library view whose preferences hold the options; null for levels with a fixed order. */
 fun PsyLibraryLevel.viewId(): UUID? = when (this) {

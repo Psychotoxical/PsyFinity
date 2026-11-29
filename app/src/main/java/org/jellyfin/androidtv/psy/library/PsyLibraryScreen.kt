@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -152,6 +153,9 @@ fun PsyLibraryScreen(
 	var focused by remember { mutableIntStateOf(viewModel.focusedIndex) }
 	val focusedLine = lines.getOrNull(focused)
 	val listState = rememberLazyListState(initialFirstVisibleItemIndex = (viewModel.focusedIndex - 5).coerceAtLeast(0))
+	val currentView by viewModel.view.collectAsState()
+	// Grids (Wall, InfoWall, Banner) have their own scroll state; lists and rows share listState.
+	val gridState = rememberLazyGridState(initialFirstVisibleItemIndex = viewModel.focusedIndex)
 	val rowFocus = remember { mutableMapOf<Int, FocusRequester>() }
 	fun requester(index: Int) = rowFocus.getOrPut(index) { FocusRequester() }
 	val root = remember(lines.size) { if (level is PsyLibraryLevel.Files) libraryRoot(lines.mapNotNull { it.item.path }) else null }
@@ -165,8 +169,13 @@ fun PsyLibraryScreen(
 		// While the side menu is open the focus stays there, even when a changed sort reloads the list.
 		if (lines.isEmpty() || !windowFocused || optionsOpen) return@LaunchedEffect
 		val index = viewModel.restoreIndex().coerceIn(0, lines.size - 1)
-		val shown = listState.layoutInfo.visibleItemsInfo.let { if (it.isEmpty()) IntRange.EMPTY else it.first().index..it.last().index }
-		restoreScrollTarget(index, shown)?.let { listState.scrollToItem(it) }
+		if (currentView.columns > 1) {
+			val shown = gridState.layoutInfo.visibleItemsInfo.let { if (it.isEmpty()) IntRange.EMPTY else it.first().index..it.last().index }
+			if (index !in shown) gridState.scrollToItem(index)
+		} else {
+			val shown = listState.layoutInfo.visibleItemsInfo.let { if (it.isEmpty()) IntRange.EMPTY else it.first().index..it.last().index }
+			restoreScrollTarget(index, shown)?.let { listState.scrollToItem(if (currentView.row) index else it) }
+		}
 		withFrameNanos { }
 		runCatching { requester(index).requestFocus() }
 		// From now on the live focus counts: a dialog closing (window focus) must not jump back.
@@ -210,9 +219,9 @@ fun PsyLibraryScreen(
 		}
 	}
 
-	fun onKey(event: androidx.compose.ui.input.key.KeyEvent, line: PsyLibraryLine): Boolean {
-		// Left from the list opens the side menu (Estuary); there is nothing to the left of the list otherwise.
-		if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft) {
+	fun onKey(event: androidx.compose.ui.input.key.KeyEvent, index: Int, line: PsyLibraryLine): Boolean {
+		// Left opens the side menu (Estuary) where nothing lies to the left: from a list, a grid's first column, a row's first item.
+		if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft && leftOpensOptions(currentView, index)) {
 			optionsOpen = true
 			return true
 		}
@@ -233,14 +242,35 @@ fun PsyLibraryScreen(
 			modifier = Modifier.clearAndSetSemantics { },
 			title = libraryCrumb(level, label, parentName, viewModel.sort),
 			subtitle = when {
-				ready != null -> listOfNotNull(sortCaption(level, viewModel.sort), filterCaption(viewModel.filter), "${focused + 1} / ${ready.total}").joinToString(" · ")
+				ready != null -> listOfNotNull(sortCaption(level, viewModel.sort), filterCaption(viewModel.filter), "Ansicht: ${currentView.label}".takeIf { currentView != PsyLibraryView.LIST }, "${focused + 1} / ${ready.total}").joinToString(" · ")
 				// An empty list says why: which sort and filter are active.
 				state == PsyLibraryState.Empty -> listOfNotNull(sortCaption(level, viewModel.sort), filterCaption(viewModel.filter), "0 Einträge").joinToString(" · ")
 				else -> null
 			},
 		)
 
-		Row(
+		if (currentView != PsyLibraryView.LIST && ready != null) {
+			PsyLibraryViewContent(
+				view = currentView,
+				level = level,
+				lines = lines,
+				focused = focused,
+				shown = details?.takeIf { it.id == focusedLine?.item?.id } ?: focusedLine?.item,
+				listState = listState,
+				gridState = gridState,
+				actions = PsyViewActions(
+					requester = ::requester,
+					onFocus = { index ->
+						focused = index
+						viewModel.focus(index)
+					},
+					onClick = ::open,
+					onLongClick = { contextItem = it },
+					onKey = ::onKey,
+				),
+				modifier = Modifier.fillMaxSize().padding(top = 65.dp, bottom = 50.dp),
+			)
+		} else Row(
 			modifier = Modifier
 				.fillMaxSize()
 				.padding(top = 65.dp, bottom = 50.dp),
@@ -330,7 +360,7 @@ fun PsyLibraryScreen(
 								modifier = Modifier
 									.fillMaxWidth()
 									.focusRequester(requester(index))
-									.onPreviewKeyEvent { onKey(it, line) },
+									.onPreviewKeyEvent { onKey(it, index, line) },
 								leading = { isFocused -> PsyLineMark(line, isFocused, playing = line.item.id == playingId) },
 								trailing = { isFocused ->
 									line.trailing?.let {
@@ -390,6 +420,8 @@ fun PsyLibraryScreen(
 				optionsOpen = false
 				navigationRepository.navigate(Destinations.psySearch())
 			},
+			view = currentView.takeIf { viewOptions(level).size > 1 },
+			onView = { viewModel.setView(nextView(currentView, level)) },
 			onArea = nextArea(level)?.let { next ->
 				{
 					optionsOpen = false
@@ -416,6 +448,10 @@ fun PsyLibraryScreen(
 		) {
 			Image(imageVector = PsyIcons.menu, contentDescription = null, colorFilter = ColorFilter.tint(PsyColors.mauve), modifier = Modifier.size(15.dp))
 			Text("Optionen", color = PsyColors.subtext0, fontSize = 13.sp)
+			// Wall shows posters only: the focused title sits in the bar (design 17).
+			if (currentView == PsyLibraryView.WALL) focusedLine?.let {
+				Text(it.title, color = PsyColors.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 20.dp))
+			}
 			Spacer(Modifier.weight(1f))
 			val flagSource = details?.takeIf { it.id == focusedLine?.item?.id }
 			if (level is PsyLibraryLevel.Person) {
