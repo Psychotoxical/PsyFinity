@@ -15,6 +15,8 @@ include(":preference")
 
 pluginManagement {
 	repositories {
+		// Google's copy of Maven Central: GitHub runners get 429 or broken downloads from Maven Central at busy times.
+		maven("https://maven-central.storage-download.googleapis.com/maven2/")
 		gradlePluginPortal()
 		mavenCentral()
 		google()
@@ -23,6 +25,8 @@ pluginManagement {
 
 dependencyResolutionManagement {
 	repositories {
+		// Google's copy of Maven Central: GitHub runners get 429 or broken downloads from Maven Central at busy times.
+		maven("https://maven-central.storage-download.googleapis.com/maven2/")
 		mavenCentral()
 		google()
 
