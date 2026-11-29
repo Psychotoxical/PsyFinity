@@ -21,6 +21,9 @@ sealed interface PsyLibraryLevel {
 	data class Episodes(val series: UUID, val season: UUID) : PsyLibraryLevel
 	data class Files(val view: UUID) : PsyLibraryLevel
 
+	/** One folder of a file library as it lies on disk; [folder] == [view] is the library root. */
+	data class Folder(val view: UUID, val folder: UUID) : PsyLibraryLevel
+
 	/** Everything in the collection with this person (actor page): movies and series, newest first. */
 	data class Person(val person: UUID) : PsyLibraryLevel
 
@@ -52,7 +55,7 @@ sealed interface PsyLibraryLevel {
 	data class PlaylistTracks(val playlist: UUID) : PsyLibraryLevel
 }
 
-enum class PsyLineKind { MOVIE, COLLECTION, SERIES, SEASON, EPISODE, FILE, ARTIST, ALBUM, TRACK, GENRE, PLAYLIST }
+enum class PsyLineKind { MOVIE, COLLECTION, SERIES, SEASON, EPISODE, FILE, ARTIST, ALBUM, TRACK, GENRE, PLAYLIST, FOLDER }
 
 data class PsyLibraryLine(
 	val item: BaseItemDto,
@@ -100,6 +103,7 @@ private val fileKinds = listOf(BaseItemKind.VIDEO, BaseItemKind.MOVIE, BaseItemK
 fun libraryLine(item: BaseItemDto, level: PsyLibraryLevel): PsyLibraryLine {
 	val kind = when {
 		level is PsyLibraryLevel.Files -> PsyLineKind.FILE
+		level is PsyLibraryLevel.Folder -> if (item.isFolder == true || item.type == BaseItemKind.FOLDER) PsyLineKind.FOLDER else PsyLineKind.FILE
 		item.type == BaseItemKind.MUSIC_ARTIST -> PsyLineKind.ARTIST
 		item.type == BaseItemKind.MUSIC_ALBUM -> PsyLineKind.ALBUM
 		item.type == BaseItemKind.AUDIO -> PsyLineKind.TRACK
@@ -129,6 +133,7 @@ fun libraryLine(item: BaseItemDto, level: PsyLibraryLevel): PsyLibraryLine {
 		PsyLineKind.ALBUM -> if (level is PsyLibraryLevel.Albums || level is PsyLibraryLevel.GenreAlbums) item.albumArtist else item.productionYear?.toString()
 		PsyLineKind.GENRE -> item.albumCount?.takeIf { it > 0 }?.let { if (it == 1) "1 Album" else "$it Alben" }
 		PsyLineKind.PLAYLIST -> item.childCount?.takeIf { it > 0 }?.let { if (it == 1) "1 Titel" else "$it Titel" }
+		PsyLineKind.FOLDER -> item.childCount?.takeIf { it > 0 }?.let { if (it == 1) "1 Eintrag" else "$it Einträge" }
 	}
 	return PsyLibraryLine(
 		item = item,
@@ -195,6 +200,7 @@ fun libraryQuery(
 		is PsyLibraryLevel.Albums -> Query(level.view, listOf(BaseItemKind.MUSIC_ALBUM), null, withNameTiebreak(sort.sortBy), order)
 		is PsyLibraryLevel.Songs -> Query(level.view, listOf(BaseItemKind.AUDIO), null, withNameTiebreak(sort.sortBy), order)
 		is PsyLibraryLevel.GenreAlbums -> return genreAlbumsQuery(level, startIndex, limit)
+		is PsyLibraryLevel.Folder -> return folderQuery(level.folder, startIndex, limit)
 		is PsyLibraryLevel.Playlists -> return playlistsQuery(startIndex, limit)
 		is PsyLibraryLevel.PlaylistTracks -> return playlistTracksQuery(level.playlist, startIndex, limit)
 		is PsyLibraryLevel.Seasons, is PsyLibraryLevel.Episodes, is PsyLibraryLevel.Artists, is PsyLibraryLevel.Genres -> return null
@@ -256,6 +262,18 @@ private fun genreAlbumsQuery(level: PsyLibraryLevel.GenreAlbums, startIndex: Int
 	recursive = true,
 	sortBy = listOf(ItemSortBy.SORT_NAME),
 	sortOrder = listOf(SortOrder.ASCENDING),
+	fields = psyLibraryFields,
+	startIndex = startIndex,
+	limit = limit,
+	enableTotalRecordCount = true,
+)
+
+/** The folder's own items (subfolders and files), folders first, then by name. */
+private fun folderQuery(folder: UUID, startIndex: Int, limit: Int) = GetItemsRequest(
+	parentId = folder,
+	recursive = false,
+	sortBy = listOf(ItemSortBy.IS_FOLDER, ItemSortBy.SORT_NAME),
+	sortOrder = listOf(SortOrder.DESCENDING, SortOrder.ASCENDING),
 	fields = psyLibraryFields,
 	startIndex = startIndex,
 	limit = limit,

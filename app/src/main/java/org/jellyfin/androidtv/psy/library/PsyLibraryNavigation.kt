@@ -30,6 +30,7 @@ fun childLevel(line: PsyLibraryLine, parent: PsyLibraryLevel): PsyLibraryLevel? 
 	PsyLineKind.ALBUM -> PsyLibraryLevel.AlbumTracks(line.item.id)
 	PsyLineKind.GENRE -> (parent as? PsyLibraryLevel.Genres)?.let { PsyLibraryLevel.GenreAlbums(it.view, line.item.id) }
 	PsyLineKind.PLAYLIST -> PsyLibraryLevel.PlaylistTracks(line.item.id)
+	PsyLineKind.FOLDER -> (parent as? PsyLibraryLevel.Folder)?.let { PsyLibraryLevel.Folder(it.view, line.item.id) }
 	PsyLineKind.SERIES -> PsyLibraryLevel.Seasons(line.item.id)
 	PsyLineKind.SEASON -> {
 		val series = line.item.seriesId ?: (parent as? PsyLibraryLevel.Seasons)?.series
@@ -46,6 +47,7 @@ fun encodeLevel(level: PsyLibraryLevel): String = when (level) {
 	is PsyLibraryLevel.Seasons -> "seasons:${level.series}"
 	is PsyLibraryLevel.Episodes -> "episodes:${level.series}:${level.season}"
 	is PsyLibraryLevel.Files -> "files:${level.view}"
+	is PsyLibraryLevel.Folder -> "folder:${level.view}:${level.folder}"
 	is PsyLibraryLevel.Person -> "person:${level.person}"
 	is PsyLibraryLevel.Artists -> "artists:${level.view}"
 	is PsyLibraryLevel.ArtistAlbums -> "artistalbums:${level.artist}"
@@ -68,6 +70,7 @@ fun decodeLevel(value: String): PsyLibraryLevel? = runCatching {
 		"seasons" -> PsyLibraryLevel.Seasons(id)
 		"episodes" -> PsyLibraryLevel.Episodes(id, UUID.fromString(parts[2]))
 		"files" -> PsyLibraryLevel.Files(id)
+		"folder" -> PsyLibraryLevel.Folder(id, UUID.fromString(parts[2]))
 		"person" -> PsyLibraryLevel.Person(id)
 		"artists" -> PsyLibraryLevel.Artists(id)
 		"artistalbums" -> PsyLibraryLevel.ArtistAlbums(id)
@@ -83,21 +86,25 @@ fun decodeLevel(value: String): PsyLibraryLevel? = runCatching {
 }.getOrNull()
 
 /** Next area of a music library in the side menu (Interpreten → Alben → Titel → Genres → Wiedergabelisten); null below the top level. */
-fun nextMusicArea(level: PsyLibraryLevel): PsyLibraryLevel? = when (level) {
+fun nextArea(level: PsyLibraryLevel): PsyLibraryLevel? = when (level) {
 	is PsyLibraryLevel.Artists -> PsyLibraryLevel.Albums(level.view)
 	is PsyLibraryLevel.Albums -> PsyLibraryLevel.Songs(level.view)
 	is PsyLibraryLevel.Songs -> PsyLibraryLevel.Genres(level.view)
 	is PsyLibraryLevel.Genres -> PsyLibraryLevel.Playlists(level.view)
 	is PsyLibraryLevel.Playlists -> PsyLibraryLevel.Artists(level.view)
+	is PsyLibraryLevel.Files -> PsyLibraryLevel.Folder(level.view, level.view)
+	is PsyLibraryLevel.Folder -> if (level.folder == level.view) PsyLibraryLevel.Files(level.view) else null
 	else -> null
 }
 
-fun musicAreaLabel(level: PsyLibraryLevel): String? = when (level) {
+fun areaLabel(level: PsyLibraryLevel): String? = when (level) {
 	is PsyLibraryLevel.Artists -> "Interpreten"
 	is PsyLibraryLevel.Albums -> "Alben"
 	is PsyLibraryLevel.Songs -> "Titel"
 	is PsyLibraryLevel.Genres -> "Genres"
 	is PsyLibraryLevel.Playlists -> "Wiedergabelisten"
+	is PsyLibraryLevel.Files -> "Alle Dateien"
+	is PsyLibraryLevel.Folder -> if (level.folder == level.view) "Ordner" else null
 	else -> null
 }
 
