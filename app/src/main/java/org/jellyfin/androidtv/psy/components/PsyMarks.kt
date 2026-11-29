@@ -29,7 +29,7 @@ import org.jellyfin.androidtv.psy.theme.PsyType
 import org.jellyfin.androidtv.ui.base.Text
 import org.koin.compose.koinInject
 
-/** Wordmarks drawn in entwurf/flags/psyfinity-wordmarks.vectorcraft, by [PsyMark.drawable]. Listed here so resource shrinking keeps them. */
+/** Wordmarks drawn in tools/flags/psyfinity-wordmarks.vectorcraft, by [PsyMark.drawable]. Listed here so resource shrinking keeps them. */
 private val wordmarks = mapOf(
 	"audio_aac" to R.drawable.psy_flag_audio_aac,
 	"audio_ac3" to R.drawable.psy_flag_audio_ac3,
