@@ -164,9 +164,9 @@ fun textChunks(text: String, max: Int = 300): List<String> = text.split('\n')
 	}
 
 /** Plot auto scroll (Estuary-like): pause at the top, slow scroll to the end, pause, back to the top. */
-const val AUTO_SCROLL_PAUSE_MS = 4_000L
-private const val AUTO_SCROLL_DP_PER_SECOND = 12f
-private const val AUTO_SCROLL_MIN_MS = 1_500
+const val AUTO_SCROLL_PAUSE_MS = 8_000L
+private const val AUTO_SCROLL_DP_PER_SECOND = 8f
+private const val AUTO_SCROLL_MIN_MS = 2_500
 
 
 /** Time for scrolling [distancePx] at a calm constant speed; 0 when the text fits. */

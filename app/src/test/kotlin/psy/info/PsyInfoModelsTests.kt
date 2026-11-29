@@ -142,10 +142,12 @@ class PsyInfoModelsTests : FunSpec({
 
 	test("auto scroll: nothing to do when the text fits, otherwise a slow constant speed") {
 		autoScrollDurationMs(distancePx = 0, density = 2f) shouldBe 0
-		// 120 dp at 12 dp per second
-		autoScrollDurationMs(distancePx = 240, density = 2f) shouldBe 10_000
+		// 120 dp at 8 dp per second
+		autoScrollDurationMs(distancePx = 240, density = 2f) shouldBe 15_000
 		// very short overflow still moves calmly, not in a jerk
-		autoScrollDurationMs(distancePx = 4, density = 2f) shouldBe 1_500
+		autoScrollDurationMs(distancePx = 4, density = 2f) shouldBe 2_500
+		// time to read the start before the text moves
+		AUTO_SCROLL_PAUSE_MS shouldBe 8_000L
 	}
 
 	test("media details list every stream by kind") {
