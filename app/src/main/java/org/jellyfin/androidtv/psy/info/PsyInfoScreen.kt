@@ -154,7 +154,16 @@ fun PsyInfoScreen(viewModel: PsyInfoViewModel, itemId: UUID) {
 				runCatching { retry.requestFocus() }
 			}
 		}
-		is PsyInfoState.Ready -> PsyInfoContent(viewModel, current.item, current.collection)
+		is PsyInfoState.Ready -> {
+			// Opened by id from elsewhere (channels, search, remote): series, collections, people and unsupported
+			// kinds go on to their own page instead, replacing this one so Back returns to where the user came from.
+			if (infoTarget(current.item) is PsyInfoTarget.Info) {
+				PsyInfoContent(viewModel, current.item, current.collection)
+			} else {
+				val navigationRepository = koinInject<NavigationRepository>()
+				LaunchedEffect(current.item.id) { navigationRepository.navigate(Destinations.psyOpen(current.item), replace = true) }
+			}
+		}
 	}
 }
 

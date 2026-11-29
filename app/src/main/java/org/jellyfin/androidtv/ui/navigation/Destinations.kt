@@ -56,12 +56,18 @@ object Destinations {
 	fun psyOpen(item: BaseItemDto) = when (val target = infoTarget(item)) {
 		is PsyInfoTarget.Info -> psyInfo(target.item)
 		is PsyInfoTarget.List -> psyLibrary(target.level, target.label, target.parentName)
+		is PsyInfoTarget.Upstream -> upstreamItemDetails(target.item)
 	}
 
 	/** Psy search in the list layout. */
-	val psySearch = fragmentDestination<PsySearchFragment>()
+	fun psySearch(query: String? = null) = fragmentDestination<PsySearchFragment> {
+		putString(PsySearchFragment.ARG_QUERY, query)
+	}
 
-	fun search(query: String? = null) = fragmentDestination<SearchFragment> {
+	/** PsyFinity: all searches (toolbar, Google TV search intent) use the Psy search. */
+	fun search(query: String? = null) = psySearch(query)
+
+	fun upstreamSearch(query: String? = null) = fragmentDestination<SearchFragment> {
 		putString(SearchFragment.EXTRA_QUERY, query)
 	}
 
@@ -109,7 +115,12 @@ object Destinations {
 		}
 
 	// Item details
-	fun itemDetails(item: UUID) = fragmentDestination<FullDetailsFragment> {
+	// PsyFinity: every upstream path to the details page (channels, Watch Next, global search, remote control,
+	// menus) lands on the Psy info page, which forwards series, collections, people and unsupported kinds.
+	fun itemDetails(item: UUID) = psyInfo(item)
+
+	/** The upstream details page, for kinds PsyFinity has no page for (music, live TV, photos). */
+	fun upstreamItemDetails(item: UUID) = fragmentDestination<FullDetailsFragment> {
 		putString("ItemId", item.toString())
 	}
 

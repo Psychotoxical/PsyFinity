@@ -9,11 +9,13 @@ import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.util.PlaybackHelper
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.itemsApi
+import org.jellyfin.sdk.api.client.extensions.tvShowsApi
+import org.jellyfin.androidtv.util.playFirstUnwatchedItem
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.UpdateUserItemDataDto
 
-enum class PsyContextAction { RESUME, PLAY, FROM_START, DETAILS, MARK_PLAYED, MARK_UNPLAYED, FAVORITE_ADD, FAVORITE_REMOVE, REMOVE_FROM_CONTINUE }
+enum class PsyContextAction { RESUME, PLAY, FROM_START, NEXT_UP, FIRST_UNWATCHED, SHUFFLE, DETAILS, MARK_PLAYED, MARK_UNPLAYED, FAVORITE_ADD, FAVORITE_REMOVE, REMOVE_FROM_CONTINUE }
 
 private val containerKinds = setOf(BaseItemKind.SERIES, BaseItemKind.SEASON, BaseItemKind.BOX_SET)
 
@@ -25,7 +27,11 @@ fun contextActions(item: BaseItemDto, inContinueList: Boolean, isFile: Boolean =
 		add(PsyContextAction.RESUME)
 		add(PsyContextAction.FROM_START)
 	} else {
+		if (item.type == BaseItemKind.SERIES) add(PsyContextAction.NEXT_UP)
 		add(PsyContextAction.PLAY)
+		// As the upstream play menu for series, seasons and collections (KeyProcessor.createPlayMenu).
+		if (item.type == BaseItemKind.SERIES || item.type == BaseItemKind.SEASON) add(PsyContextAction.FIRST_UNWATCHED)
+		if (item.type in containerKinds) add(PsyContextAction.SHUFFLE)
 	}
 	// Files have no info page; on the info page itself "Informationen" would open the same page again.
 	if (!isFile && withDetails) add(PsyContextAction.DETAILS)
@@ -38,6 +44,9 @@ fun contextLabel(action: PsyContextAction, positionTicks: Long): String = when (
 	PsyContextAction.RESUME -> "Fortsetzen ab ${clock(positionTicks)}"
 	PsyContextAction.PLAY -> "Abspielen"
 	PsyContextAction.FROM_START -> "Von vorn abspielen"
+	PsyContextAction.NEXT_UP -> "Nächste Folge abspielen"
+	PsyContextAction.FIRST_UNWATCHED -> "Erste ungesehene Folge"
+	PsyContextAction.SHUFFLE -> "Zufällig abspielen"
 	PsyContextAction.DETAILS -> "Informationen"
 	PsyContextAction.MARK_PLAYED -> "Als gesehen markieren"
 	PsyContextAction.MARK_UNPLAYED -> "Als ungesehen markieren"
@@ -66,6 +75,23 @@ class PsyContextActionRunner(
 		}
 		PsyContextAction.FROM_START -> {
 			playbackHelper.retrieveAndPlay(listOf(item.id), false, 0L, null, context)
+			false
+		}
+		PsyContextAction.NEXT_UP -> {
+			// The episode Jellyfin suggests next (resume point included), as "Weiterschauen" on the home screen.
+			val next = withContext(Dispatchers.IO) {
+				api.tvShowsApi.getNextUp(seriesId = item.id, limit = 1).content.items.firstOrNull()
+			}
+			if (next != null) playbackHelper.retrieveAndPlay(listOf(next.id), false, null, null, context)
+			else playbackHelper.retrieveAndPlay(item.id, false, context)
+			false
+		}
+		PsyContextAction.FIRST_UNWATCHED -> {
+			(context as? androidx.fragment.app.FragmentActivity)?.playFirstUnwatchedItem(item.id)
+			false
+		}
+		PsyContextAction.SHUFFLE -> {
+			playbackHelper.retrieveAndPlay(item.id, true, context)
 			false
 		}
 		PsyContextAction.DETAILS -> {

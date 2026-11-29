@@ -6,6 +6,7 @@ import org.jellyfin.androidtv.psy.home.PsyMenuEntry
 import org.jellyfin.androidtv.psy.home.PsyMenuKind
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.CollectionType
 import java.util.UUID
 
 class PsyLibraryNavigationTests : FunSpec({
@@ -53,4 +54,13 @@ class PsyLibraryNavigationTests : FunSpec({
 		libraryRoot(emptyList()) shouldBe null
 	}
 
+	test("a library opened from Google TV: movies, shows and other libraries get the Psy list, music and live tv stay upstream") {
+		fun view(type: CollectionType?) = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.COLLECTION_FOLDER, name = "Bibliothek A", collectionType = type)
+		view(CollectionType.MOVIES).let { userViewLevel(it) shouldBe PsyLibraryLevel.Movies(it.id) }
+		view(CollectionType.TVSHOWS).let { userViewLevel(it) shouldBe PsyLibraryLevel.Shows(it.id) }
+		view(CollectionType.MUSICVIDEOS).let { userViewLevel(it) shouldBe PsyLibraryLevel.Files(it.id) }
+		view(null).let { userViewLevel(it) shouldBe PsyLibraryLevel.Files(it.id) }
+		userViewLevel(view(CollectionType.MUSIC)) shouldBe null
+		userViewLevel(view(CollectionType.LIVETV)) shouldBe null
+	}
 })

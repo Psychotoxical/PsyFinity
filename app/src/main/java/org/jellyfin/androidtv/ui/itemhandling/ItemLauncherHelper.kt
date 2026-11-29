@@ -31,7 +31,13 @@ object ItemLauncherHelper {
 		}
 	}
 
-	suspend fun getUserViewDestination(item: BaseItemDto): Destination.Fragment = when (item.collectionType) {
+	suspend fun getUserViewDestination(item: BaseItemDto): Destination.Fragment {
+		// PsyFinity: movie, show and other libraries open the Psy list; music and live TV stay upstream for now.
+		org.jellyfin.androidtv.psy.library.userViewLevel(item)?.let { return Destinations.psyLibrary(it, item.name.orEmpty()) }
+		return upstreamUserViewDestination(item)
+	}
+
+	private suspend fun upstreamUserViewDestination(item: BaseItemDto): Destination.Fragment = when (item.collectionType) {
 		CollectionType.MOVIES, CollectionType.TVSHOWS -> {
 			val preferencesRepository by KoinJavaComponent.inject<PreferencesRepository>(PreferencesRepository::class.java)
 			val preferences = preferencesRepository.loadLibraryPreferences(requireNotNull(item.displayPreferencesId))

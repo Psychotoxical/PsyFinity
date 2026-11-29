@@ -334,7 +334,7 @@ fun PsyLibraryScreen(
 			},
 			onSearch = {
 				optionsOpen = false
-				navigationRepository.navigate(Destinations.psySearch)
+				navigationRepository.navigate(Destinations.psySearch())
 			},
 			onClose = {
 				optionsOpen = false

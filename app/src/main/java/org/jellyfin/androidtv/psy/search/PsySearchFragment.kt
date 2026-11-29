@@ -9,7 +9,20 @@ import org.koin.androidx.viewmodel.ext.android.viewModel
 
 /** Search in the list layout: field on top, hits grouped by movies, series, episodes, people and concerts. */
 class PsySearchFragment : Fragment() {
+	companion object {
+		const val ARG_QUERY = "psy_query"
+	}
+
 	private val viewModel by viewModel<PsySearchViewModel>()
+
+	override fun onCreate(savedInstanceState: Bundle?) {
+		super.onCreate(savedInstanceState)
+		// Search started from outside (Google TV search, voice): start with that term.
+		arguments?.getString(ARG_QUERY)?.takeIf { it.isNotBlank() && viewModel.term.value.isEmpty() }?.let {
+			viewModel.focusFirstHit = true
+			viewModel.setTerm(it)
+		}
+	}
 
 	override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?) = content {
 		PsySearchScreen(viewModel = viewModel)

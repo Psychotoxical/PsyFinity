@@ -2,6 +2,8 @@ package org.jellyfin.androidtv.psy.library
 
 import org.jellyfin.androidtv.psy.home.PsyMenuEntry
 import org.jellyfin.androidtv.psy.home.PsyMenuKind
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.CollectionType
 import java.util.UUID
 
 /** List level a home menu entry opens. */
@@ -9,6 +11,14 @@ fun menuDestinationLevel(entry: PsyMenuEntry): PsyLibraryLevel = when (entry.kin
 	PsyMenuKind.MOVIES -> PsyLibraryLevel.Movies(entry.view.id)
 	PsyMenuKind.SHOWS -> PsyLibraryLevel.Shows(entry.view.id)
 	PsyMenuKind.OTHER -> PsyLibraryLevel.Files(entry.view.id)
+}
+
+/** List a library opened from outside (Google TV row, deep link) starts with; null where PsyFinity has none yet. */
+fun userViewLevel(view: BaseItemDto): PsyLibraryLevel? = when (view.collectionType) {
+	CollectionType.MOVIES -> PsyLibraryLevel.Movies(view.id)
+	CollectionType.TVSHOWS -> PsyLibraryLevel.Shows(view.id)
+	CollectionType.MUSIC, CollectionType.LIVETV -> null
+	else -> PsyLibraryLevel.Files(view.id)
 }
 
 /** Next level when OK is pressed on [line]; null when OK opens details or plays instead. */
