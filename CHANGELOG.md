@@ -4,6 +4,8 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-29
+
 ### Added
 
 - First release of PsyFinity: a Jellyfin client for Google TV and Android TV with a layout like Kodi's Estuary skin, in the Psy look (Catppuccin Mocha, mauve).
@@ -30,3 +32,4 @@ Every version has its own section. The section of a version becomes the text of 
 ### Changed
 
 - README with a slideshow, installation with the Downloader app, CONTRIBUTING.md and issue forms for PsyFinity; the Jellyfin store texts are removed.
+
