@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
+import kotlinx.coroutines.delay
 import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.psy.components.PsyFlag
 import org.jellyfin.androidtv.psy.components.PsyIcons
@@ -74,6 +75,8 @@ import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import org.koin.compose.koinInject
+
+private const val BACKGROUND_DELAY_MS = 250L
 
 /** Path in the top bar, e.g. "Filme / Titel", "Serien / Leuchtfeuer", "Leuchtfeuer / Staffel 3". */
 fun libraryCrumb(level: PsyLibraryLevel, label: String, parentName: String?, sort: PsyLibrarySort): String = when (level) {
@@ -150,6 +153,13 @@ fun PsyLibraryScreen(
 		if (actions.isEmpty() || !windowFocused || optionsOpen) return@LaunchedEffect
 		withFrameNanos { }
 		runCatching { emptyFocus.requestFocus() }
+	}
+
+	// Fanart follows the focus once it rests: loading and blurring it on every passing line made scrolling stutter.
+	LaunchedEffect(focusedLine?.item?.id) {
+		val item = focusedLine?.item ?: return@LaunchedEffect
+		delay(BACKGROUND_DELAY_MS)
+		backgroundService.setBackground(item)
 	}
 
 	fun open(line: PsyLibraryLine) {
@@ -267,7 +277,6 @@ fun PsyLibraryScreen(
 								onFocus = {
 									focused = index
 									viewModel.focus(index)
-									backgroundService.setBackground(line.item)
 								},
 								modifier = Modifier
 									.fillMaxWidth()

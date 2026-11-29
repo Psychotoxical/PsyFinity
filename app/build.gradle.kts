@@ -86,6 +86,15 @@ android {
 
 			buildConfigField("boolean", "DEVELOPMENT", (defaultConfig.versionCode!! < 100).toString())
 		}
+
+		// Fast local build for the TV/projector: same app id and data as debug, but not debuggable, so ART runs
+		// compiled code (debuggable apps stay interpreted, measured 400 ms vs 36 ms per frame in long lists).
+		// After installing: adb shell cmd package compile -m speed -f app.psyfinity.debug
+		create("tv") {
+			initWith(getByName("debug"))
+			isDebuggable = false
+			matchingFallbacks += listOf("debug")
+		}
 	}
 
 	lint {

@@ -39,6 +39,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ColorFilter
@@ -49,6 +55,12 @@ import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontStyle
@@ -314,7 +326,11 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto) {
 		) { focused ->
 			Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
 				item.taglines?.firstOrNull()?.let { Text(it, color = if (focused) PsyColors.crust else PsyColors.mauve, fontSize = 12.sp, fontStyle = FontStyle.Italic, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-				Text(item.overview.orEmpty(), color = if (focused) PsyColors.crust else PsyColors.text, fontSize = 12.5.sp, lineHeight = 17.sp, maxLines = 7, overflow = TextOverflow.Ellipsis)
+				PsyAutoScrollText(
+					text = item.overview.orEmpty(),
+					color = if (focused) PsyColors.crust else PsyColors.text,
+					autoScroll = PLOT_AUTO_SCROLL_DEFAULT,
+				)
 			}
 		}
 
@@ -393,6 +409,59 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto) {
 		)
 		null -> Unit
 	}
+}
+
+/**
+ * Plot text that scrolls by itself when it is longer than its box: pause at the top, slowly to the end,
+ * pause, back to the top, again. Without [autoScroll] it is cut with an ellipsis as before.
+ */
+@Composable
+private fun PsyAutoScrollText(text: String, color: Color, autoScroll: Boolean) {
+	if (!autoScroll) {
+		Text(text, color = color, fontSize = 12.5.sp, lineHeight = 17.sp, maxLines = 7, overflow = TextOverflow.Ellipsis)
+		return
+	}
+	val scroll = rememberScrollState()
+	val density = LocalDensity.current.density
+	LaunchedEffect(text, scroll.maxValue) {
+		scroll.scrollTo(0)
+		val distance = scroll.maxValue
+		if (distance <= 0) return@LaunchedEffect
+		while (true) {
+			delay(AUTO_SCROLL_PAUSE_MS)
+			scroll.animateScrollTo(distance, tween(durationMillis = autoScrollDurationMs(distance, density), easing = LinearEasing))
+			delay(AUTO_SCROLL_PAUSE_MS)
+			scroll.animateScrollTo(0, tween(durationMillis = 600))
+		}
+	}
+	// The box scrolls only by itself; the remote moves the focus, never the text.
+	// Lines leaving the box fade out at the edges instead of being cut in half.
+	val fade = scroll.maxValue > 0
+	Text(
+		text,
+		color = color,
+		fontSize = 12.5.sp,
+		lineHeight = 17.sp,
+		modifier = Modifier
+			.graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+			.drawWithContent {
+				drawContent()
+				if (fade) {
+					val top = if (scroll.value > 0) 0.12f else 0f
+					val bottom = if (scroll.value < scroll.maxValue) 0.88f else 1f
+					drawRect(
+						brush = Brush.verticalGradient(
+							0f to Color.Transparent.takeIf { top > 0f }.let { it ?: Color.Black },
+							top to Color.Black,
+							bottom to Color.Black,
+							1f to if (bottom < 1f) Color.Transparent else Color.Black,
+						),
+						blendMode = BlendMode.DstIn,
+					)
+				}
+			}
+			.verticalScroll(scroll, enabled = false),
+	)
 }
 
 @Composable

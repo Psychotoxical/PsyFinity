@@ -159,3 +159,21 @@ fun textChunks(text: String, max: Int = 300): List<String> = text.split('\n')
 		if (current.isNotEmpty()) pieces += current.toString()
 		pieces
 	}
+
+/** Plot auto scroll (Estuary-like): pause at the top, slow scroll to the end, pause, back to the top. */
+const val AUTO_SCROLL_PAUSE_MS = 4_000L
+private const val AUTO_SCROLL_DP_PER_SECOND = 12f
+private const val AUTO_SCROLL_MIN_MS = 1_500
+
+/**
+ * Default for the plot auto scroll; a setting "Beschreibung automatisch scrollen" is planned (Frank 29.11.2026)
+ * and replaces this constant.
+ */
+const val PLOT_AUTO_SCROLL_DEFAULT = true
+
+/** Time for scrolling [distancePx] at a calm constant speed; 0 when the text fits. */
+fun autoScrollDurationMs(distancePx: Int, density: Float): Int {
+	if (distancePx <= 0) return 0
+	val ms = (distancePx / density / AUTO_SCROLL_DP_PER_SECOND * 1000).toInt()
+	return ms.coerceAtLeast(AUTO_SCROLL_MIN_MS)
+}

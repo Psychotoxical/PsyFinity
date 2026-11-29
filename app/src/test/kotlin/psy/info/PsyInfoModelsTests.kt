@@ -130,6 +130,14 @@ class PsyInfoModelsTests : FunSpec({
 		textChunks("", max = 300) shouldBe emptyList()
 	}
 
+	test("auto scroll: nothing to do when the text fits, otherwise a slow constant speed") {
+		autoScrollDurationMs(distancePx = 0, density = 2f) shouldBe 0
+		// 120 dp at 12 dp per second
+		autoScrollDurationMs(distancePx = 240, density = 2f) shouldBe 10_000
+		// very short overflow still moves calmly, not in a jerk
+		autoScrollDurationMs(distancePx = 4, density = 2f) shouldBe 1_500
+	}
+
 	test("media details list every stream by kind") {
 		val item = movie(streams = listOf(
 			stream(MediaStreamType.VIDEO, 0, "hevc", height = 2160),
