@@ -108,7 +108,9 @@ fun PsyNowPlayingScreen() {
 
 	var upcoming by remember { mutableStateOf<List<QueueEntry>>(emptyList()) }
 	LaunchedEffect(entry, entries, order) {
-		upcoming = runCatching { playbackManager.queue.peekNext(QUEUE_PEEK).toList() }.getOrDefault(emptyList())
+		// With shuffle the order is fixed in advance: after a jump the playing track can still be in it.
+		val current = entry
+		upcoming = runCatching { playbackManager.queue.peekNext(QUEUE_PEEK).filter { it !== current } }.getOrDefault(emptyList())
 	}
 	LaunchedEffect(item?.id) { item?.let(backgroundService::setBackground) }
 
@@ -231,7 +233,11 @@ fun PsyNowPlayingScreen() {
 						PsyListRow(
 							headline = line.title,
 							supporting = line.artist,
-							onClick = { mediaManager.playFrom(next) },
+							onClick = {
+								// The pressed line leaves the list (it plays now): the focus goes back to Pause.
+								mediaManager.playFrom(next)
+								runCatching { playFocus.requestFocus() }
+							},
 							modifier = Modifier.fillMaxWidth(),
 							trailing = { focused ->
 								line.length?.let { Text(it, color = if (focused) PsyColors.mantle else PsyColors.subtext0, fontSize = 12.sp, maxLines = 1) }

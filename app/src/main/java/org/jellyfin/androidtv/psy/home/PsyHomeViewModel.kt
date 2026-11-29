@@ -38,6 +38,11 @@ fun mergeSummaries(menu: List<PsyMenuEntry>, cached: List<PsyMenuEntry>): List<P
 
 fun needsSummaryReload(menu: List<PsyMenuEntry>): Boolean = menu.any { it.summary == null }
 
+private const val SUMMARY_MAX_AGE_MS = 5 * 60_000L
+
+/** Counters older than five minutes are asked again in the background (a library scan changes them). */
+fun summariesStale(loadedAtMs: Long?, nowMs: Long): Boolean = loadedAtMs == null || nowMs - loadedAtMs > SUMMARY_MAX_AGE_MS
+
 /** The remembered focus if it still exists in [data], otherwise the first menu entry. */
 fun restoreFocus(focus: PsyHomeFocus?, data: PsyHomeData): PsyHomeFocus {
 	when (focus) {
@@ -128,8 +133,9 @@ class PsyHomeViewModel(
 	}
 
 	private var cachedMenu: List<PsyMenuEntry> = emptyList()
+	private var summariesLoadedAt: Long? = null
 
-	/** Reloads the lists; the menu counters are only asked again when [reloadSummaries] or when some are missing. */
+	/** Reloads the lists; the menu counters are asked again when [reloadSummaries], when some are missing or when they are stale. */
 	fun refresh(reloadSummaries: Boolean = false) {
 		job?.cancel()
 		job = viewModelScope.launch {
@@ -138,7 +144,7 @@ class PsyHomeViewModel(
 				next = next.copy(data = next.data.copy(menu = mergeSummaries(next.data.menu, cachedMenu)))
 			}
 			_state.value = next
-			if (next is PsyHomeState.Ready && (reloadSummaries || needsSummaryReload(next.data.menu))) {
+			if (next is PsyHomeState.Ready && (reloadSummaries || needsSummaryReload(next.data.menu) || summariesStale(summariesLoadedAt, System.currentTimeMillis()))) {
 				val menu = try {
 					repo.loadSummaries(next.data.menu)
 				} catch (error: CancellationException) {
@@ -147,6 +153,7 @@ class PsyHomeViewModel(
 					return@launch
 				}
 				cachedMenu = menu
+				summariesLoadedAt = System.currentTimeMillis()
 				val current = _state.value
 				if (current is PsyHomeState.Ready) _state.value = current.copy(data = current.data.copy(menu = menu))
 			}
