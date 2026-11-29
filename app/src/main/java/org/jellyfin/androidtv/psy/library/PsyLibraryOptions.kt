@@ -11,7 +11,7 @@ fun sortOptions(level: PsyLibraryLevel): List<PsyLibrarySort> = when (level) {
 	)
 	is PsyLibraryLevel.Shows -> listOf(PsyLibrarySort.TITLE, PsyLibrarySort.SHOW_ADDED, PsyLibrarySort.PREMIERE, PsyLibrarySort.RATING)
 	is PsyLibraryLevel.Files -> listOf(PsyLibrarySort.TITLE, PsyLibrarySort.ADDED)
-	is PsyLibraryLevel.Collection, is PsyLibraryLevel.Seasons, is PsyLibraryLevel.Episodes -> emptyList()
+	is PsyLibraryLevel.Collection, is PsyLibraryLevel.Seasons, is PsyLibraryLevel.Episodes, is PsyLibraryLevel.Person -> emptyList()
 }
 
 /** All → unwatched → watched → all. */

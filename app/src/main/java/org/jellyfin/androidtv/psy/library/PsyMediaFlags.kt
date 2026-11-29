@@ -60,7 +60,7 @@ private fun hdrFlag(video: MediaStream): PsyMediaFlag? = when (video.videoRangeT
 	else -> null
 }
 
-private fun videoCodecFlag(codec: String): PsyMediaFlag = PsyMediaFlag(
+internal fun videoCodecFlag(codec: String): PsyMediaFlag = PsyMediaFlag(
 	when (codec.lowercase()) {
 		"hevc", "h265" -> "HEVC"
 		"h264", "avc" -> "H.264"
@@ -117,7 +117,7 @@ fun languagesFlag(audios: List<MediaStream>): PsyMediaFlag? {
 
 private val iso2Overrides = mapOf("ger" to "DE", "deu" to "DE", "fre" to "FR", "fra" to "FR", "dut" to "NL", "nld" to "NL", "chi" to "ZH", "zho" to "ZH", "cze" to "CS", "ces" to "CS")
 
-private fun shortLanguage(code: String): String {
+internal fun shortLanguage(code: String): String {
 	val lower = code.lowercase()
 	iso2Overrides[lower]?.let { return it }
 	if (lower.length == 2) return lower.uppercase()
@@ -160,6 +160,35 @@ fun leftPanel(item: BaseItemDto, level: PsyLibraryLevel, libraryRoot: String?): 
 		body = item.overview?.takeIf { it.isNotBlank() },
 		origin = origin,
 	)
+}
+
+/** Series on the actor page: the series themselves plus the series of single guest episodes, each once. */
+fun personSeriesCount(lines: List<PsyLibraryLine>): Int = lines
+	.mapNotNull {
+		when (it.item.type) {
+			BaseItemKind.SERIES -> it.item.name
+			BaseItemKind.EPISODE -> it.item.seriesName
+			else -> null
+		}
+	}
+	.distinct()
+	.size
+
+/** Left panel of the actor page: name, "geboren 1984 in …", what the collection holds, biography. */
+fun personPanel(person: BaseItemDto, movies: Int, series: Int): PsyLeftPanel {
+	val year = person.premiereDate?.year
+	val place = person.productionLocations?.firstOrNull()?.takeIf(String::isNotBlank)
+	val born = when {
+		year != null && place != null -> "geboren $year in $place"
+		year != null -> "geboren $year"
+		place != null -> "geboren in $place"
+		else -> null
+	}
+	val meta = listOfNotNull(
+		movies.takeIf { it > 0 }?.let { if (it == 1) "1 Film" else "$it Filme" },
+		series.takeIf { it > 0 }?.let { if (it == 1) "1 Serie" else "$it Serien" },
+	)
+	return PsyLeftPanel(title = person.name.orEmpty(), tagline = born, meta = meta, body = person.overview?.takeIf(String::isNotBlank), origin = null)
 }
 
 /** Left panel text of a collection: its own overview, otherwise its movies with year, one per line. */

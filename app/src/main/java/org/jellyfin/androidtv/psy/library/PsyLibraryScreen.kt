@@ -71,13 +71,14 @@ import org.jellyfin.androidtv.util.apiclient.getUrl
 import org.jellyfin.androidtv.util.apiclient.itemImages
 import org.jellyfin.androidtv.util.apiclient.seriesPrimaryImage
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import org.koin.compose.koinInject
 
 /** Path in the top bar, e.g. "Filme / Titel", "Serien / Leuchtfeuer", "Leuchtfeuer / Staffel 3". */
 fun libraryCrumb(level: PsyLibraryLevel, label: String, parentName: String?, sort: PsyLibrarySort): String = when (level) {
 	is PsyLibraryLevel.Movies, is PsyLibraryLevel.Shows, is PsyLibraryLevel.Files -> "$label / ${sort.label}"
-	is PsyLibraryLevel.Collection, is PsyLibraryLevel.Seasons -> "$label / ${parentName.orEmpty()}"
+	is PsyLibraryLevel.Collection, is PsyLibraryLevel.Seasons, is PsyLibraryLevel.Person -> "$label / ${parentName.orEmpty()}"
 	is PsyLibraryLevel.Episodes -> "${parentName.orEmpty()} / $label"
 }
 
@@ -86,6 +87,7 @@ fun sortCaption(level: PsyLibraryLevel, sort: PsyLibrarySort): String = when (le
 	is PsyLibraryLevel.Collection -> "Nach Jahr"
 	is PsyLibraryLevel.Seasons -> "Staffeln"
 	is PsyLibraryLevel.Episodes -> "Folgen"
+	is PsyLibraryLevel.Person -> "In deiner Sammlung"
 	else -> "Sortiert nach: ${sort.label}"
 }
 
@@ -104,6 +106,7 @@ fun PsyLibraryScreen(
 ) {
 	val state by viewModel.state.collectAsState()
 	val details by viewModel.focusedDetails.collectAsState()
+	val person by viewModel.person.collectAsState()
 	val navigationRepository = koinInject<NavigationRepository>()
 	val backgroundService = koinInject<BackgroundService>()
 	val keyProcessor = koinInject<KeyProcessor>()
@@ -159,7 +162,7 @@ fun PsyLibraryScreen(
 				}
 			)
 			line.kind == PsyLineKind.FILE -> activity?.let { playbackHelper.retrieveAndPlay(listOf(line.item.id), false, null, null, it) }
-			else -> navigationRepository.navigate(Destinations.itemDetails(line.item.id))
+			else -> navigationRepository.navigate(Destinations.psyOpen(line.item))
 		}
 	}
 
@@ -197,8 +200,13 @@ fun PsyLibraryScreen(
 				shape = RoundedCornerShape(topEnd = 6.dp, bottomEnd = 6.dp),
 			) {
 				val shown = details?.takeIf { it.id == focusedLine?.item?.id } ?: focusedLine?.item
-				if (shown != null) {
-					val panel = leftPanel(shown, level, root)
+				val personItem = person.takeIf { level is PsyLibraryLevel.Person }
+				if (personItem != null || shown != null) {
+					val panel = if (personItem != null) {
+						personPanel(personItem, movies = lines.count { it.item.type == BaseItemKind.MOVIE }, series = personSeriesCount(lines))
+					} else {
+						leftPanel(shown!!, level, root)
+					}
 					Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
 						Text(panel.title, color = PsyColors.text, fontSize = 22.sp, fontFamily = PsyType.display, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
 						panel.tagline?.let { Text(it, color = PsyColors.mauve, fontSize = 14.sp, fontStyle = FontStyle.Italic, maxLines = 2, overflow = TextOverflow.Ellipsis) }
@@ -248,6 +256,7 @@ fun PsyLibraryScreen(
 						itemsIndexed(lines, key = { _, line -> line.item.id }) { index, line ->
 							PsyListRow(
 								headline = line.title,
+								supporting = line.role,
 								onClick = { open(line) },
 								onLongClick = { contextItem = line },
 								onFocus = {
@@ -276,7 +285,9 @@ fun PsyLibraryScreen(
 				modifier = Modifier.weight(1f).fillMaxHeight(),
 				shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp),
 			) {
-				focusedLine?.let { PsyLineArt(it, modifier = Modifier.align(Alignment.Center)) }
+				val personItem = person.takeIf { level is PsyLibraryLevel.Person }
+				if (personItem != null) PsyPersonArt(personItem, modifier = Modifier.align(Alignment.Center))
+				else focusedLine?.let { PsyLineArt(it, modifier = Modifier.align(Alignment.Center)) }
 			}
 		}
 
@@ -300,7 +311,7 @@ fun PsyLibraryScreen(
 			onChange = { sort, order, filter -> viewModel.setOptions(sort, order, filter) },
 			onSearch = {
 				optionsOpen = false
-				navigationRepository.navigate(Destinations.search())
+				navigationRepository.navigate(Destinations.psySearch)
 			},
 			onClose = {
 				optionsOpen = false
@@ -323,7 +334,9 @@ fun PsyLibraryScreen(
 			Text("Optionen", color = PsyColors.subtext0, fontSize = 13.sp)
 			Spacer(Modifier.weight(1f))
 			val flagSource = details?.takeIf { it.id == focusedLine?.item?.id }
-			if (flagSource != null && focusedLine != null) {
+			if (level is PsyLibraryLevel.Person) {
+				focusedLine?.role?.let { Text("Rolle: $it", color = PsyColors.subtext0, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+			} else if (flagSource != null && focusedLine != null) {
 				mediaFlags(flagSource, focusedLine.kind).forEach { PsyFlag(it.text, it.highlighted) }
 			}
 		}
@@ -339,6 +352,32 @@ private fun PsyLineMark(line: PsyLibraryLine, focused: Boolean) {
 			Image(imageVector = PsyIcons.stack, contentDescription = null, colorFilter = ColorFilter.tint(if (focused) PsyColors.crust else PsyColors.mauve), modifier = Modifier.size(12.dp))
 		} else {
 			Box(Modifier.size(5.dp).clip(RoundedCornerShape(1.dp)).background(if (focused) PsyColors.crust else PsyColors.overlay0))
+		}
+	}
+}
+
+@Composable
+private fun PsyPersonArt(person: org.jellyfin.sdk.model.api.BaseItemDto, modifier: Modifier = Modifier) {
+	val api = koinInject<ApiClient>()
+	val image = person.itemImages[ImageType.PRIMARY]
+	Box(
+		modifier = modifier
+			.width(260.dp)
+			.height(390.dp)
+			.clip(RoundedCornerShape(5.dp))
+			.background(PsyColors.surface0),
+		contentAlignment = Alignment.Center,
+	) {
+		if (image != null) {
+			AsyncImage(
+				url = image.getUrl(api, fillWidth = 520, fillHeight = 780),
+				blurHash = image.blurHash,
+				aspectRatio = 2f / 3f,
+				scaleType = ImageView.ScaleType.CENTER_CROP,
+				modifier = Modifier.fillMaxSize(),
+			)
+		} else {
+			Image(imageVector = PsyIcons.user, contentDescription = null, colorFilter = ColorFilter.tint(PsyColors.overlay0), modifier = Modifier.size(64.dp))
 		}
 	}
 }

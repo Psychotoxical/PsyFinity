@@ -82,6 +82,8 @@ class PsyLibraryRepository(
 			)
 		}
 
+	suspend fun item(id: UUID): BaseItemDto = withContext(Dispatchers.IO) { api.userLibraryApi.getItem(itemId = id).content }
+
 	/** The focused item in full (getItem includes media sources and streams), for the flags at the bottom. */
 	suspend fun details(item: BaseItemDto): BaseItemDto = withContext(Dispatchers.IO) {
 		val full = api.userLibraryApi.getItem(itemId = item.id).content

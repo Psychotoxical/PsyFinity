@@ -30,6 +30,7 @@ fun encodeLevel(level: PsyLibraryLevel): String = when (level) {
 	is PsyLibraryLevel.Seasons -> "seasons:${level.series}"
 	is PsyLibraryLevel.Episodes -> "episodes:${level.series}:${level.season}"
 	is PsyLibraryLevel.Files -> "files:${level.view}"
+	is PsyLibraryLevel.Person -> "person:${level.person}"
 }
 
 fun decodeLevel(value: String): PsyLibraryLevel? = runCatching {
@@ -42,6 +43,7 @@ fun decodeLevel(value: String): PsyLibraryLevel? = runCatching {
 		"seasons" -> PsyLibraryLevel.Seasons(id)
 		"episodes" -> PsyLibraryLevel.Episodes(id, UUID.fromString(parts[2]))
 		"files" -> PsyLibraryLevel.Files(id)
+		"person" -> PsyLibraryLevel.Person(id)
 		else -> null
 	}
 }.getOrNull()

@@ -176,7 +176,7 @@ fun PsyHomeScreen(viewModel: PsyHomeViewModel) {
 		viewModel.menuFocusHandled()
 	}
 
-	fun openItem(item: BaseItemDto) = navigationRepository.navigate(Destinations.itemDetails(item.id))
+	fun openItem(item: BaseItemDto) = navigationRepository.navigate(Destinations.psyOpen(item))
 	fun playKey(event: androidx.compose.ui.input.key.KeyEvent, item: BaseItemDto): Boolean {
 		if (event.type != KeyEventType.KeyUp) return false
 		val code = event.key.nativeKeyCode
@@ -207,7 +207,7 @@ fun PsyHomeScreen(viewModel: PsyHomeViewModel) {
 					val onTileFocus: (Int) -> Unit = { viewModel.focus = PsyHomeFocus.Tile(it) }
 					PsyIconTile(PsyIcons.power, "Aus", tileFocus[0], { onTileFocus(0) }) { powerMenuOpen = true }
 					PsyIconTile(PsyIcons.settings, "Einstellungen", tileFocus[1], { onTileFocus(1) }) { settingsViewModel.show() }
-					PsyIconTile(PsyIcons.search, "Suche", tileFocus[2], { onTileFocus(2) }) { navigationRepository.navigate(Destinations.search()) }
+					PsyIconTile(PsyIcons.search, "Suche", tileFocus[2], { onTileFocus(2) }) { navigationRepository.navigate(Destinations.psySearch) }
 				}
 				menu.forEachIndexed { index, entry ->
 					PsyMenuItem(

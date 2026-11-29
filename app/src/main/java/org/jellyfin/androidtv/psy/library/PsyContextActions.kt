@@ -68,7 +68,7 @@ class PsyContextActionRunner(
 			false
 		}
 		PsyContextAction.DETAILS -> {
-			navigationRepository.navigate(Destinations.itemDetails(item.id))
+			navigationRepository.navigate(Destinations.psyOpen(item))
 			false
 		}
 		PsyContextAction.MARK_PLAYED, PsyContextAction.MARK_UNPLAYED -> {

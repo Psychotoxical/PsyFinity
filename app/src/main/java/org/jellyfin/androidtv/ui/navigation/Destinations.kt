@@ -12,6 +12,10 @@ import org.jellyfin.androidtv.ui.browsing.CollectionFragment
 import org.jellyfin.androidtv.ui.browsing.GenericFolderFragment
 import org.jellyfin.androidtv.ui.browsing.SuggestedMoviesFragment
 import org.jellyfin.androidtv.psy.home.PsyHomeFragment
+import org.jellyfin.androidtv.psy.info.PsyInfoFragment
+import org.jellyfin.androidtv.psy.info.PsyInfoTarget
+import org.jellyfin.androidtv.psy.info.infoTarget
+import org.jellyfin.androidtv.psy.search.PsySearchFragment
 import org.jellyfin.androidtv.psy.library.PsyLibraryFragment
 import org.jellyfin.androidtv.psy.library.PsyLibraryLevel
 import org.jellyfin.androidtv.psy.library.encodeLevel
@@ -42,6 +46,20 @@ object Destinations {
 		putString(PsyLibraryFragment.ARG_LABEL, label)
 		putString(PsyLibraryFragment.ARG_PARENT, parentName)
 	}
+
+	/** Psy info page of a movie, episode or file. */
+	fun psyInfo(item: UUID) = fragmentDestination<PsyInfoFragment> {
+		putString(PsyInfoFragment.ARG_ID, item.toString())
+	}
+
+	/** Where OK / "Informationen" leads for [item]: info page, or the list for series, seasons, collections and people. */
+	fun psyOpen(item: BaseItemDto) = when (val target = infoTarget(item)) {
+		is PsyInfoTarget.Info -> psyInfo(target.item)
+		is PsyInfoTarget.List -> psyLibrary(target.level, target.label, target.parentName)
+	}
+
+	/** Psy search in the list layout. */
+	val psySearch = fragmentDestination<PsySearchFragment>()
 
 	fun search(query: String? = null) = fragmentDestination<SearchFragment> {
 		putString(SearchFragment.EXTRA_QUERY, query)

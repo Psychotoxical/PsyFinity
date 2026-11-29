@@ -17,6 +17,9 @@ sealed interface PsyLibraryLevel {
 	data class Seasons(val series: UUID) : PsyLibraryLevel
 	data class Episodes(val series: UUID, val season: UUID) : PsyLibraryLevel
 	data class Files(val view: UUID) : PsyLibraryLevel
+
+	/** Everything in the collection with this person (actor page): movies and series, newest first. */
+	data class Person(val person: UUID) : PsyLibraryLevel
 }
 
 enum class PsyLineKind { MOVIE, COLLECTION, SERIES, SEASON, EPISODE, FILE }
@@ -28,6 +31,8 @@ data class PsyLibraryLine(
 	val watched: Boolean,
 	val progress: Float?,
 	val kind: PsyLineKind,
+	/** Role of the person on the actor page ("Maren Solberg"). */
+	val role: String? = null,
 )
 
 /** Sort options; the label is what the side menu and the top bar show. */
@@ -80,9 +85,9 @@ fun libraryLine(item: BaseItemDto, level: PsyLibraryLevel): PsyLibraryLine {
 	val trailing = when (kind) {
 		PsyLineKind.MOVIE -> item.productionYear?.toString()
 		PsyLineKind.COLLECTION -> item.childCount?.takeIf { it > 0 }?.let { if (it == 1) "1 Film" else "$it Filme" }
-		PsyLineKind.SERIES -> watchedOfTotal(item.recursiveItemCount, item.userData?.unplayedItemCount)
+		PsyLineKind.SERIES -> if (level is PsyLibraryLevel.Person) "Serie" else watchedOfTotal(item.recursiveItemCount, item.userData?.unplayedItemCount)
 		PsyLineKind.SEASON -> watchedOfTotal(item.childCount, item.userData?.unplayedItemCount)
-		PsyLineKind.EPISODE -> item.runTimeTicks?.let { "${Math.round(it.toDouble() / (60 * TICKS_PER_SECOND))} min" }
+		PsyLineKind.EPISODE -> if (level is PsyLibraryLevel.Person) item.seriesName else item.runTimeTicks?.let { "${Math.round(it.toDouble() / (60 * TICKS_PER_SECOND))} min" }
 		PsyLineKind.FILE -> item.runTimeTicks?.let(::clock)
 	}
 	return PsyLibraryLine(
@@ -92,6 +97,7 @@ fun libraryLine(item: BaseItemDto, level: PsyLibraryLevel): PsyLibraryLine {
 		watched = item.userData?.played == true,
 		progress = progressOf(item),
 		kind = kind,
+		role = (level as? PsyLibraryLevel.Person)?.let { p -> item.people?.firstOrNull { it.id == p.person }?.role?.takeIf(String::isNotBlank) },
 	)
 }
 
@@ -139,6 +145,7 @@ fun libraryQuery(
 		is PsyLibraryLevel.Shows -> Query(level.view, listOf(BaseItemKind.SERIES), null, withNameTiebreak(sort.sortBy), order)
 		is PsyLibraryLevel.Collection -> Query(level.boxSet, null, null, listOf(ItemSortBy.PRODUCTION_YEAR, ItemSortBy.SORT_NAME), SortOrder.ASCENDING)
 		is PsyLibraryLevel.Files -> Query(level.view, fileKinds, null, withNameTiebreak(sort.sortBy), order)
+		is PsyLibraryLevel.Person -> return personQuery(level.person, startIndex, limit)
 		is PsyLibraryLevel.Seasons, is PsyLibraryLevel.Episodes -> return null
 	}
 	return GetItemsRequest(
@@ -164,6 +171,19 @@ private data class Query(
 	val collapse: Boolean?,
 	val sortBy: List<ItemSortBy>,
 	val order: SortOrder,
+)
+
+private fun personQuery(person: UUID, startIndex: Int, limit: Int) = GetItemsRequest(
+	personIds = listOf(person),
+	// Guest stars and musicians often appear only in episodes or music videos.
+	includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES, BaseItemKind.EPISODE, BaseItemKind.MUSIC_VIDEO, BaseItemKind.VIDEO),
+	recursive = true,
+	sortBy = listOf(ItemSortBy.PREMIERE_DATE, ItemSortBy.SORT_NAME),
+	sortOrder = listOf(SortOrder.DESCENDING, SortOrder.ASCENDING),
+	fields = psyLibraryFields + ItemFields.PEOPLE,
+	startIndex = startIndex,
+	limit = limit,
+	enableTotalRecordCount = true,
 )
 
 /** Equal sort values are ordered by name, so offset paging never repeats or skips a line (as upstream does). */

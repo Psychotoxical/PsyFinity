@@ -38,6 +38,11 @@ object PsyIcons {
 	val user by lazy { lucide("user", "M12 3a5 5 0 1 0 0 10a5 5 0 1 0 0-10z", "M20 21a8 8 0 0 0-16 0") }
 	val stack by lazy { lucide("layers", "m12 2 10 5-10 5L2 7z", "m2 17 10 5 10-5", "m2 12 10 5 10-5") }
 	val logOut by lazy { lucide("log-out", "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "m16 17 5-5-5-5", "M21 12H9") }
+	val rotateCcw by lazy { lucide("rotate-ccw", "M3 12a9 9 0 1 0 9-9a9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5") }
+	val clapperboard by lazy {
+		lucide("clapperboard", "M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z", "m6.2 5.3 3.1 3.9", "m12.4 3.4 3.1 4", "M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z")
+	}
+	val info by lazy { lucide("info", "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z", "M12 16v-4", "M12 8h.01") }
 
 	private fun lucide(name: String, vararg paths: String): ImageVector {
 		val builder = ImageVector.Builder(

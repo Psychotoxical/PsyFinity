@@ -102,6 +102,11 @@ class PsyLibraryViewModel(
 
 	var level: PsyLibraryLevel? = null
 		private set
+
+	private val _person = MutableStateFlow<BaseItemDto?>(null)
+
+	/** The person of an actor page (name, birth, biography, photo). */
+	val person: StateFlow<BaseItemDto?> = _person.asStateFlow()
 	var sort: PsyLibrarySort = PsyLibrarySort.TITLE
 		private set
 	var filter: PsyLibraryFilter = PsyLibraryFilter()
@@ -118,6 +123,15 @@ class PsyLibraryViewModel(
 	fun start(level: PsyLibraryLevel) {
 		if (this.level == level && _state.value !is PsyLibraryState.Failed) return
 		this.level = level
+		if (level is PsyLibraryLevel.Person) viewModelScope.launch {
+			try {
+				_person.value = repo.item(level.person)
+			} catch (error: CancellationException) {
+				throw error
+			} catch (error: Exception) {
+				Timber.w(error, "Failed to load person")
+			}
+		}
 		loadJob?.cancel()
 		loadJob = viewModelScope.launch {
 			try {
