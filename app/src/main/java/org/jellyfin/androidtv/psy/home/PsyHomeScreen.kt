@@ -199,7 +199,7 @@ fun PsyHomeScreen(viewModel: PsyHomeViewModel) {
 					.background(PsyColors.crust.copy(alpha = 0.92f))
 					.padding(top = 20.dp),
 			) {
-				PsyWordmark(modifier = Modifier.padding(start = 22.dp, bottom = 14.dp), height = 29)
+				PsyWordmark(modifier = Modifier.padding(start = 22.dp, bottom = 12.dp), height = 37)
 				Row(
 					modifier = Modifier.padding(start = 22.dp, bottom = 16.dp),
 					horizontalArrangement = Arrangement.spacedBy(9.dp),

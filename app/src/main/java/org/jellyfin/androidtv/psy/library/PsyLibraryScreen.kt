@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
@@ -193,7 +194,10 @@ fun PsyLibraryScreen(
 	}
 
 	Box(modifier = Modifier.fillMaxSize()) {
+		// Display-only areas leave the accessibility tree: an active accessibility service (e.g. a launcher's)
+		// otherwise makes Compose re-check every text node on each key press.
 		PsyTopBar(
+			modifier = Modifier.clearAndSetSemantics { },
 			title = libraryCrumb(level, label, parentName, viewModel.sort),
 			subtitle = when {
 				ready != null -> listOfNotNull(sortCaption(level, viewModel.sort), filterCaption(viewModel.filter), "${focused + 1} / ${ready.total}").joinToString(" · ")
@@ -211,7 +215,7 @@ fun PsyLibraryScreen(
 		) {
 			// Left: title, tagline, meta, plot
 			PsyPanel(
-				modifier = Modifier.width(300.dp).fillMaxHeight(),
+				modifier = Modifier.width(300.dp).fillMaxHeight().clearAndSetSemantics { },
 				shape = RoundedCornerShape(topEnd = 6.dp, bottomEnd = 6.dp),
 			) {
 				val shown = details?.takeIf { it.id == focusedLine?.item?.id } ?: focusedLine?.item
@@ -296,7 +300,7 @@ fun PsyLibraryScreen(
 
 			// Right: poster or still
 			PsyPanel(
-				modifier = Modifier.weight(1f).fillMaxHeight(),
+				modifier = Modifier.weight(1f).fillMaxHeight().clearAndSetSemantics { },
 				shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp),
 			) {
 				val personItem = person.takeIf { level is PsyLibraryLevel.Person }
@@ -339,6 +343,7 @@ fun PsyLibraryScreen(
 				.align(Alignment.BottomCenter)
 				.fillMaxWidth()
 				.height(40.dp)
+				.clearAndSetSemantics { }
 				.background(PsyColors.crust.copy(alpha = 0.9f))
 				.padding(horizontal = 24.dp),
 			verticalAlignment = Alignment.CenterVertically,

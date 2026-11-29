@@ -133,7 +133,7 @@ fun PsyFlag(text: String, highlighted: Boolean = false) {
 
 /** The PsyFinity wordmark in mauve. */
 @Composable
-fun PsyWordmark(modifier: Modifier = Modifier, height: Int = 23) {
+fun PsyWordmark(modifier: Modifier = Modifier, height: Int = 29) {
 	Image(
 		painter = painterResource(R.drawable.psy_wordmark),
 		contentDescription = "PsyFinity",

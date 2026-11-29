@@ -28,6 +28,9 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
+private const val BACKDROP_WIDTH = 1280
+private const val BACKDROP_HEIGHT = 720
+
 class BackgroundService(
 	private val context: Context,
 	private val jellyfin: Jellyfin,
@@ -71,7 +74,8 @@ class BackgroundService(
 
 		// Get all backdrop urls
 		val backdropUrls = (baseItem.itemBackdropImages + baseItem.parentBackdropImages)
-			.map { it.getUrl(api) }
+			// Psy: backdrops are shown blurred and dimmed; 1280×720 looks the same and decodes a lot faster than the original
+			.map { it.getUrl(api, fillWidth = BACKDROP_WIDTH, fillHeight = BACKDROP_HEIGHT) }
 			.toSet()
 
 		loadBackgrounds(backdropUrls)
@@ -110,7 +114,7 @@ class BackgroundService(
 		loadBackgroundsJob = scope.launch(Dispatchers.IO) {
 			_backgrounds = backdropUrls.mapNotNull { url ->
 				imageLoader.execute(
-					request = ImageRequest.Builder(context).data(url).build()
+					request = ImageRequest.Builder(context).data(url).size(BACKDROP_WIDTH, BACKDROP_HEIGHT).build()
 				).image?.toBitmap()?.asImageBitmap()
 			}
 
