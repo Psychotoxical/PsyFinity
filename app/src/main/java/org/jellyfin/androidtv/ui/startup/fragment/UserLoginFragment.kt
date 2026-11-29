@@ -4,11 +4,14 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.view.isVisible
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.fragment.app.Fragment
-import androidx.fragment.app.FragmentTransaction
-import androidx.fragment.app.commit
-import androidx.fragment.app.replace
+import androidx.fragment.compose.content
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -16,26 +19,35 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.auth.model.ApiClientErrorLoginState
+import org.jellyfin.androidtv.auth.model.AuthenticatedState
+import org.jellyfin.androidtv.auth.model.AuthenticatingState
+import org.jellyfin.androidtv.auth.model.LoginState
+import org.jellyfin.androidtv.auth.model.PendingQuickConnectState
+import org.jellyfin.androidtv.auth.model.RequireSignInState
+import org.jellyfin.androidtv.auth.model.ServerUnavailableState
+import org.jellyfin.androidtv.auth.model.ServerVersionNotSupported
 import org.jellyfin.androidtv.auth.model.UnavailableQuickConnectState
+import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.data.service.BackgroundService
-import org.jellyfin.androidtv.databinding.FragmentUserLoginBinding
+import org.jellyfin.androidtv.psy.login.PsyLoginMethod
+import org.jellyfin.androidtv.psy.login.PsyLoginScreen
+import org.jellyfin.androidtv.psy.login.PsyLoginState
 import org.jellyfin.androidtv.ui.startup.UserLoginViewModel
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 
+/** PsyFinity: Quick Connect and password on one Compose page (designs 23 and 24), same view model as before. */
 class UserLoginFragment : Fragment() {
 	companion object {
 		const val ARG_USERNAME = "user_name"
 		const val ARG_SERVER_ID = "server_id"
 		const val ARG_SKIP_QUICKCONNECT = "skip_quickconnect"
-		const val TAG_LOGIN_METHOD = "login_method"
 	}
 
 	private val userLoginViewModel: UserLoginViewModel by activityViewModel()
 	private val backgroundService: BackgroundService by inject()
-	private var _binding: FragmentUserLoginBinding? = null
-	private val binding get() = _binding!!
 
 	private val usernameArgument get() = arguments?.getString(ARG_USERNAME)?.ifBlank { null }
 	private val serverIdArgument get() = arguments?.getString(ARG_SERVER_ID)?.ifBlank { null }
@@ -48,18 +60,41 @@ class UserLoginFragment : Fragment() {
 		userLoginViewModel.setServer(serverIdArgument?.toUUIDOrNull())
 	}
 
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?
-	): View {
-		_binding = FragmentUserLoginBinding.inflate(inflater, container, false)
+	override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View = content {
+		var method by rememberSaveable { mutableStateOf(if (skipQuickConnect) PsyLoginMethod.PASSWORD else PsyLoginMethod.QUICK_CONNECT) }
+		val server by userLoginViewModel.server.collectAsState()
+		val quickConnect by userLoginViewModel.quickConnectState.collectAsState()
+		val login by userLoginViewModel.loginState.collectAsState()
+		var missingUsername by rememberSaveable { mutableStateOf(false) }
 
-		binding.cancel.setOnClickListener { parentFragmentManager.popBackStack() }
-		binding.useCredentials.setOnClickListener { setLoginMethod<UserLoginCredentialsFragment>() }
-		binding.useQuickconnect.setOnClickListener { setLoginMethod<UserLoginQuickConnectFragment>() }
+		// Quick Connect asks the server for a code whenever its page is opened.
+		LaunchedEffect(method) {
+			if (method == PsyLoginMethod.QUICK_CONNECT) {
+				userLoginViewModel.clearLoginState()
+				userLoginViewModel.initiateQuickconnect()
+			}
+		}
+		LaunchedEffect(quickConnect) {
+			if (quickConnect == UnavailableQuickConnectState) method = PsyLoginMethod.PASSWORD
+		}
 
-		return binding.root
+		PsyLoginScreen(
+			state = PsyLoginState(
+				serverName = server?.name ?: "Jellyfin",
+				forcedUsername = userLoginViewModel.forcedUsername,
+				quickConnectCode = (quickConnect as? PendingQuickConnectState)?.code?.formatCode(),
+				quickConnectAvailable = quickConnect != UnavailableQuickConnectState,
+				status = statusText(login) ?: if (missingUsername) getString(R.string.login_username_field_empty) else null,
+				statusIsError = missingUsername || (login != null && login != AuthenticatingState && login != AuthenticatedState),
+			),
+			method = method,
+			onMethod = { method = it },
+			onLogin = { username, password ->
+				missingUsername = username.isBlank()
+				if (!missingUsername) userLoginViewModel.login(username, password)
+			},
+			onCancel = { parentFragmentManager.popBackStack() },
+		)
 	}
 
 	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -67,47 +102,41 @@ class UserLoginFragment : Fragment() {
 
 		userLoginViewModel.clearLoginState()
 
-		// Open initial fragment
-		if (skipQuickConnect) setLoginMethod<UserLoginCredentialsFragment>()
-		else setLoginMethod<UserLoginQuickConnectFragment>()
-
 		lifecycleScope.launch {
 			viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-				// Update "connecting to ..." text and background
 				userLoginViewModel.server.onEach { server ->
-					val name = server?.name ?: "Jellyfin"
-					binding.subtitle.text = getString(R.string.login_connect_to, name)
-
 					if (server != null) backgroundService.setBackground(server)
 					else backgroundService.clearBackgrounds()
-				}.launchIn(this)
-
-				// Disable QuickConnect when unavailable
-				userLoginViewModel.quickConnectState.onEach { state ->
-					binding.useQuickconnect.isEnabled = state != UnavailableQuickConnectState
-					if (state == UnavailableQuickConnectState) setLoginMethod<UserLoginCredentialsFragment>()
 				}.launchIn(this)
 			}
 		}
 	}
 
-	override fun onDestroyView() {
-		super.onDestroyView()
+	private fun statusText(state: LoginState?): String? = when (state) {
+		is ServerVersionNotSupported -> getString(
+			R.string.server_issue_outdated_version,
+			state.server.version,
+			ServerRepository.recommendedServerVersion.toString()
+		)
 
-		_binding = null
+		AuthenticatingState -> getString(R.string.login_authenticating)
+		RequireSignInState -> getString(R.string.login_invalid_credentials)
+		ServerUnavailableState,
+		is ApiClientErrorLoginState -> getString(R.string.login_server_unavailable)
+		// The activity responds to the new session
+		AuthenticatedState -> null
+		null -> null
 	}
 
-	private inline fun <reified T : Fragment> setLoginMethod() {
-		val currentFragment = childFragmentManager.findFragmentByTag(TAG_LOGIN_METHOD)
-		if (currentFragment is T) return
-
-		childFragmentManager.commit {
-			setTransition(FragmentTransaction.TRANSIT_FRAGMENT_FADE)
-			replace<T>(binding.loginMethod.id, TAG_LOGIN_METHOD)
+	/**
+	 * Add space after every 3 characters so "420420" becomes "420 420".
+	 */
+	private fun String.formatCode() = buildString {
+		@Suppress("MagicNumber")
+		val interval = 3
+		this@formatCode.forEachIndexed { index, character ->
+			if (index != 0 && index % interval == 0) append(" ")
+			append(character)
 		}
-
-		// Hide button for active fragment
-		binding.useCredentials.isVisible = T::class != UserLoginCredentialsFragment::class
-		binding.useQuickconnect.isVisible = T::class != UserLoginQuickConnectFragment::class
 	}
 }

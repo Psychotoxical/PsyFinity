@@ -70,9 +70,37 @@ fun PsyContextMenu(
 ) {
 	val runner = koinInject<PsyContextActionRunner>()
 	val context = LocalActivity.current ?: return
-	val firstFocus = remember { FocusRequester() }
 	val actions = remember(item) { contextActions(item, inContinueList, isFile, withDetails) }
 	val position = item.userData?.playbackPositionTicks ?: 0
+
+	PsyChoiceMenu(
+		title = item.name.orEmpty(),
+		labels = actions.map { contextLabel(it, position) },
+		onDismiss = onDismiss,
+		onChoose = { index ->
+			val action = actions[index]
+			scope.launch {
+				try {
+					if (runner.run(action, item, context)) onChanged()
+				} catch (error: CancellationException) {
+					throw error
+				} catch (error: Exception) {
+					Timber.w(error, "Context action %s failed", action)
+				}
+			}
+		},
+	)
+}
+
+/** Small menu with a title and [labels]; closes itself before [onChoose] runs. Safe to open with a long press. */
+@Composable
+fun PsyChoiceMenu(
+	title: String,
+	labels: List<String>,
+	onDismiss: () -> Unit,
+	onChoose: (index: Int) -> Unit,
+) {
+	val firstFocus = remember { FocusRequester() }
 	var armed by remember { mutableStateOf(false) }
 
 	Dialog(onDismissRequest = onDismiss) {
@@ -90,7 +118,7 @@ fun PsyContextMenu(
 				},
 		) {
 			Text(
-				text = item.name.orEmpty(),
+				text = title,
 				color = PsyColors.text,
 				fontSize = 14.sp,
 				fontFamily = PsyType.display,
@@ -102,20 +130,12 @@ fun PsyContextMenu(
 					.background(PsyColors.surface0)
 					.padding(horizontal = 14.dp, vertical = 11.dp),
 			)
-			actions.forEachIndexed { index, action ->
+			labels.forEachIndexed { index, label ->
 				PsyListRow(
-					headline = contextLabel(action, position),
+					headline = label,
 					onClick = {
 						onDismiss()
-						scope.launch {
-							try {
-								if (runner.run(action, item, context)) onChanged()
-							} catch (error: CancellationException) {
-								throw error
-							} catch (error: Exception) {
-								Timber.w(error, "Context action %s failed", action)
-							}
-						}
+						onChoose(index)
 					},
 					modifier = Modifier
 						.fillMaxWidth()
