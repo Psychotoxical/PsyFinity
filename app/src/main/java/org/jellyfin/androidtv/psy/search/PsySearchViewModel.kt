@@ -30,6 +30,9 @@ class PsySearchViewModel(private val repo: SearchRepository) : ViewModel() {
 	/** Index of the focused row, kept while a hit is open. */
 	var focusedRow: Int = -1
 
+	/** Started with a term from outside (Google TV search): the first hit gets the focus, the keyboard stays shut. */
+	var focusFirstHit: Boolean = false
+
 	private val _resumeTick = MutableStateFlow(0)
 
 	/** Counts the returns from a hit, so the screen puts the focus back (the view is kept meanwhile). */

@@ -111,7 +111,16 @@ fun PsySearchScreen(viewModel: PsySearchViewModel) {
 	LaunchedEffect(resumeTick) {
 		withFrameNanos { }
 		val back = viewModel.focusedRow
+		if (viewModel.focusFirstHit) return@LaunchedEffect
 		runCatching { if (back >= 0 && back < rows.size) requester(back).requestFocus() else fieldFocus.requestFocus() }
+	}
+	LaunchedEffect(rows) {
+		if (!viewModel.focusFirstHit) return@LaunchedEffect
+		val first = rows.indexOfFirst { it is PsySearchRow.Hit }
+		if (first < 0) return@LaunchedEffect
+		withFrameNanos { }
+		runCatching { requester(first).requestFocus() }
+		viewModel.focusFirstHit = false
 	}
 
 	fun open(hit: PsySearchRow.Hit) {

@@ -41,16 +41,7 @@ fun SettingsCustomizationScreen() {
 			)
 		}
 
-		item {
-			var appTheme by rememberPreference(userPreferences, UserPreferences.appTheme)
-
-			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_app_theme)) },
-				captionContent = { Text(stringResource(appTheme.nameRes)) },
-				onClick = { router.push(Routes.CUSTOMIZATION_THEME) },
-				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_THEME)
-			)
-		}
+		// PsyFinity: no theme choice, PsyFinity always uses the Psy palette.
 
 		item {
 			var clockBehavior by rememberPreference(userPreferences, UserPreferences.clockBehavior)
@@ -63,16 +54,7 @@ fun SettingsCustomizationScreen() {
 			)
 		}
 
-		item {
-			var watchedIndicatorBehavior by rememberPreference(userPreferences, UserPreferences.watchedIndicatorBehavior)
-
-			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_watched_indicator)) },
-				captionContent = { Text(stringResource(watchedIndicatorBehavior.nameRes)) },
-				onClick = { router.push(Routes.CUSTOMIZATION_WATCHED_INDICATOR) },
-				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_WATCHED_INDICATOR)
-			)
-		}
+		// PsyFinity: lists always show the watched tick.
 
 		item {
 			var backdropBehavior by rememberPreference(userPreferences, UserPreferences.backdropBehavior)
@@ -97,17 +79,7 @@ fun SettingsCustomizationScreen() {
 			)
 		}
 
-		item {
-			var seriesThumbnailsEnabled by rememberPreference(userPreferences, UserPreferences.seriesThumbnailsEnabled)
-
-			ListButton(
-				headingContent = { Text(stringResource(R.string.lbl_use_series_thumbnails)) },
-				trailingContent = { Checkbox(checked = seriesThumbnailsEnabled) },
-				captionContent = { Text(stringResource(R.string.lbl_use_series_thumbnails_description)) },
-				onClick = { seriesThumbnailsEnabled = !seriesThumbnailsEnabled },
-				modifier = Modifier.focusKey("series_thumbnails_enabled")
-			)
-		}
+		// PsyFinity: episode images come from the Psy lists themselves.
 
 		if (leanbackChannelWorkerAvailable) item {
 			var tvProviderEnabled by rememberPreference(userPreferences, UserPreferences.tvProviderEnabled)
@@ -126,14 +98,7 @@ fun SettingsCustomizationScreen() {
 
 		item { ListSection(headingContent = { Text(stringResource(R.string.pref_browsing)) }) }
 
-		item {
-			ListButton(
-				leadingContent = { Icon(painterResource(R.drawable.ic_grid), contentDescription = null) },
-				headingContent = { Text(stringResource(R.string.pref_libraries)) },
-				onClick = { router.push(Routes.LIBRARIES) },
-				modifier = Modifier.focusKey(Routes.LIBRARIES)
-			)
-		}
+		// PsyFinity: per-library grid settings do not apply to the list layout.
 
 		item {
 			ListButton(

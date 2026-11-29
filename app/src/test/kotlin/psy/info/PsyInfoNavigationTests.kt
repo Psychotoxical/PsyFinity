@@ -32,4 +32,10 @@ class PsyInfoNavigationTests : FunSpec({
 		val person = item(BaseItemKind.PERSON)
 		infoTarget(person) shouldBe PsyInfoTarget.List(PsyLibraryLevel.Person(person.id), "Schauspieler", "Name A")
 	}
+	test("music, live tv and photos keep the upstream details page") {
+		listOf(BaseItemKind.MUSIC_ALBUM, BaseItemKind.MUSIC_ARTIST, BaseItemKind.AUDIO, BaseItemKind.PLAYLIST, BaseItemKind.PROGRAM, BaseItemKind.TV_CHANNEL, BaseItemKind.PHOTO).forEach {
+			val i = item(it)
+			infoTarget(i) shouldBe PsyInfoTarget.Upstream(i.id)
+		}
+	}
 })

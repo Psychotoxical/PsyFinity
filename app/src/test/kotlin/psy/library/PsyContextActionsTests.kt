@@ -5,12 +5,15 @@ import io.kotest.matchers.shouldBe
 import org.jellyfin.androidtv.psy.library.PsyContextAction.DETAILS
 import org.jellyfin.androidtv.psy.library.PsyContextAction.FAVORITE_ADD
 import org.jellyfin.androidtv.psy.library.PsyContextAction.FAVORITE_REMOVE
+import org.jellyfin.androidtv.psy.library.PsyContextAction.FIRST_UNWATCHED
 import org.jellyfin.androidtv.psy.library.PsyContextAction.FROM_START
 import org.jellyfin.androidtv.psy.library.PsyContextAction.MARK_PLAYED
 import org.jellyfin.androidtv.psy.library.PsyContextAction.MARK_UNPLAYED
+import org.jellyfin.androidtv.psy.library.PsyContextAction.NEXT_UP
 import org.jellyfin.androidtv.psy.library.PsyContextAction.PLAY
 import org.jellyfin.androidtv.psy.library.PsyContextAction.REMOVE_FROM_CONTINUE
 import org.jellyfin.androidtv.psy.library.PsyContextAction.RESUME
+import org.jellyfin.androidtv.psy.library.PsyContextAction.SHUFFLE
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.UserItemDataDto
@@ -41,9 +44,14 @@ class PsyContextActionsTests : FunSpec({
 			listOf(PLAY, DETAILS, MARK_UNPLAYED, FAVORITE_REMOVE)
 	}
 
-	test("series, seasons and collections only play, never resume") {
-		contextActions(item(BaseItemKind.SERIES, positionTicks = 5 * minute), inContinueList = false) shouldBe listOf(PLAY, DETAILS, MARK_PLAYED, FAVORITE_ADD)
-		contextActions(item(BaseItemKind.BOX_SET), inContinueList = false) shouldBe listOf(PLAY, DETAILS, MARK_PLAYED, FAVORITE_ADD)
+	test("series offer next up, first unwatched and shuffle; never resume") {
+		contextActions(item(BaseItemKind.SERIES, positionTicks = 5 * minute), inContinueList = false) shouldBe
+			listOf(NEXT_UP, PLAY, FIRST_UNWATCHED, SHUFFLE, DETAILS, MARK_PLAYED, FAVORITE_ADD)
+	}
+
+	test("seasons offer first unwatched and shuffle, collections shuffle") {
+		contextActions(item(BaseItemKind.SEASON), inContinueList = false) shouldBe listOf(PLAY, FIRST_UNWATCHED, SHUFFLE, DETAILS, MARK_PLAYED, FAVORITE_ADD)
+		contextActions(item(BaseItemKind.BOX_SET), inContinueList = false) shouldBe listOf(PLAY, SHUFFLE, DETAILS, MARK_PLAYED, FAVORITE_ADD)
 	}
 
 	test("next up episode without position cannot be removed from continue watching") {
@@ -64,5 +72,8 @@ class PsyContextActionsTests : FunSpec({
 		contextLabel(RESUME, 62 * minute + 5 * 10_000_000L) shouldBe "Fortsetzen ab 1:02:05"
 		contextLabel(REMOVE_FROM_CONTINUE, 0) shouldBe "Aus Weiterschauen entfernen"
 		contextLabel(FROM_START, 0) shouldBe "Von vorn abspielen"
+		contextLabel(NEXT_UP, 0) shouldBe "Nächste Folge abspielen"
+		contextLabel(FIRST_UNWATCHED, 0) shouldBe "Erste ungesehene Folge"
+		contextLabel(SHUFFLE, 0) shouldBe "Zufällig abspielen"
 	}
 })
