@@ -10,6 +10,8 @@ import org.jellyfin.androidtv.data.repository.ItemRepository
 import org.jellyfin.androidtv.data.repository.UserViewsRepository
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.androidtv.psy.library.artistsQuery
+import org.jellyfin.sdk.api.client.extensions.artistsApi
 import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.api.client.extensions.tvShowsApi
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
@@ -59,6 +61,10 @@ class PsyHomeRepository(
 							texts.movieSummary(total, unwatched)
 						}
 						PsyMenuKind.SHOWS -> texts.showSummary(count(entry.view, BaseItemKind.SERIES, null))
+						PsyMenuKind.MUSIC -> texts.musicSummary(
+							api.artistsApi.getAlbumArtists(artistsQuery(entry.view.id, 0, 0)).content.totalRecordCount,
+							count(entry.view, BaseItemKind.MUSIC_ALBUM, null),
+						)
 						PsyMenuKind.OTHER -> texts.fileSummary(count(entry.view, null, null))
 					}
 				} catch (error: CancellationException) {

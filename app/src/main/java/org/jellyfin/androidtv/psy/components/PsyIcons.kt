@@ -42,6 +42,21 @@ object PsyIcons {
 	val clapperboard by lazy {
 		lucide("clapperboard", "M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z", "m6.2 5.3 3.1 3.9", "m12.4 3.4 3.1 4", "M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z")
 	}
+	val music by lazy { lucide("music", "M9 18V5l12-2v13", "M6 15a3 3 0 1 0 0 6a3 3 0 1 0 0-6z", "M18 13a3 3 0 1 0 0 6a3 3 0 1 0 0-6z") }
+	val pause by lazy { lucide("pause", "M7 4h3v16H7z", "M14 4h3v16h-3z") }
+	val skipBack by lazy { lucide("skip-back", "M19 20 9 12l10-8z", "M5 19V5") }
+	val skipForward by lazy { lucide("skip-forward", "m5 4 10 8-10 8z", "M19 5v14") }
+	val rewind by lazy { lucide("rewind", "M11 19 2 12l9-7z", "M22 19l-9-7 9-7z") }
+	val fastForward by lazy { lucide("fast-forward", "m13 19 9-7-9-7z", "M2 19l9-7-9-7z") }
+	val shuffle by lazy {
+		lucide("shuffle", "m18 14 4 4-4 4", "m18 2 4 4-4 4", "M2 18h1.97a4 4 0 0 0 3.3-1.7l5.46-8.6A4 4 0 0 1 16.03 6H22", "M2 6h1.97a4 4 0 0 1 3.3 1.7l.6.95", "M22 18h-5.97a4 4 0 0 1-3.3-1.7l-.6-.95")
+	}
+	val repeat by lazy { lucide("repeat", "m17 2 4 4-4 4", "M3 11v-1a4 4 0 0 1 4-4h14", "m7 22-4-4 4-4", "M21 13v1a4 4 0 0 1-4 4H3") }
+	val lyrics by lazy { lucide("text", "M17 6H3", "M21 12H3", "M15 18H3") }
+	val image by lazy {
+		lucide("image", "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M9 7a2 2 0 1 0 0 4a2 2 0 1 0 0-4z", "m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21")
+	}
+	val volume by lazy { lucide("volume-2", "M11 5 6 9H2v6h4l5 4z", "M15.54 8.46a5 5 0 0 1 0 7.07", "M19.07 4.93a10 10 0 0 1 0 14.14") }
 	val info by lazy { lucide("info", "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z", "M12 16v-4", "M12 8h.01") }
 
 	private fun lucide(name: String, vararg paths: String): ImageVector {

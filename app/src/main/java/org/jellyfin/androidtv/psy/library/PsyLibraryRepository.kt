@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.psy.library
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.extensions.artistsApi
 import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.api.client.extensions.tvShowsApi
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
@@ -74,6 +75,7 @@ class PsyLibraryRepository(
 					fields = psyLibraryFields,
 					enableUserData = true,
 				).content
+				is PsyLibraryLevel.Artists -> api.artistsApi.getAlbumArtists(artistsQuery(level.view, startIndex, limit)).content
 				else -> api.itemsApi.getItems(requireNotNull(libraryQuery(level, sort, filter, startIndex, order, limit))).content
 			}
 			PsyLibraryPage(
@@ -103,5 +105,7 @@ fun PsyLibraryLevel.viewId(): UUID? = when (this) {
 	is PsyLibraryLevel.Movies -> view
 	is PsyLibraryLevel.Shows -> view
 	is PsyLibraryLevel.Files -> view
+	is PsyLibraryLevel.Albums -> view
+	is PsyLibraryLevel.Songs -> view
 	else -> null
 }

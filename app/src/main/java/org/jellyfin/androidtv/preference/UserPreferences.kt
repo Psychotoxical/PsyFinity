@@ -55,6 +55,9 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		 */
 		var plotAutoScroll = booleanPreference("psy_plot_autoscroll", true)
 
+		/** PsyFinity "Läuft gerade": lyrics (true) or the artist image (false) in the middle. */
+		var nowPlayingLyrics = booleanPreference("psy_now_playing_lyrics", true)
+
 		/* Playback - General*/
 		/**
 		 * Maximum bitrate in megabit for playback.

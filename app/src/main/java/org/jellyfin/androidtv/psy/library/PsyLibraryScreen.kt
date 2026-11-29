@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,6 +70,11 @@ import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.util.KeyProcessor
 import org.jellyfin.androidtv.util.PlaybackHelper
+import org.jellyfin.androidtv.ui.composable.rememberQueueEntry
+import org.jellyfin.androidtv.ui.playback.PlaybackLauncher
+import org.jellyfin.playback.core.PlaybackManager
+import org.jellyfin.playback.jellyfin.queue.baseItem
+import org.jellyfin.androidtv.util.apiclient.albumPrimaryImage
 import org.jellyfin.androidtv.util.apiclient.getUrl
 import org.jellyfin.androidtv.util.apiclient.itemImages
 import org.jellyfin.androidtv.util.apiclient.seriesPrimaryImage
@@ -84,6 +90,9 @@ fun libraryCrumb(level: PsyLibraryLevel, label: String, parentName: String?, sor
 	is PsyLibraryLevel.Movies, is PsyLibraryLevel.Shows, is PsyLibraryLevel.Files -> "$label / ${sort.label}"
 	is PsyLibraryLevel.Collection, is PsyLibraryLevel.Seasons, is PsyLibraryLevel.Person -> "$label / ${parentName.orEmpty()}"
 	is PsyLibraryLevel.Episodes -> "${parentName.orEmpty()} / $label"
+	is PsyLibraryLevel.Artists -> "$label / Interpreten"
+	is PsyLibraryLevel.Albums, is PsyLibraryLevel.Songs -> "$label / ${musicAreaLabel(level)}"
+	is PsyLibraryLevel.ArtistAlbums, is PsyLibraryLevel.AlbumTracks -> "$label / ${parentName.orEmpty()}"
 }
 
 /** "Sortiert nach: Titel"; collections are always ordered by year, episodes and seasons by number. */
@@ -92,6 +101,9 @@ fun sortCaption(level: PsyLibraryLevel, sort: PsyLibrarySort): String = when (le
 	is PsyLibraryLevel.Seasons -> "Staffeln"
 	is PsyLibraryLevel.Episodes -> "Folgen"
 	is PsyLibraryLevel.Person -> "In deiner Sammlung"
+	is PsyLibraryLevel.Artists -> "Nach Name"
+	is PsyLibraryLevel.ArtistAlbums -> "Alben nach Jahr"
+	is PsyLibraryLevel.AlbumTracks -> "Titel"
 	else -> "Sortiert nach: ${sort.label}"
 }
 
@@ -115,6 +127,10 @@ fun PsyLibraryScreen(
 	val backgroundService = koinInject<BackgroundService>()
 	val keyProcessor = koinInject<KeyProcessor>()
 	val playbackHelper = koinInject<PlaybackHelper>()
+	val playbackLauncher = koinInject<PlaybackLauncher>()
+	val playbackManager = koinInject<PlaybackManager>()
+	val playingEntry by rememberQueueEntry(playbackManager)
+	val playingId = playingEntry?.baseItem?.id
 	val activity = LocalActivity.current as? FragmentActivity
 
 	var optionsOpen by remember { mutableStateOf(false) }
@@ -170,10 +186,17 @@ fun PsyLibraryScreen(
 			child != null -> navigationRepository.navigate(
 				when (child) {
 					is PsyLibraryLevel.Episodes -> Destinations.psyLibrary(child, line.item.name.orEmpty(), parentName ?: line.item.seriesName)
+					// "Band A / Album A": the album's artist leads the path, as from a search hit.
+					is PsyLibraryLevel.AlbumTracks -> Destinations.psyLibrary(child, line.item.albumArtist ?: parentName ?: label, line.item.name)
 					else -> Destinations.psyLibrary(child, label, line.item.name)
 				}
 			)
 			line.kind == PsyLineKind.FILE -> activity?.let { playbackHelper.retrieveAndPlay(listOf(line.item.id), false, null, null, it) }
+			// A track plays its album (or the loaded song list) from this line on; the launcher opens "Läuft gerade".
+			line.kind == PsyLineKind.TRACK -> activity?.let {
+				val tracks = lines.filter { l -> l.kind == PsyLineKind.TRACK }
+				playbackLauncher.launch(it, tracks.map { l -> l.item }, itemsPosition = tracks.indexOf(line).coerceAtLeast(0))
+			}
 			else -> navigationRepository.navigate(Destinations.psyOpen(line.item))
 		}
 	}
@@ -287,7 +310,7 @@ fun PsyLibraryScreen(
 									.fillMaxWidth()
 									.focusRequester(requester(index))
 									.onPreviewKeyEvent { onKey(it, line) },
-								leading = { isFocused -> PsyLineMark(line, isFocused) },
+								leading = { isFocused -> PsyLineMark(line, isFocused, playing = line.item.id == playingId) },
 								trailing = { isFocused ->
 									line.trailing?.let {
 										Text(it, color = if (isFocused) PsyColors.mantle else PsyColors.subtext0, fontSize = 12.sp, fontFamily = PsyType.body, maxLines = 1)
@@ -336,6 +359,12 @@ fun PsyLibraryScreen(
 				optionsOpen = false
 				navigationRepository.navigate(Destinations.psySearch())
 			},
+			onArea = nextMusicArea(level)?.let { next ->
+				{
+					optionsOpen = false
+					navigationRepository.navigate(Destinations.psyLibrary(next, label), replace = true)
+				}
+			},
 			onClose = {
 				optionsOpen = false
 				viewModel.onResumed()
@@ -368,9 +397,12 @@ fun PsyLibraryScreen(
 }
 
 @Composable
-private fun PsyLineMark(line: PsyLibraryLine, focused: Boolean) {
+private fun PsyLineMark(line: PsyLibraryLine, focused: Boolean, playing: Boolean = false) {
+	val music = line.kind == PsyLineKind.ARTIST || line.kind == PsyLineKind.ALBUM || line.kind == PsyLineKind.TRACK
 	Box(modifier = Modifier.size(12.dp), contentAlignment = Alignment.Center) {
-		if (line.watched) {
+		if (playing) {
+			Image(imageVector = PsyIcons.volume, contentDescription = null, colorFilter = ColorFilter.tint(if (focused) PsyColors.crust else PsyColors.mauve), modifier = Modifier.size(12.dp))
+		} else if (line.watched && !music) {
 			Image(imageVector = PsyIcons.check, contentDescription = null, colorFilter = ColorFilter.tint(if (focused) PsyColors.crust else PsyColors.green), modifier = Modifier.size(12.dp))
 		} else if (line.kind == PsyLineKind.COLLECTION) {
 			Image(imageVector = PsyIcons.stack, contentDescription = null, colorFilter = ColorFilter.tint(if (focused) PsyColors.crust else PsyColors.mauve), modifier = Modifier.size(12.dp))
@@ -411,9 +443,28 @@ private fun PsyLineArt(line: PsyLibraryLine, modifier: Modifier = Modifier) {
 	val api = koinInject<ApiClient>()
 	val item = line.item
 	val wide = line.kind == PsyLineKind.EPISODE || line.kind == PsyLineKind.FILE
+	val square = line.kind == PsyLineKind.ALBUM || line.kind == PsyLineKind.TRACK || line.kind == PsyLineKind.ARTIST
 	val image = when (line.kind) {
 		PsyLineKind.SEASON -> item.itemImages[ImageType.PRIMARY] ?: item.seriesPrimaryImage
+		PsyLineKind.TRACK -> item.itemImages[ImageType.PRIMARY] ?: item.albumPrimaryImage
 		else -> item.itemImages[ImageType.PRIMARY]
+	}
+	if (square) {
+		val shape = if (line.kind == PsyLineKind.ARTIST) CircleShape else RoundedCornerShape(5.dp)
+		Box(modifier = modifier.size(260.dp).clip(shape).background(PsyColors.surface0), contentAlignment = Alignment.Center) {
+			if (image != null) {
+				AsyncImage(
+					url = image.getUrl(api, fillWidth = 600, fillHeight = 600),
+					blurHash = image.blurHash,
+					aspectRatio = 1f,
+					scaleType = ImageView.ScaleType.CENTER_CROP,
+					modifier = Modifier.fillMaxSize(),
+				)
+			} else {
+				Image(imageVector = if (line.kind == PsyLineKind.ARTIST) PsyIcons.user else PsyIcons.music, contentDescription = null, colorFilter = ColorFilter.tint(PsyColors.overlay0), modifier = Modifier.size(64.dp))
+			}
+		}
+		return
 	}
 	Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
 		Box(

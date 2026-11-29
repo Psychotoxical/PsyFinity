@@ -10,6 +10,7 @@ import java.util.UUID
 fun menuDestinationLevel(entry: PsyMenuEntry): PsyLibraryLevel = when (entry.kind) {
 	PsyMenuKind.MOVIES -> PsyLibraryLevel.Movies(entry.view.id)
 	PsyMenuKind.SHOWS -> PsyLibraryLevel.Shows(entry.view.id)
+	PsyMenuKind.MUSIC -> PsyLibraryLevel.Artists(entry.view.id)
 	PsyMenuKind.OTHER -> PsyLibraryLevel.Files(entry.view.id)
 }
 
@@ -17,13 +18,16 @@ fun menuDestinationLevel(entry: PsyMenuEntry): PsyLibraryLevel = when (entry.kin
 fun userViewLevel(view: BaseItemDto): PsyLibraryLevel? = when (view.collectionType) {
 	CollectionType.MOVIES -> PsyLibraryLevel.Movies(view.id)
 	CollectionType.TVSHOWS -> PsyLibraryLevel.Shows(view.id)
-	CollectionType.MUSIC, CollectionType.LIVETV -> null
+	CollectionType.MUSIC -> PsyLibraryLevel.Artists(view.id)
+	CollectionType.LIVETV -> null
 	else -> PsyLibraryLevel.Files(view.id)
 }
 
 /** Next level when OK is pressed on [line]; null when OK opens details or plays instead. */
 fun childLevel(line: PsyLibraryLine, parent: PsyLibraryLevel): PsyLibraryLevel? = when (line.kind) {
 	PsyLineKind.COLLECTION -> PsyLibraryLevel.Collection(line.item.id)
+	PsyLineKind.ARTIST -> PsyLibraryLevel.ArtistAlbums(line.item.id)
+	PsyLineKind.ALBUM -> PsyLibraryLevel.AlbumTracks(line.item.id)
 	PsyLineKind.SERIES -> PsyLibraryLevel.Seasons(line.item.id)
 	PsyLineKind.SEASON -> {
 		val series = line.item.seriesId ?: (parent as? PsyLibraryLevel.Seasons)?.series
@@ -41,6 +45,11 @@ fun encodeLevel(level: PsyLibraryLevel): String = when (level) {
 	is PsyLibraryLevel.Episodes -> "episodes:${level.series}:${level.season}"
 	is PsyLibraryLevel.Files -> "files:${level.view}"
 	is PsyLibraryLevel.Person -> "person:${level.person}"
+	is PsyLibraryLevel.Artists -> "artists:${level.view}"
+	is PsyLibraryLevel.ArtistAlbums -> "artistalbums:${level.artist}"
+	is PsyLibraryLevel.AlbumTracks -> "tracks:${level.album}"
+	is PsyLibraryLevel.Albums -> "albums:${level.view}"
+	is PsyLibraryLevel.Songs -> "songs:${level.view}"
 }
 
 fun decodeLevel(value: String): PsyLibraryLevel? = runCatching {
@@ -54,9 +63,29 @@ fun decodeLevel(value: String): PsyLibraryLevel? = runCatching {
 		"episodes" -> PsyLibraryLevel.Episodes(id, UUID.fromString(parts[2]))
 		"files" -> PsyLibraryLevel.Files(id)
 		"person" -> PsyLibraryLevel.Person(id)
+		"artists" -> PsyLibraryLevel.Artists(id)
+		"artistalbums" -> PsyLibraryLevel.ArtistAlbums(id)
+		"tracks" -> PsyLibraryLevel.AlbumTracks(id)
+		"albums" -> PsyLibraryLevel.Albums(id)
+		"songs" -> PsyLibraryLevel.Songs(id)
 		else -> null
 	}
 }.getOrNull()
+
+/** Next area of a music library in the side menu (Interpreten → Alben → Titel); null below the top level. */
+fun nextMusicArea(level: PsyLibraryLevel): PsyLibraryLevel? = when (level) {
+	is PsyLibraryLevel.Artists -> PsyLibraryLevel.Albums(level.view)
+	is PsyLibraryLevel.Albums -> PsyLibraryLevel.Songs(level.view)
+	is PsyLibraryLevel.Songs -> PsyLibraryLevel.Artists(level.view)
+	else -> null
+}
+
+fun musicAreaLabel(level: PsyLibraryLevel): String? = when (level) {
+	is PsyLibraryLevel.Artists -> "Interpreten"
+	is PsyLibraryLevel.Albums -> "Alben"
+	is PsyLibraryLevel.Songs -> "Titel"
+	else -> null
+}
 
 /** Library folder of a file list: the shortest parent folder among the files (files directly in it have it as parent). */
 fun libraryRoot(paths: List<String>): String? = paths

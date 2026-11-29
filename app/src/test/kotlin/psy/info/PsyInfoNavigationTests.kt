@@ -32,8 +32,20 @@ class PsyInfoNavigationTests : FunSpec({
 		val person = item(BaseItemKind.PERSON)
 		infoTarget(person) shouldBe PsyInfoTarget.List(PsyLibraryLevel.Person(person.id), "Schauspieler", "Name A")
 	}
-	test("music, live tv and photos keep the upstream details page") {
-		listOf(BaseItemKind.MUSIC_ALBUM, BaseItemKind.MUSIC_ARTIST, BaseItemKind.AUDIO, BaseItemKind.PLAYLIST, BaseItemKind.PROGRAM, BaseItemKind.TV_CHANNEL, BaseItemKind.PHOTO).forEach {
+	test("an artist opens its albums, an album its tracks, a track the tracks of its album") {
+		val artist = item(BaseItemKind.MUSIC_ARTIST)
+		infoTarget(artist) shouldBe PsyInfoTarget.List(PsyLibraryLevel.ArtistAlbums(artist.id), "Musik", "Name A")
+		val album = item(BaseItemKind.MUSIC_ALBUM).copy(albumArtist = "Band A")
+		infoTarget(album) shouldBe PsyInfoTarget.List(PsyLibraryLevel.AlbumTracks(album.id), "Band A", "Name A")
+		val albumId = UUID.randomUUID()
+		val track = item(BaseItemKind.AUDIO).copy(albumId = albumId, album = "Album A", albumArtist = "Band A")
+		infoTarget(track) shouldBe PsyInfoTarget.List(PsyLibraryLevel.AlbumTracks(albumId), "Band A", "Album A")
+		val loose = item(BaseItemKind.AUDIO)
+		infoTarget(loose) shouldBe PsyInfoTarget.Upstream(loose.id)
+	}
+
+	test("playlists, live tv and photos keep the upstream details page") {
+		listOf(BaseItemKind.PLAYLIST, BaseItemKind.PROGRAM, BaseItemKind.TV_CHANNEL, BaseItemKind.PHOTO).forEach {
 			val i = item(it)
 			infoTarget(i) shouldBe PsyInfoTarget.Upstream(i.id)
 		}

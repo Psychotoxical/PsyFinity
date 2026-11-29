@@ -58,7 +58,12 @@ class PsyHomeModelsTests : FunSpec({
 		menuKindOf(CollectionType.TVSHOWS) shouldBe PsyMenuKind.SHOWS
 	}
 
-	test("menu orders movies, shows, then others; collections live inside the movie list") {
+	test("music counter in singular and plural") {
+		PsyHomeTexts.German.musicSummary(1, 1) shouldBe "1 Interpret · 1 Album"
+		PsyHomeTexts.German.musicSummary(16, 90) shouldBe "16 Interpreten · 90 Alben"
+	}
+
+	test("menu orders movies, shows, music, then others; collections live inside the movie list") {
 		val menu = buildMenu(
 			listOf(
 				view("Konzerte", CollectionType.FOLDERS),
@@ -69,8 +74,8 @@ class PsyHomeModelsTests : FunSpec({
 				view("Live", CollectionType.LIVETV),
 			)
 		)
-		menu.map { it.label } shouldBe listOf("Filme", "Serien", "Konzerte")
-		menu.map { it.kind } shouldBe listOf(PsyMenuKind.MOVIES, PsyMenuKind.SHOWS, PsyMenuKind.OTHER)
+		menu.map { it.label } shouldBe listOf("Filme", "Serien", "Musik", "Konzerte")
+		menu.map { it.kind } shouldBe listOf(PsyMenuKind.MOVIES, PsyMenuKind.SHOWS, PsyMenuKind.MUSIC, PsyMenuKind.OTHER)
 	}
 
 	test("continue list merges, dedupes and sorts by last played") {

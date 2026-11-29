@@ -6,6 +6,7 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
+import org.jellyfin.sdk.model.api.request.GetAlbumArtistsRequest
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import java.util.UUID
 
@@ -20,9 +21,24 @@ sealed interface PsyLibraryLevel {
 
 	/** Everything in the collection with this person (actor page): movies and series, newest first. */
 	data class Person(val person: UUID) : PsyLibraryLevel
+
+	/** Album artists of a music library. */
+	data class Artists(val view: UUID) : PsyLibraryLevel
+
+	/** Albums of one artist, newest first. */
+	data class ArtistAlbums(val artist: UUID) : PsyLibraryLevel
+
+	/** Tracks of one album by disc and number. */
+	data class AlbumTracks(val album: UUID) : PsyLibraryLevel
+
+	/** All albums of a music library. */
+	data class Albums(val view: UUID) : PsyLibraryLevel
+
+	/** All tracks of a music library. */
+	data class Songs(val view: UUID) : PsyLibraryLevel
 }
 
-enum class PsyLineKind { MOVIE, COLLECTION, SERIES, SEASON, EPISODE, FILE }
+enum class PsyLineKind { MOVIE, COLLECTION, SERIES, SEASON, EPISODE, FILE, ARTIST, ALBUM, TRACK }
 
 data class PsyLibraryLine(
 	val item: BaseItemDto,
@@ -31,7 +47,7 @@ data class PsyLibraryLine(
 	val watched: Boolean,
 	val progress: Float?,
 	val kind: PsyLineKind,
-	/** Role of the person on the actor page ("Maren Solberg"). */
+	/** Second line: role of the person on the actor page ("Maren Solberg"), artist in the song list. */
 	val role: String? = null,
 )
 
@@ -70,6 +86,9 @@ private val fileKinds = listOf(BaseItemKind.VIDEO, BaseItemKind.MOVIE, BaseItemK
 fun libraryLine(item: BaseItemDto, level: PsyLibraryLevel): PsyLibraryLine {
 	val kind = when {
 		level is PsyLibraryLevel.Files -> PsyLineKind.FILE
+		item.type == BaseItemKind.MUSIC_ARTIST -> PsyLineKind.ARTIST
+		item.type == BaseItemKind.MUSIC_ALBUM -> PsyLineKind.ALBUM
+		item.type == BaseItemKind.AUDIO -> PsyLineKind.TRACK
 		item.type == BaseItemKind.BOX_SET -> PsyLineKind.COLLECTION
 		item.type == BaseItemKind.SERIES -> PsyLineKind.SERIES
 		item.type == BaseItemKind.SEASON -> PsyLineKind.SEASON
@@ -80,6 +99,7 @@ fun libraryLine(item: BaseItemDto, level: PsyLibraryLevel): PsyLibraryLine {
 	val title = when (kind) {
 		PsyLineKind.EPISODE -> item.indexNumber?.let { "$it. $name" } ?: name
 		PsyLineKind.FILE -> withoutVideoExtension(name)
+		PsyLineKind.TRACK -> if (level is PsyLibraryLevel.Songs) name else item.indexNumber?.let { "$it. $name" } ?: name
 		else -> name
 	}
 	val trailing = when (kind) {
@@ -88,7 +108,9 @@ fun libraryLine(item: BaseItemDto, level: PsyLibraryLevel): PsyLibraryLine {
 		PsyLineKind.SERIES -> if (level is PsyLibraryLevel.Person) "Serie" else watchedOfTotal(item.recursiveItemCount, item.userData?.unplayedItemCount)
 		PsyLineKind.SEASON -> watchedOfTotal(item.childCount, item.userData?.unplayedItemCount)
 		PsyLineKind.EPISODE -> if (level is PsyLibraryLevel.Person) item.seriesName else item.runTimeTicks?.let { "${Math.round(it.toDouble() / (60 * TICKS_PER_SECOND))} min" }
-		PsyLineKind.FILE -> item.runTimeTicks?.let(::clock)
+		PsyLineKind.FILE, PsyLineKind.TRACK -> item.runTimeTicks?.let(::clock)
+		PsyLineKind.ARTIST -> item.albumCount?.takeIf { it > 0 }?.let { if (it == 1) "1 Album" else "$it Alben" }
+		PsyLineKind.ALBUM -> if (level is PsyLibraryLevel.Albums) item.albumArtist else item.productionYear?.toString()
 	}
 	return PsyLibraryLine(
 		item = item,
@@ -97,7 +119,11 @@ fun libraryLine(item: BaseItemDto, level: PsyLibraryLevel): PsyLibraryLine {
 		watched = item.userData?.played == true,
 		progress = progressOf(item),
 		kind = kind,
-		role = (level as? PsyLibraryLevel.Person)?.let { p -> item.people?.firstOrNull { it.id == p.person }?.role?.takeIf(String::isNotBlank) },
+		role = when (level) {
+			is PsyLibraryLevel.Person -> item.people?.firstOrNull { it.id == level.person }?.role?.takeIf(String::isNotBlank)
+			is PsyLibraryLevel.Songs -> item.artists?.firstOrNull() ?: item.albumArtist
+			else -> null
+		},
 	)
 }
 
@@ -146,13 +172,17 @@ fun libraryQuery(
 		is PsyLibraryLevel.Collection -> Query(level.boxSet, null, null, listOf(ItemSortBy.PRODUCTION_YEAR, ItemSortBy.SORT_NAME), SortOrder.ASCENDING)
 		is PsyLibraryLevel.Files -> Query(level.view, fileKinds, null, withNameTiebreak(sort.sortBy), order)
 		is PsyLibraryLevel.Person -> return personQuery(level.person, startIndex, limit)
-		is PsyLibraryLevel.Seasons, is PsyLibraryLevel.Episodes -> return null
+		is PsyLibraryLevel.ArtistAlbums -> return artistAlbumsQuery(level.artist, startIndex, limit)
+		is PsyLibraryLevel.AlbumTracks -> Query(level.album, listOf(BaseItemKind.AUDIO), null, listOf(ItemSortBy.PARENT_INDEX_NUMBER, ItemSortBy.INDEX_NUMBER, ItemSortBy.SORT_NAME), SortOrder.ASCENDING)
+		is PsyLibraryLevel.Albums -> Query(level.view, listOf(BaseItemKind.MUSIC_ALBUM), null, withNameTiebreak(sort.sortBy), order)
+		is PsyLibraryLevel.Songs -> Query(level.view, listOf(BaseItemKind.AUDIO), null, withNameTiebreak(sort.sortBy), order)
+		is PsyLibraryLevel.Seasons, is PsyLibraryLevel.Episodes, is PsyLibraryLevel.Artists -> return null
 	}
 	return GetItemsRequest(
 		parentId = parent,
 		includeItemTypes = types,
 		collapseBoxSetItems = collapse,
-		recursive = level !is PsyLibraryLevel.Collection,
+		recursive = level !is PsyLibraryLevel.Collection && level !is PsyLibraryLevel.AlbumTracks,
 		sortBy = sortBy,
 		// One direction per key: the chosen one for the sort, the name tiebreak always A → Z (as upstream).
 		sortOrder = listOf(order) + List(sortBy.size - 1) { SortOrder.ASCENDING },
@@ -181,6 +211,29 @@ private fun personQuery(person: UUID, startIndex: Int, limit: Int) = GetItemsReq
 	sortBy = listOf(ItemSortBy.PREMIERE_DATE, ItemSortBy.SORT_NAME),
 	sortOrder = listOf(SortOrder.DESCENDING, SortOrder.ASCENDING),
 	fields = psyLibraryFields + ItemFields.PEOPLE,
+	startIndex = startIndex,
+	limit = limit,
+	enableTotalRecordCount = true,
+)
+
+private fun artistAlbumsQuery(artist: UUID, startIndex: Int, limit: Int) = GetItemsRequest(
+	albumArtistIds = listOf(artist),
+	includeItemTypes = listOf(BaseItemKind.MUSIC_ALBUM),
+	recursive = true,
+	sortBy = listOf(ItemSortBy.PRODUCTION_YEAR, ItemSortBy.SORT_NAME),
+	sortOrder = listOf(SortOrder.DESCENDING, SortOrder.ASCENDING),
+	fields = psyLibraryFields,
+	startIndex = startIndex,
+	limit = limit,
+	enableTotalRecordCount = true,
+)
+
+/** Album artists of a music library, A → Z (artists API, not items). */
+fun artistsQuery(view: UUID, startIndex: Int, limit: Int) = GetAlbumArtistsRequest(
+	parentId = view,
+	sortBy = listOf(ItemSortBy.SORT_NAME),
+	sortOrder = listOf(SortOrder.ASCENDING),
+	fields = psyLibraryFields,
 	startIndex = startIndex,
 	limit = limit,
 	enableTotalRecordCount = true,

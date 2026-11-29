@@ -1,0 +1,321 @@
+package org.jellyfin.androidtv.psy.player
+
+import android.widget.ImageView
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.jellyfin.androidtv.data.service.BackgroundService
+import org.jellyfin.androidtv.psy.components.PsyFlag
+import org.jellyfin.androidtv.psy.components.PsyIcons
+import org.jellyfin.androidtv.psy.components.PsyListRow
+import org.jellyfin.androidtv.psy.components.PsyPanel
+import org.jellyfin.androidtv.psy.components.PsyTopBar
+import org.jellyfin.androidtv.psy.library.mediaFlags
+import org.jellyfin.androidtv.psy.library.PsyLineKind
+import org.jellyfin.androidtv.psy.theme.PsyColors
+import org.jellyfin.androidtv.psy.theme.PsyType
+import org.jellyfin.androidtv.ui.base.Text
+import org.jellyfin.androidtv.ui.composable.AsyncImage
+import org.jellyfin.androidtv.ui.composable.LyricsDtoBox
+import org.jellyfin.androidtv.ui.composable.modifier.fadingEdges
+import org.jellyfin.androidtv.ui.composable.rememberPlayerPositionInfo
+import org.jellyfin.androidtv.ui.composable.rememberPlayerProgress
+import org.jellyfin.androidtv.ui.composable.rememberQueueEntry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.jellyfin.androidtv.preference.UserPreferences
+import org.jellyfin.androidtv.ui.playback.MediaManager
+import org.jellyfin.androidtv.util.apiclient.JellyfinImage
+import org.jellyfin.androidtv.util.apiclient.itemBackdropImages
+import org.jellyfin.sdk.api.client.extensions.userLibraryApi
+import org.jellyfin.androidtv.util.apiclient.albumPrimaryImage
+import org.jellyfin.androidtv.util.apiclient.getUrl
+import org.jellyfin.androidtv.util.apiclient.itemImages
+import org.jellyfin.androidtv.util.apiclient.parentImages
+import org.jellyfin.playback.core.PlaybackManager
+import org.jellyfin.playback.core.model.PlayState
+import org.jellyfin.playback.core.queue.QueueEntry
+import org.jellyfin.playback.core.queue.queue
+import org.jellyfin.playback.jellyfin.lyrics.lyrics
+import org.jellyfin.playback.jellyfin.lyrics.lyricsFlow
+import org.jellyfin.playback.jellyfin.queue.baseItem
+import org.jellyfin.playback.jellyfin.queue.baseItemFlow
+import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.model.api.ImageType
+import org.koin.compose.koinInject
+
+private const val QUEUE_PEEK = 30
+
+/** "Läuft gerade" (mockup 14): cover and info left, lyrics in the middle, queue right, controls below. */
+@Composable
+fun PsyNowPlayingScreen() {
+	val playbackManager = koinInject<PlaybackManager>()
+	val mediaManager = koinInject<MediaManager>()
+	val backgroundService = koinInject<BackgroundService>()
+	val api = koinInject<ApiClient>()
+	val context = LocalContext.current
+
+	val entry by rememberQueueEntry(playbackManager)
+	val item = entry?.run { baseItemFlow.collectAsState(baseItem).value }
+	val lyrics = entry?.run { lyricsFlow.collectAsState(lyrics).value }
+	val playState by playbackManager.state.playState.collectAsState()
+	val order by playbackManager.state.playbackOrder.collectAsState()
+	val repeat by playbackManager.state.repeatMode.collectAsState()
+	val entries by playbackManager.queue.entries.collectAsState()
+	val position by rememberPlayerPositionInfo(playbackManager)
+	val progress by rememberPlayerProgress(playbackManager)
+
+	var upcoming by remember { mutableStateOf<List<QueueEntry>>(emptyList()) }
+	LaunchedEffect(entry, entries, order) {
+		upcoming = runCatching { playbackManager.queue.peekNext(QUEUE_PEEK).toList() }.getOrDefault(emptyList())
+	}
+	LaunchedEffect(item?.id) { item?.let(backgroundService::setBackground) }
+
+	// Artist picture for the middle: a wide backdrop fits the panel best, the portrait photo otherwise.
+	val userPreferences = koinInject<UserPreferences>()
+	var showLyrics by remember { mutableStateOf(userPreferences[UserPreferences.nowPlayingLyrics]) }
+	val artistId = item?.let(::artistIdOf)
+	var artistImage by remember { mutableStateOf<JellyfinImage?>(null) }
+	LaunchedEffect(artistId) {
+		artistImage = null
+		val id = artistId ?: return@LaunchedEffect
+		artistImage = runCatching {
+			val artist = withContext(Dispatchers.IO) { api.userLibraryApi.getItem(itemId = id).content }
+			artist.itemBackdropImages.firstOrNull() ?: artist.itemImages[ImageType.PRIMARY]
+		}.getOrNull()
+	}
+
+	val playFocus = remember { FocusRequester() }
+	val windowFocused = LocalWindowInfo.current.isWindowFocused
+	LaunchedEffect(windowFocused) {
+		if (!windowFocused) return@LaunchedEffect
+		withFrameNanos { }
+		runCatching { playFocus.requestFocus() }
+	}
+
+	Box(modifier = Modifier.fillMaxSize()) {
+		val info = item?.let(::nowPlayingInfo)
+		PsyTopBar(
+			modifier = Modifier.clearAndSetSemantics { },
+			title = "Läuft gerade",
+			subtitle = mediaManager.currentAudioQueueDisplayPosition?.let { pos ->
+				mediaManager.currentAudioQueueDisplaySize?.let { "Titel $pos von $it" }
+			},
+		)
+
+		// Left: cover and what is playing
+		Column(
+			modifier = Modifier.padding(start = 24.dp, top = 75.dp).width(240.dp).clearAndSetSemantics { },
+			verticalArrangement = Arrangement.spacedBy(6.dp),
+		) {
+			Box(
+				modifier = Modifier.size(240.dp).clip(RoundedCornerShape(6.dp)).background(PsyColors.surface0),
+				contentAlignment = Alignment.Center,
+			) {
+				val cover = item?.itemImages?.get(ImageType.PRIMARY) ?: item?.albumPrimaryImage ?: item?.parentImages?.get(ImageType.PRIMARY)
+				if (cover != null) {
+					AsyncImage(
+						url = cover.getUrl(api, fillWidth = 540, fillHeight = 540),
+						blurHash = cover.blurHash,
+						aspectRatio = 1f,
+						scaleType = ImageView.ScaleType.CENTER_CROP,
+						modifier = Modifier.fillMaxSize(),
+					)
+				} else {
+					Image(imageVector = PsyIcons.music, contentDescription = null, colorFilter = ColorFilter.tint(PsyColors.overlay0), modifier = Modifier.size(64.dp))
+				}
+			}
+			if (info != null) {
+				Text(info.title, color = PsyColors.text, fontSize = 20.sp, fontFamily = PsyType.display, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+				info.artist?.let { Text(it, color = PsyColors.mauve, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+				info.album?.let { Text(it, color = PsyColors.subtext0, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+			}
+		}
+
+		// Middle: lyrics or the artist image (switch below), the album text when neither is there
+		PsyPanel(
+			modifier = Modifier
+				.padding(start = 290.dp, top = 75.dp, bottom = 135.dp)
+				.width(370.dp)
+				.fillMaxHeight()
+				.clearAndSetSemantics { },
+		) {
+			val picture = artistImage
+			val middle = middleContent(showLyrics, hasLyrics = lyrics != null, hasArtistImage = picture != null)
+			if (middle == PsyMiddle.ARTIST_IMAGE && picture != null) {
+				AsyncImage(
+					url = picture.getUrl(api, fillWidth = 740, fillHeight = 660),
+					blurHash = picture.blurHash,
+					aspectRatio = 740f / 660f,
+					scaleType = ImageView.ScaleType.CENTER_CROP,
+					modifier = Modifier.fillMaxSize(),
+				)
+			} else if (middle == PsyMiddle.LYRICS && lyrics != null) {
+				LyricsDtoBox(
+					lyricDto = lyrics,
+					currentTimestamp = position.active,
+					duration = position.duration,
+					paused = playState != PlayState.PLAYING,
+					fontSize = 15.sp,
+					color = PsyColors.text,
+					modifier = Modifier.fillMaxSize().fadingEdges(vertical = 40.dp).padding(horizontal = 16.dp),
+				)
+			} else {
+				Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+					Text("Kein Liedtext", color = PsyColors.subtext0, fontSize = 13.sp)
+					item?.overview?.takeIf(String::isNotBlank)?.let {
+						Text(it, color = PsyColors.text, fontSize = 13.5.sp, lineHeight = 18.sp, maxLines = 14, overflow = TextOverflow.Ellipsis)
+					}
+				}
+			}
+		}
+
+		// Right: what comes next; OK jumps there
+		PsyPanel(
+			modifier = Modifier
+				.align(Alignment.TopEnd)
+				.padding(top = 75.dp, bottom = 135.dp)
+				.width(280.dp)
+				.fillMaxHeight(),
+			shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp),
+		) {
+			Column(modifier = Modifier.fillMaxSize().padding(4.dp)) {
+				Text("Als Nächstes", color = PsyColors.mauve, fontSize = 13.sp, fontFamily = PsyType.display, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 4.dp))
+				if (upcoming.isEmpty()) {
+					Text("Warteschlange leer", color = PsyColors.subtext0, fontSize = 13.sp, modifier = Modifier.padding(start = 12.dp))
+				}
+				LazyColumn(modifier = Modifier.fillMaxSize()) {
+					itemsIndexed(upcoming, key = { index, e -> "$index-${e.baseItem?.id}" }) { _, next ->
+						val line = next.baseItem?.let(::queueLine) ?: return@itemsIndexed
+						PsyListRow(
+							headline = line.title,
+							supporting = line.artist,
+							onClick = { mediaManager.playFrom(next) },
+							modifier = Modifier.fillMaxWidth(),
+							trailing = { focused ->
+								line.length?.let { Text(it, color = if (focused) PsyColors.mantle else PsyColors.subtext0, fontSize = 12.sp, maxLines = 1) }
+							},
+						)
+					}
+				}
+			}
+		}
+
+		// Bottom: time, bar, buttons
+		Column(
+			modifier = Modifier
+				.align(Alignment.BottomCenter)
+				.fillMaxWidth()
+				.height(125.dp)
+				.background(PsyColors.crust.copy(alpha = 0.9f))
+				.padding(horizontal = 30.dp, vertical = 10.dp),
+			verticalArrangement = Arrangement.spacedBy(8.dp),
+		) {
+			Row(modifier = Modifier.fillMaxWidth().clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+				Text(timeText(position.active), color = PsyColors.text, fontSize = 18.sp, fontFamily = PsyType.display, fontWeight = FontWeight.Medium)
+				Spacer(Modifier.weight(1f))
+				Image(imageVector = PsyIcons.volume, contentDescription = null, colorFilter = ColorFilter.tint(PsyColors.mauve), modifier = Modifier.size(14.dp))
+				Text(currentAudioDevice(context).label, color = PsyColors.subtext0, fontSize = 12.sp)
+				item?.let { mediaFlags(it, PsyLineKind.TRACK).drop(1).forEach { flag -> PsyFlag(flag.text, flag.highlighted) } }
+				Spacer(Modifier.weight(1f))
+				Text(timeText(position.duration), color = PsyColors.subtext0, fontSize = 18.sp, fontFamily = PsyType.display, fontWeight = FontWeight.Medium)
+			}
+			Box(modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(PsyColors.surface1).clearAndSetSemantics { }) {
+				Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(PsyColors.mauve))
+			}
+			Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+				Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+					PsyRoundButton(PsyIcons.skipBack, "Zurück", enabled = mediaManager.hasPrevAudioItem()) { mediaManager.prevAudioItem() }
+					PsyRoundButton(PsyIcons.rewind, "Zurückspulen") { mediaManager.rewind() }
+					PsyRoundButton(
+						if (playState == PlayState.PLAYING) PsyIcons.pause else PsyIcons.play,
+						"Pause",
+						modifier = Modifier.focusRequester(playFocus),
+					) { mediaManager.togglePlayPause() }
+					PsyRoundButton(PsyIcons.fastForward, "Vorspulen") { mediaManager.fastForward() }
+					PsyRoundButton(PsyIcons.skipForward, "Weiter", enabled = mediaManager.hasNextAudioItem()) { mediaManager.nextAudioItem() }
+					Spacer(Modifier.width(18.dp))
+					PsyRoundButton(PsyIcons.shuffle, "Zufall", active = shuffleOn(order)) { mediaManager.shuffleAudioQueue() }
+					PsyRoundButton(PsyIcons.repeat, "Wiederholen", active = repeatOn(repeat)) { mediaManager.toggleRepeat() }
+					// Shows what the middle switches to: the picture while lyrics are on, the text while the picture is.
+					PsyRoundButton(if (showLyrics) PsyIcons.image else PsyIcons.lyrics, if (showLyrics) "Interpretenbild" else "Liedtext") {
+						showLyrics = !showLyrics
+						userPreferences[UserPreferences.nowPlayingLyrics] = showLyrics
+					}
+				}
+			}
+		}
+	}
+}
+
+/** Round player button; [active] tints the icon mauve (shuffle, repeat on), focus fills it mauve. */
+@Composable
+private fun PsyRoundButton(
+	icon: ImageVector,
+	label: String,
+	modifier: Modifier = Modifier,
+	enabled: Boolean = true,
+	active: Boolean = false,
+	onClick: () -> Unit,
+) {
+	val interaction = remember { MutableInteractionSource() }
+	val focused by interaction.collectIsFocusedAsState()
+	val tint = when {
+		focused -> PsyColors.crust
+		!enabled -> PsyColors.overlay0
+		active -> PsyColors.mauve
+		else -> PsyColors.text
+	}
+	Box(
+		modifier = modifier
+			.size(44.dp)
+			.clip(CircleShape)
+			.background(if (focused) PsyColors.mauve else PsyColors.surface0.copy(alpha = 0.85f))
+			.clickable(interactionSource = interaction, indication = null, enabled = enabled, onClickLabel = label, onClick = onClick),
+		contentAlignment = Alignment.Center,
+	) {
+		Image(imageVector = icon, contentDescription = label, colorFilter = ColorFilter.tint(tint), modifier = Modifier.size(20.dp))
+		if (active && !focused) Box(Modifier.offset(y = 17.dp).size(4.dp).clip(CircleShape).background(PsyColors.mauve))
+	}
+}

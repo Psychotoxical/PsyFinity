@@ -54,13 +54,13 @@ class PsyLibraryNavigationTests : FunSpec({
 		libraryRoot(emptyList()) shouldBe null
 	}
 
-	test("a library opened from Google TV: movies, shows and other libraries get the Psy list, music and live tv stay upstream") {
+	test("a library opened from Google TV: movies, shows and other libraries get the Psy list, music opens the artists, live tv stays upstream") {
 		fun view(type: CollectionType?) = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.COLLECTION_FOLDER, name = "Bibliothek A", collectionType = type)
 		view(CollectionType.MOVIES).let { userViewLevel(it) shouldBe PsyLibraryLevel.Movies(it.id) }
 		view(CollectionType.TVSHOWS).let { userViewLevel(it) shouldBe PsyLibraryLevel.Shows(it.id) }
 		view(CollectionType.MUSICVIDEOS).let { userViewLevel(it) shouldBe PsyLibraryLevel.Files(it.id) }
 		view(null).let { userViewLevel(it) shouldBe PsyLibraryLevel.Files(it.id) }
-		userViewLevel(view(CollectionType.MUSIC)) shouldBe null
+		view(CollectionType.MUSIC).let { userViewLevel(it) shouldBe PsyLibraryLevel.Artists(it.id) }
 		userViewLevel(view(CollectionType.LIVETV)) shouldBe null
 	}
 })

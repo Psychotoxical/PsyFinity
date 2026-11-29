@@ -19,6 +19,7 @@ import org.jellyfin.androidtv.psy.search.PsySearchFragment
 import org.jellyfin.androidtv.psy.library.PsyLibraryFragment
 import org.jellyfin.androidtv.psy.library.PsyLibraryLevel
 import org.jellyfin.androidtv.psy.library.encodeLevel
+import org.jellyfin.androidtv.psy.player.PsyNowPlayingFragment
 import org.jellyfin.androidtv.ui.itemdetail.FullDetailsFragment
 import org.jellyfin.androidtv.ui.itemdetail.ItemListFragment
 import org.jellyfin.androidtv.ui.itemdetail.MusicFavoritesListFragment
@@ -156,7 +157,9 @@ object Destinations {
 	}
 
 	// Playback
-	val nowPlaying = fragmentDestination<AudioNowPlayingFragment>()
+	// PsyFinity: every way into the music player (launcher, mini player, home row) lands on the Psy page.
+	val nowPlaying = fragmentDestination<PsyNowPlayingFragment>()
+	val upstreamNowPlaying = fragmentDestination<AudioNowPlayingFragment>()
 
 	fun photoPlayer(
 		item: UUID,
