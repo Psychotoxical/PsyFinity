@@ -58,6 +58,9 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		/** PsyFinity "Läuft gerade": lyrics (true) or the artist image (false) in the middle. */
 		var nowPlayingLyrics = booleanPreference("psy_now_playing_lyrics", true)
 
+		/** PsyFinity: lists with the poster on the left and the text on the right. */
+		var mirrorLists = booleanPreference("psy_mirror_lists", false)
+
 		/* Playback - General*/
 		/**
 		 * Maximum bitrate in megabit for playback.

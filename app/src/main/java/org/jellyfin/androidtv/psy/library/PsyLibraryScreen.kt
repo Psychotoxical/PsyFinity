@@ -246,10 +246,15 @@ fun PsyLibraryScreen(
 				.padding(top = 65.dp, bottom = 50.dp),
 			horizontalArrangement = Arrangement.spacedBy(10.dp),
 		) {
-			// Left: title, tagline, meta, plot
-			PsyPanel(
+			// "Seiten spiegeln": poster on the left, text on the right; the list stays in the middle.
+			val mirrored = userPreferences[UserPreferences.mirrorLists]
+			val edgeShape = RoundedCornerShape(topEnd = 6.dp, bottomEnd = 6.dp)
+			val innerShape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp)
+
+			// Title, tagline, meta, plot
+			val textPanel: @Composable () -> Unit = { PsyPanel(
 				modifier = Modifier.width(300.dp).fillMaxHeight().clearAndSetSemantics { },
-				shape = RoundedCornerShape(topEnd = 6.dp, bottomEnd = 6.dp),
+				shape = if (mirrored) innerShape else edgeShape,
 			) {
 				val shown = details?.takeIf { it.id == focusedLine?.item?.id } ?: focusedLine?.item
 				val personItem = person.takeIf { level is PsyLibraryLevel.Person }
@@ -274,10 +279,10 @@ fun PsyLibraryScreen(
 						}
 					}
 				}
-			}
+			} }
 
-			// Middle: the list
-			PsyPanel(modifier = Modifier.width(345.dp).fillMaxHeight()) {
+			// The list
+			val listPanel: @Composable () -> Unit = { PsyPanel(modifier = Modifier.width(345.dp).fillMaxHeight()) {
 				when (state) {
 					PsyLibraryState.Loading -> Unit
 					PsyLibraryState.Empty, PsyLibraryState.Failed -> Column(modifier = Modifier.fillMaxSize().padding(4.dp)) {
@@ -336,16 +341,26 @@ fun PsyLibraryScreen(
 						}
 					}
 				}
-			}
+			} }
 
-			// Right: poster or still
-			PsyPanel(
+			// Poster or still
+			val artPanel: @Composable () -> Unit = { PsyPanel(
 				modifier = Modifier.weight(1f).fillMaxHeight().clearAndSetSemantics { },
-				shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp),
+				shape = if (mirrored) edgeShape else innerShape,
 			) {
 				val personItem = person.takeIf { level is PsyLibraryLevel.Person }
 				if (personItem != null) PsyPersonArt(personItem, modifier = Modifier.align(Alignment.Center))
 				else focusedLine?.let { PsyLineArt(it, modifier = Modifier.align(Alignment.Center)) }
+			} }
+
+			if (mirrored) {
+				artPanel()
+				listPanel()
+				textPanel()
+			} else {
+				textPanel()
+				listPanel()
+				artPanel()
 			}
 		}
 

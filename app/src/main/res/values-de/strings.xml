@@ -165,6 +165,8 @@
     <string name="lbl_show_backdrop">Hintergründe anzeigen</string>
     <string name="pref_plot_autoscroll">Lange Beschreibungen scrollen</string>
     <string name="pref_plot_autoscroll_description">Lange Handlungen auf der Info-Seite scrollen langsam von selbst</string>
+    <string name="pref_mirror_lists">Seiten spiegeln</string>
+    <string name="pref_mirror_lists_description">Poster links, Text rechts in den Listen</string>
     <string name="lbl_refresh_switching">Umschaltung der Bildwiederholfrequenz</string>
     <string name="lbl_show_premieres">Staffel-Premieren zeigen</string>
     <string name="desc_premieres">Zeige eine Reihe neuer Folgenpiloten für jede Serie, die du siehst</string>
