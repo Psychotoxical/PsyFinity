@@ -7,6 +7,8 @@
 
     <style name="Widget.Jellyfin.Row.Header" parent="Widget.Leanback.Row.Header">
         <item name="android:textColor">?attr/headerTextColor</item>
+        <!-- PsyFinity: headings in the Psy display font -->
+        <item name="android:fontFamily">@font/space_grotesk</item>
     </style>
 
     <style name="player_progress" parent="android:Widget.ProgressBar.Horizontal">

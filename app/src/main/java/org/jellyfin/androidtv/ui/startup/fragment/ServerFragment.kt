@@ -1,22 +1,26 @@
 package org.jellyfin.androidtv.ui.startup.fragment
 
-import android.content.Context
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
-import androidx.core.view.isGone
-import androidx.core.view.isVisible
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.add
 import androidx.fragment.app.commit
 import androidx.fragment.app.replace
+import androidx.fragment.compose.content
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -34,11 +38,11 @@ import org.jellyfin.androidtv.auth.repository.AuthenticationRepository
 import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.auth.repository.ServerUserRepository
 import org.jellyfin.androidtv.data.service.BackgroundService
-import org.jellyfin.androidtv.databinding.FragmentServerBinding
-import org.jellyfin.androidtv.ui.ServerButtonView
-import org.jellyfin.androidtv.ui.card.UserCardView
+import org.jellyfin.androidtv.psy.components.PsyChoiceMenu
+import org.jellyfin.androidtv.psy.login.PsyLoginServer
+import org.jellyfin.androidtv.psy.login.PsyLoginUser
+import org.jellyfin.androidtv.psy.login.PsyUserSelectScreen
 import org.jellyfin.androidtv.ui.startup.StartupViewModel
-import org.jellyfin.androidtv.util.ListAdapter
 import org.jellyfin.androidtv.util.MarkdownRenderer
 import org.jellyfin.androidtv.util.createBundle
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
@@ -55,117 +59,113 @@ class ServerFragment : Fragment() {
 	private val authenticationRepository: AuthenticationRepository by inject()
 	private val serverUserRepository: ServerUserRepository by inject()
 	private val backgroundService: BackgroundService by inject()
-	private var _binding: FragmentServerBinding? = null
-	private val binding get() = _binding!!
 
 	private val serverIdArgument get() = arguments?.getString(ARG_SERVER_ID)?.ifBlank { null }?.toUUIDOrNull()
 
-	override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
-		val server = serverIdArgument?.let(startupViewModel::getServer)
+	// PsyFinity: the screen is Compose (design 22); signing in works as before.
+	private var server by mutableStateOf<Server?>(null)
+	private var menuUser by mutableStateOf<PrivateUser?>(null)
 
-		if (server == null) {
+	override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
+		val initial = serverIdArgument?.let(startupViewModel::getServer)
+
+		if (initial == null) {
 			navigateFragment<SelectServerFragment>(keepToolbar = true, keepHistory = false)
 			return null
 		}
+		server = initial
 
-		_binding = FragmentServerBinding.inflate(inflater, container, false)
-
-		val userAdapter = UserAdapter(requireContext(), server, startupViewModel, authenticationRepository, serverUserRepository)
-		userAdapter.onItemPressed = { user ->
-			startupViewModel.authenticate(server, user).onEach { state ->
-				when (state) {
-					// Ignored states
-					AuthenticatingState -> Unit
-					AuthenticatedState -> Unit
-					// Actions
-					RequireSignInState -> navigateFragment<UserLoginFragment>(createBundle {
-						putString(UserLoginFragment.ARG_SERVER_ID, server.id.toString())
-						putString(UserLoginFragment.ARG_USERNAME, user.name)
-					})
-					// Errors
-					ServerUnavailableState,
-					is ApiClientErrorLoginState -> Toast.makeText(context, R.string.server_connection_failed, Toast.LENGTH_LONG).show()
-
-					is ServerVersionNotSupported -> Toast.makeText(
-						context,
-						getString(
-							R.string.server_issue_outdated_version,
-							state.server.version,
-							ServerRepository.recommendedServerVersion.toString()
-						),
-						Toast.LENGTH_LONG
-					).show()
-				}
-			}.launchIn(lifecycleScope)
-		}
-		binding.users.adapter = userAdapter
-
-		startupViewModel.users
-			.flowWithLifecycle(viewLifecycleOwner.lifecycle, Lifecycle.State.STARTED)
-			.onEach { users ->
-				userAdapter.items = users
-
-				binding.users.isFocusable = users.any()
-				binding.noUsersWarning.isVisible = users.isEmpty()
-				binding.root.requestFocus()
-			}.launchIn(viewLifecycleOwner.lifecycleScope)
-
-		startupViewModel.loadUsers(server)
-
-		onServerChange(server)
+		startupViewModel.loadUsers(initial)
 
 		lifecycleScope.launch {
 			lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-				val updated = startupViewModel.updateServer(server)
-				if (updated) startupViewModel.getServer(server.id)?.let(::onServerChange)
+				val updated = startupViewModel.updateServer(initial)
+				if (updated) startupViewModel.getServer(initial.id)?.let { server = it }
 			}
 		}
 
-		return binding.root
-	}
+		return content {
+			val current = server ?: return@content
+			val users by startupViewModel.users.collectAsState()
 
-	override fun onDestroyView() {
-		super.onDestroyView()
+			Box(modifier = Modifier.fillMaxSize()) {
+			PsyUserSelectScreen(
+				users = users.map { PsyLoginUser(it.id, it.name, startupViewModel.getUserImage(current, it)) },
+				server = PsyLoginServer(current.name, current.address, current.version),
+				notification = notificationFor(current),
+				disclaimer = current.loginDisclaimer?.let { markdownRenderer.toMarkdownSpanned(it).toString() },
+				onUser = { face -> users.firstOrNull { it.id == face.id }?.let { signIn(current, it) } },
+				onUserMenu = { face -> menuUser = users.firstOrNull { it.id == face.id } as? PrivateUser },
+				onAddUser = {
+					navigateFragment<UserLoginFragment>(
+						args = createBundle {
+							putString(UserLoginFragment.ARG_SERVER_ID, current.id.toString())
+							putString(UserLoginFragment.ARG_USERNAME, null)
+						}
+					)
+				},
+				onServer = { navigateFragment<SelectServerFragment>(keepToolbar = true) },
+			)
+			StartupActions(parentFragmentManager, Modifier.align(Alignment.BottomEnd))
+			}
 
-		_binding = null
-	}
-
-	private fun onServerChange(server: Server) {
-		binding.loginDisclaimer.text = server.loginDisclaimer?.let { markdownRenderer.toMarkdownSpanned(it) }
-
-		binding.serverButton.apply {
-			state = ServerButtonView.State.EDIT
-			name = server.name
-			address = server.address
-			version = server.version
+			val user = menuUser
+			if (user != null) {
+				val signedIn = user.accessToken != null
+				PsyChoiceMenu(
+					title = user.name,
+					labels = listOfNotNull(
+						if (signedIn) getString(R.string.lbl_sign_out) else null,
+						getString(R.string.lbl_remove),
+					),
+					onDismiss = { menuUser = null },
+					onChoose = { index ->
+						if (signedIn && index == 0) authenticationRepository.logout(user)
+						else serverUserRepository.deleteStoredUser(user)
+						startupViewModel.loadUsers(current)
+					},
+				)
+			}
 		}
+	}
 
-		binding.addUserButton.setOnClickListener {
-			navigateFragment<UserLoginFragment>(
-				args = createBundle {
+	private fun notificationFor(server: Server): String? = when {
+		!server.versionSupported -> getString(
+			R.string.server_unsupported_notification,
+			server.version,
+			ServerRepository.recommendedServerVersion.toString(),
+		)
+
+		!server.setupCompleted -> getString(R.string.server_setup_incomplete)
+		else -> null
+	}
+
+	private fun signIn(server: Server, user: User) {
+		startupViewModel.authenticate(server, user).onEach { state ->
+			when (state) {
+				// Ignored states
+				AuthenticatingState -> Unit
+				AuthenticatedState -> Unit
+				// Actions
+				RequireSignInState -> navigateFragment<UserLoginFragment>(createBundle {
 					putString(UserLoginFragment.ARG_SERVER_ID, server.id.toString())
-					putString(UserLoginFragment.ARG_USERNAME, null)
-				}
-			)
-		}
+					putString(UserLoginFragment.ARG_USERNAME, user.name)
+				})
+				// Errors
+				ServerUnavailableState,
+				is ApiClientErrorLoginState -> Toast.makeText(context, R.string.server_connection_failed, Toast.LENGTH_LONG).show()
 
-		binding.serverButton.setOnClickListener {
-			navigateFragment<SelectServerFragment>(keepToolbar = true)
-		}
-
-		if (!server.versionSupported) {
-			binding.notification.isVisible = true
-			binding.notification.text = getString(
-				R.string.server_unsupported_notification,
-				server.version,
-				ServerRepository.recommendedServerVersion.toString(),
-			)
-		} else if (!server.setupCompleted) {
-			binding.notification.isVisible = true
-			binding.notification.text = getString(R.string.server_setup_incomplete)
-		} else {
-			binding.notification.isGone = true
-		}
+				is ServerVersionNotSupported -> Toast.makeText(
+					context,
+					getString(
+						R.string.server_issue_outdated_version,
+						state.server.version,
+						ServerRepository.recommendedServerVersion.toString()
+					),
+					Toast.LENGTH_LONG
+				).show()
+			}
+		}.launchIn(lifecycleScope)
 	}
 
 	private inline fun <reified F : Fragment> navigateFragment(
@@ -197,53 +197,4 @@ class ServerFragment : Fragment() {
 		if (server != null) startupViewModel.loadUsers(server)
 		else navigateFragment<SelectServerFragment>(keepToolbar = true)
 	}
-
-	private class UserAdapter(
-		private val context: Context,
-		private val server: Server,
-		private val startupViewModel: StartupViewModel,
-		private val authenticationRepository: AuthenticationRepository,
-		private val serverUserRepository: ServerUserRepository,
-	) : ListAdapter<User, UserAdapter.ViewHolder>() {
-		var onItemPressed: (User) -> Unit = {}
-
-		override fun areItemsTheSame(old: User, new: User): Boolean = old.id == new.id
-
-		override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
-			val cardView = UserCardView(context)
-
-			return ViewHolder(cardView)
-		}
-
-		override fun onBindViewHolder(holder: ViewHolder, user: User) {
-			holder.cardView.name = user.name
-			holder.cardView.image = startupViewModel.getUserImage(server, user)
-
-			holder.cardView.setPopupMenu {
-				// Logout button
-				if (user is PrivateUser && user.accessToken != null) {
-					item(context.getString(R.string.lbl_sign_out)) {
-						authenticationRepository.logout(user)
-					}
-				}
-
-				// Remove button
-				if (user is PrivateUser) {
-					item(context.getString(R.string.lbl_remove)) {
-						serverUserRepository.deleteStoredUser(user)
-						startupViewModel.loadUsers(server)
-					}
-				}
-			}
-
-			holder.cardView.setOnClickListener {
-				onItemPressed(user)
-			}
-		}
-
-		private class ViewHolder(
-			val cardView: UserCardView,
-		) : RecyclerView.ViewHolder(cardView)
-	}
 }
-
