@@ -41,6 +41,7 @@ fun PsyContextMenu(
 	item: BaseItemDto,
 	inContinueList: Boolean,
 	isFile: Boolean,
+	withDetails: Boolean = true,
 	/** Scope of the calling screen: the action keeps running after the dialog closes. */
 	scope: CoroutineScope,
 	onDismiss: () -> Unit,
@@ -49,7 +50,7 @@ fun PsyContextMenu(
 	val runner = koinInject<PsyContextActionRunner>()
 	val context = LocalActivity.current ?: return
 	val firstFocus = remember { FocusRequester() }
-	val actions = remember(item) { contextActions(item, inContinueList, isFile) }
+	val actions = remember(item) { contextActions(item, inContinueList, isFile, withDetails) }
 	val position = item.userData?.playbackPositionTicks ?: 0
 
 	Dialog(onDismissRequest = onDismiss) {

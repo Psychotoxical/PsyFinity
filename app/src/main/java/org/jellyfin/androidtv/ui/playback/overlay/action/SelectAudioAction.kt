@@ -43,7 +43,7 @@ class SelectAudioAction(
 			title = "Tonspur",
 			route = route,
 			choices = audioTracks.map { PsyTrackChoice(it.index, trackLine(it), it.index == currentAudioIndex) },
-			onPick = { index -> playbackController.switchAudioStream(index) },
+			onPick = { index -> if (playbackController.hasFragment()) playbackController.switchAudioStream(index) },
 			onDismiss = {
 				videoPlayerAdapter.leanbackOverlayFragment.setFading(true)
 				popup = null

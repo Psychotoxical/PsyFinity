@@ -153,6 +153,7 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto) {
 	val keyProcessor = koinInject<KeyProcessor>()
 	val scope = rememberCoroutineScope()
 	val userPreferences = koinInject<UserPreferences>()
+	val interactionTracker = koinInject<org.jellyfin.androidtv.ui.InteractionTrackerViewModel>()
 	val lifecycle = LocalLifecycleOwner.current.lifecycle
 
 	val hasTrailer = remember(item) { TrailerUtils.hasPlayableTrailers(context, item) }
@@ -190,10 +191,12 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto) {
 	}
 
 	// As the upstream details page: the queue (following episodes, intros for a movie from the start) comes from getItemsToPlay.
-	fun play(positionMs: Int) {
-		playbackHelper.getItemsToPlay(context, item, positionMs == 0 && item.type == BaseItemKind.MOVIE, false, object : Response<List<BaseItemDto>>(lifecycle) {
+	fun play(positionMs: Int, fromStart: Boolean) {
+		playbackHelper.getItemsToPlay(context, item, fromStart && item.type == BaseItemKind.MOVIE, false, object : Response<List<BaseItemDto>>(lifecycle) {
 			override fun onResponse(response: List<BaseItemDto>) {
 				if (!isActive || response.isEmpty()) return
+				// As upstream: resets the "still watching" counter for the new queue.
+				interactionTracker.notifyStartSession(item, response)
 				playbackLauncher.launch(context, response, positionMs, false, 0, false)
 			}
 		})
@@ -220,8 +223,8 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto) {
 
 	fun press(button: PsyInfoButton) {
 		when (button) {
-		PsyInfoButton.RESUME -> play(resumeStartMs(item.userData?.playbackPositionTicks ?: 0, userPreferences[UserPreferences.resumeSubtractDuration].toIntOrNull() ?: 0))
-		PsyInfoButton.PLAY, PsyInfoButton.FROM_START -> play(0)
+		PsyInfoButton.RESUME -> play(resumeStartMs(item.userData?.playbackPositionTicks ?: 0, userPreferences[UserPreferences.resumeSubtractDuration].toIntOrNull() ?: 0), fromStart = false)
+		PsyInfoButton.PLAY, PsyInfoButton.FROM_START -> play(0, fromStart = true)
 		PsyInfoButton.TRAILER -> trailer()
 		PsyInfoButton.MEDIA_DETAILS -> dialog = PsyInfoDialog.MEDIA
 		PsyInfoButton.EXTRAS -> scope.launch {
@@ -383,6 +386,7 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto) {
 			item = item,
 			inContinueList = false,
 			isFile = false,
+			withDetails = false,
 			scope = scope,
 			onDismiss = { dialog = null },
 			onChanged = { viewModel.onReturned() },
@@ -463,6 +467,8 @@ private fun PsyFocusPanel(modifier: Modifier, onFocus: () -> Unit, onClick: () -
 
 @Composable
 private fun PsyTextDialog(title: String, lines: List<String>, onDismiss: () -> Unit) {
+	// Something to focus (and to close with OK) even when the server sent nothing.
+	val lines = lines.ifEmpty { listOf("Keine Angaben") }
 	val focus = remember { FocusRequester() }
 	Dialog(onDismissRequest = onDismiss) {
 		Column(modifier = Modifier.width(520.dp).clip(RoundedCornerShape(6.dp)).background(PsyColors.mantle)) {

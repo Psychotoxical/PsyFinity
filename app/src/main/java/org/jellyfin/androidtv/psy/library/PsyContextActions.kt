@@ -18,7 +18,7 @@ enum class PsyContextAction { RESUME, PLAY, FROM_START, DETAILS, MARK_PLAYED, MA
 private val containerKinds = setOf(BaseItemKind.SERIES, BaseItemKind.SEASON, BaseItemKind.BOX_SET)
 
 /** Entries of the context menu (OK long press) for [item]; [inContinueList] adds "remove from continue watching". */
-fun contextActions(item: BaseItemDto, inContinueList: Boolean, isFile: Boolean = false): List<PsyContextAction> = buildList {
+fun contextActions(item: BaseItemDto, inContinueList: Boolean, isFile: Boolean = false, withDetails: Boolean = true): List<PsyContextAction> = buildList {
 	val position = item.userData?.playbackPositionTicks ?: 0
 	val resumable = position > 0 && item.type !in containerKinds
 	if (resumable) {
@@ -27,7 +27,8 @@ fun contextActions(item: BaseItemDto, inContinueList: Boolean, isFile: Boolean =
 	} else {
 		add(PsyContextAction.PLAY)
 	}
-	if (!isFile) add(PsyContextAction.DETAILS)
+	// Files have no info page; on the info page itself "Informationen" would open the same page again.
+	if (!isFile && withDetails) add(PsyContextAction.DETAILS)
 	add(if (item.userData?.played == true) PsyContextAction.MARK_UNPLAYED else PsyContextAction.MARK_PLAYED)
 	add(if (item.userData?.isFavorite == true) PsyContextAction.FAVORITE_REMOVE else PsyContextAction.FAVORITE_ADD)
 	if (inContinueList && resumable) add(PsyContextAction.REMOVE_FROM_CONTINUE)

@@ -98,6 +98,8 @@ fun PsySearchScreen(viewModel: PsySearchViewModel) {
 
 	val rows = (state as? PsySearchState.Ready)?.rows.orEmpty()
 	var focused by remember { mutableIntStateOf(viewModel.focusedRow) }
+	// A new search term starts over: the side panels must not show the hit at the old index.
+	LaunchedEffect(term) { if (viewModel.focusedRow < 0) focused = -1 }
 	val focusedHit = (rows.getOrNull(focused) as? PsySearchRow.Hit)?.item
 
 	val fieldFocus = remember { FocusRequester() }

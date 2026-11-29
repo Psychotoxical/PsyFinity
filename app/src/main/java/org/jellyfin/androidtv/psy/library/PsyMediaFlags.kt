@@ -121,7 +121,8 @@ internal fun shortLanguage(code: String): String {
 	val lower = code.lowercase()
 	iso2Overrides[lower]?.let { return it }
 	if (lower.length == 2) return lower.uppercase()
-	val match = Locale.getISOLanguages().firstOrNull { @Suppress("DEPRECATION") Locale(it).isO3Language == lower }
+	// isO3Language throws MissingResourceException for codes without an ISO 639-2 entry.
+	val match = Locale.getISOLanguages().firstOrNull { runCatching { @Suppress("DEPRECATION") Locale(it).isO3Language }.getOrNull() == lower }
 	return (match ?: lower).uppercase()
 }
 

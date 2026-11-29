@@ -45,6 +45,15 @@ data class PsyTrackChoice(val id: Int, val line: PsyTrackLine, val checked: Bool
  * [route] is the "Ausgabe gerade" line of the audio dialog.
  */
 object PsyTrackDialog {
+	private var open: ComponentDialog? = null
+
+	/** Closes an open dialog: the player ended or moved to another item, its tracks no longer apply. */
+	@JvmStatic
+	fun dismissOpen() {
+		open?.takeIf { it.isShowing }?.dismiss()
+		open = null
+	}
+
 	fun show(
 		context: Context,
 		title: String,
@@ -63,7 +72,12 @@ object PsyTrackDialog {
 			}
 		}
 		dialog.setContentView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-		dialog.setOnDismissListener { onDismiss() }
+		dialog.setOnDismissListener {
+			if (open === dialog) open = null
+			onDismiss()
+		}
+		dismissOpen()
+		open = dialog
 		dialog.show()
 		return dialog
 	}

@@ -30,6 +30,22 @@ fun searchSections(results: Map<PsySearchGroup, List<BaseItemDto>>): List<PsySea
 	else listOf(PsySearchRow.Header(group.label, hits.size)) + hits.map { PsySearchRow.Hit(it, group) }
 }
 
+sealed interface PsySearchOutcome {
+	data class Hits(val rows: List<PsySearchRow>) : PsySearchOutcome
+	data object Empty : PsySearchOutcome
+	data object Failed : PsySearchOutcome
+}
+
+/** Hits are shown even when some groups failed; no hits and a failure means the server was not reachable. */
+fun searchOutcome(answers: Map<PsySearchGroup, Result<List<BaseItemDto>>>): PsySearchOutcome {
+	val rows = searchSections(answers.mapValues { it.value.getOrDefault(emptyList()) })
+	return when {
+		rows.isNotEmpty() -> PsySearchOutcome.Hits(rows)
+		answers.values.any { it.isFailure } -> PsySearchOutcome.Failed
+		else -> PsySearchOutcome.Empty
+	}
+}
+
 fun searchReady(term: String): Boolean = term.trim().length >= 2
 
 /** Runs only the latest submitted block, after a pause; a newer one cancels the older, also while it runs. */

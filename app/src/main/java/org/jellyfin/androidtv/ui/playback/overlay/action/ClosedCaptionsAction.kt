@@ -52,7 +52,8 @@ class ClosedCaptionsAction(
 			title = "Untertitel",
 			route = null,
 			choices = listOf(off) + subtitles,
-			onPick = { index -> playbackController.setSubtitleIndex(index) },
+			// The player may have ended meanwhile (dialog over Next Up): then there is nothing to switch.
+			onPick = { index -> if (playbackController.hasFragment()) playbackController.setSubtitleIndex(index) },
 			onDismiss = {
 				videoPlayerAdapter.leanbackOverlayFragment.setFading(true)
 				popup = null

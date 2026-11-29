@@ -55,6 +55,10 @@ class PsyContextActionsTests : FunSpec({
 			listOf(RESUME, FROM_START, MARK_PLAYED, FAVORITE_ADD)
 	}
 
+	test("the info page itself offers no Informationen") {
+		contextActions(item(BaseItemKind.MOVIE), inContinueList = false, withDetails = false) shouldBe listOf(PLAY, MARK_PLAYED, FAVORITE_ADD)
+	}
+
 	test("labels") {
 		contextLabel(RESUME, 46 * minute + 12 * 10_000_000L) shouldBe "Fortsetzen ab 46:12"
 		contextLabel(RESUME, 62 * minute + 5 * 10_000_000L) shouldBe "Fortsetzen ab 1:02:05"

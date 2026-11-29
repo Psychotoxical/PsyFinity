@@ -23,6 +23,17 @@ class PsySearchModelsTests : FunSpec({
 		)
 	}
 
+	test("partial failures: hits are shown, no hits with a failure means not reachable") {
+		val movie = item(BaseItemKind.MOVIE, "Film A")
+		val ok = Result.success(listOf(movie))
+		val none = Result.success(emptyList<BaseItemDto>())
+		val failed = Result.failure<List<BaseItemDto>>(IllegalStateException("offline"))
+		searchOutcome(mapOf(PsySearchGroup.MOVIES to ok, PsySearchGroup.SHOWS to failed)) shouldBe
+			PsySearchOutcome.Hits(searchSections(mapOf(PsySearchGroup.MOVIES to listOf(movie))))
+		searchOutcome(mapOf(PsySearchGroup.MOVIES to none, PsySearchGroup.SHOWS to failed)) shouldBe PsySearchOutcome.Failed
+		searchOutcome(mapOf(PsySearchGroup.MOVIES to none, PsySearchGroup.SHOWS to none)) shouldBe PsySearchOutcome.Empty
+	}
+
 	test("a search starts from two characters, spaces do not count") {
 		searchReady("") shouldBe false
 		searchReady(" a ") shouldBe false

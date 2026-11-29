@@ -185,7 +185,12 @@ fun PsyLibraryScreen(
 	Box(modifier = Modifier.fillMaxSize()) {
 		PsyTopBar(
 			title = libraryCrumb(level, label, parentName, viewModel.sort),
-			subtitle = ready?.let { listOfNotNull(sortCaption(level, viewModel.sort), filterCaption(viewModel.filter), "${focused + 1} / ${it.total}").joinToString(" · ") },
+			subtitle = when {
+				ready != null -> listOfNotNull(sortCaption(level, viewModel.sort), filterCaption(viewModel.filter), "${focused + 1} / ${ready.total}").joinToString(" · ")
+				// An empty list says why: which sort and filter are active.
+				state == PsyLibraryState.Empty -> listOfNotNull(sortCaption(level, viewModel.sort), filterCaption(viewModel.filter), "0 Einträge").joinToString(" · ")
+				else -> null
+			},
 		)
 
 		Row(

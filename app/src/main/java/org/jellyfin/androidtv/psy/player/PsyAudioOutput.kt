@@ -58,7 +58,18 @@ class PsyAudioDeviceWatcher(
 	private val audioManager = context.getSystemService(AudioManager::class.java)
 	private val handler = Handler(Looper.getMainLooper())
 	private var lastDevice: PsyAudioDevice? = null
+	private var lastPassthrough = false
 	private var running = false
+
+	// What actually goes out right now (device and its capability for the playing format), sampled every few
+	// seconds: after a switch the old device can no longer be asked.
+	private val sample = object : Runnable {
+		override fun run() {
+			if (!running) return
+			lastPassthrough = isPassedThrough(context, currentMime())
+			handler.postDelayed(this, 5_000)
+		}
+	}
 
 	private val evaluate = Runnable {
 		if (!running) return@Runnable
@@ -66,11 +77,10 @@ class PsyAudioDeviceWatcher(
 		val before = lastDevice
 		lastDevice = device
 		if (before == null || before == device) return@Runnable
-		val mime = currentMime()
-		val bitstream = mime != null && mime in passthroughMimes
-		val passthroughBefore = passthroughOn(before, bitstream)
-		val passthroughNow = passthroughOn(device, bitstream && isPassthroughAudioAvailable(context, mime!!))
-		if (needsNewStream(passthroughBefore, passthroughNow)) onLostPassthrough()
+		val passthroughNow = isPassedThrough(context, currentMime())
+		val lost = needsNewStream(lastPassthrough, passthroughNow)
+		lastPassthrough = passthroughNow
+		if (lost) onLostPassthrough()
 	}
 
 	private val callback = object : AudioDeviceCallback() {
@@ -88,6 +98,7 @@ class PsyAudioDeviceWatcher(
 		if (running || audioManager == null) return
 		running = true
 		lastDevice = currentAudioDevice(context)
+		handler.post(sample)
 		audioManager.registerAudioDeviceCallback(callback, handler)
 	}
 
@@ -95,6 +106,7 @@ class PsyAudioDeviceWatcher(
 		if (!running) return
 		running = false
 		handler.removeCallbacks(evaluate)
+		handler.removeCallbacks(sample)
 		audioManager?.unregisterAudioDeviceCallback(callback)
 	}
 }

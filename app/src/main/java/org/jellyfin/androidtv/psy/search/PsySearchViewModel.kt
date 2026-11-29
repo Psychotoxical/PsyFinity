@@ -57,10 +57,11 @@ class PsySearchViewModel(private val repo: SearchRepository) : ViewModel() {
 	}
 
 	private suspend fun search(term: String): PsySearchState = coroutineScope {
-		val answers = PsySearchGroup.entries.map { group -> async { group to repo.search(term, group.kinds) } }.awaitAll()
-		if (answers.all { it.second.isFailure }) return@coroutineScope PsySearchState.Failed
-		val results: Map<PsySearchGroup, List<BaseItemDto>> = answers.associate { (group, result) -> group to result.getOrDefault(emptyList()) }
-		val rows = searchSections(results)
-		if (rows.isEmpty()) PsySearchState.Empty else PsySearchState.Ready(rows)
+		val answers = PsySearchGroup.entries.map { group -> async { group to repo.search(term, group.kinds) } }.awaitAll().toMap()
+		when (val outcome = searchOutcome(answers)) {
+			is PsySearchOutcome.Hits -> PsySearchState.Ready(outcome.rows)
+			PsySearchOutcome.Empty -> PsySearchState.Empty
+			PsySearchOutcome.Failed -> PsySearchState.Failed
+		}
 	}
 }
