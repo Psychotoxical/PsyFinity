@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,12 +28,13 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jellyfin.androidtv.psy.components.PsyListRow
+import org.jellyfin.androidtv.psy.player.PsyMiniPlayer
 import org.jellyfin.androidtv.psy.theme.PsyColors
 import org.jellyfin.androidtv.psy.theme.PsyType
 import org.jellyfin.androidtv.ui.base.Text
@@ -79,7 +81,8 @@ fun PsyLibraryOptionsPanel(
 				.fillMaxHeight()
 				.background(PsyColors.mantle.copy(alpha = 0.99f))
 				.padding(top = 30.dp, start = 12.dp, end = 12.dp)
-				.onPreviewKeyEvent {
+				// Bubbling, not preview: the buttons of the "Läuft gerade" block move right themselves first.
+				.onKeyEvent {
 					if (it.type == KeyEventType.KeyDown && it.key == Key.DirectionRight) {
 						onClose()
 						true
@@ -139,6 +142,10 @@ fun PsyLibraryOptionsPanel(
 				onClick = onSearch,
 				modifier = Modifier.fillMaxWidth().firstIf(PsyOptionsRow.SEARCH),
 			)
+			// Music keeps playing after leaving the album: pause and stop from any list (design 26).
+			Spacer(Modifier.weight(1f))
+			// The "Optionen" bar of the list lies over the bottom of the menu.
+			PsyMiniPlayer(modifier = Modifier.padding(bottom = 52.dp), onStopped = { runCatching { firstFocus.requestFocus() } })
 		}
 	}
 }

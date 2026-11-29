@@ -64,6 +64,7 @@ import org.jellyfin.androidtv.psy.components.PsyIcons
 import org.jellyfin.androidtv.psy.components.PsyListRow
 import org.jellyfin.androidtv.psy.components.PsyPanel
 import org.jellyfin.androidtv.psy.components.PsyWordmark
+import org.jellyfin.androidtv.psy.player.PsyMiniPlayer
 import org.jellyfin.androidtv.psy.theme.PsyColors
 import org.jellyfin.androidtv.psy.theme.PsyType
 import org.jellyfin.androidtv.ui.base.Text
@@ -232,6 +233,12 @@ fun PsyHomeScreen(viewModel: PsyHomeViewModel) {
 						},
 					)
 				}
+				// Music keeps playing after leaving the album: pause and stop from here (design 27).
+				Spacer(Modifier.weight(1f))
+				PsyMiniPlayer(
+					modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 14.dp),
+					onStopped = { runCatching { menuFocus.requestFocus() } },
+				)
 			}
 
 			// Lists

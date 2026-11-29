@@ -12,6 +12,7 @@ Every version has its own section. The section of a version becomes the text of 
 - Player bar like Estuary with audio, subtitle, chapter, speed, quality and aspect ratio controls; audio dialog that shows how the sound leaves the device.
 - Music with artists, albums, tracks, genres and playlists, a "Now playing" page with lyrics or the artist picture.
 - Sign-in, user and server selection in the Psy look, German and English.
+- Music controls (previous, pause, stop, next) at the bottom of the side menu and on the home screen while music plays.
 
 ### Fixed
 
