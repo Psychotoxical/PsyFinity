@@ -182,6 +182,8 @@ fun PsyField(
 	imeAction: ImeAction = ImeAction.Done,
 	onImeAction: () -> Unit = {},
 	editTrigger: Int = 0,
+	/** Where Down goes; the nearest control is not always the right one (Sign in, not Quick Connect). */
+	downTarget: FocusRequester? = null,
 ) {
 	val boxInteraction = remember { MutableInteractionSource() }
 	val fieldInteraction = remember { MutableInteractionSource() }
@@ -221,7 +223,7 @@ fun PsyField(
 						}
 
 						event.type != KeyEventType.KeyDown -> false
-						event.key == Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
+						event.key == Key.DirectionDown -> downTarget?.let { runCatching { it.requestFocus() }.isSuccess } ?: focusManager.moveFocus(FocusDirection.Down)
 						event.key == Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
 						else -> false
 					}

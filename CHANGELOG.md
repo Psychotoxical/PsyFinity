@@ -24,3 +24,9 @@ Every version has its own section. The section of a version becomes the text of 
 - One network hiccup no longer makes the rest of a film transcode; lossless audio stays.
 - Access tokens are no longer part of cloud backups and device transfers.
 - "Now playing" no longer redraws the whole page every frame.
+- Down from the password field goes to "Sign in".
+- Crash and device profile reports name the PsyFinity repository.
+
+### Changed
+
+- README with a slideshow, installation with the Downloader app, CONTRIBUTING.md and issue forms for PsyFinity; the Jellyfin store texts are removed.
