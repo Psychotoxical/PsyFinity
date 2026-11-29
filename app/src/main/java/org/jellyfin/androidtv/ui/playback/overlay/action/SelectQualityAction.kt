@@ -23,7 +23,7 @@ class SelectQualityAction(
 	private var popup: PopupMenu? = null
 
 	init {
-		initializeWithIcon(R.drawable.ic_select_quality)
+		initializeWithIcon(R.drawable.psy_ic_quality)
 	}
 
 	override fun handleClickAction(

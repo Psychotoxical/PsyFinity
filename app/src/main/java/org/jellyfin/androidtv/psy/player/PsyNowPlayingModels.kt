@@ -49,3 +49,7 @@ fun middleContent(showLyrics: Boolean, hasLyrics: Boolean, hasArtistImage: Boole
 /** The artist whose picture goes with a track: the album artist, else the first track artist. */
 fun artistIdOf(item: BaseItemDto): java.util.UUID? =
 	item.albumArtists?.firstOrNull()?.id ?: item.artistItems?.firstOrNull()?.id
+
+/** Label above the player bar (Estuary help text): the focused button's name, nothing for the bar itself or outside. */
+fun actionLabel(description: CharSequence?, insideBar: Boolean): String =
+	if (insideBar) description?.toString()?.trim().orEmpty() else ""

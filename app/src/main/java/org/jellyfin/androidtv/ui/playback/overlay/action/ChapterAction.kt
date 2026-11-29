@@ -13,7 +13,7 @@ class ChapterAction(
 	customPlaybackTransportControlGlue: CustomPlaybackTransportControlGlue,
 ) : CustomAction(context, customPlaybackTransportControlGlue) {
 	init {
-		initializeWithIcon(R.drawable.ic_select_chapter)
+		initializeWithIcon(R.drawable.psy_ic_chapters)
 	}
 
 	@Override

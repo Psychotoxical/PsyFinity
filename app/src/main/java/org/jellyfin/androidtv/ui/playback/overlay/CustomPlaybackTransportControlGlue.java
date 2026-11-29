@@ -7,9 +7,7 @@ import android.os.Handler;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.RelativeLayout;
 import android.widget.TextView;
 
 import androidx.leanback.media.PlaybackTransportControlGlue;
@@ -19,7 +17,6 @@ import androidx.leanback.widget.ArrayObjectAdapter;
 import androidx.leanback.widget.PlaybackControlsRow;
 import androidx.leanback.widget.PlaybackRowPresenter;
 import androidx.leanback.widget.PlaybackTransportRowPresenter;
-import androidx.leanback.widget.PlaybackTransportRowView;
 import androidx.leanback.widget.RowPresenter;
 
 import org.jellyfin.androidtv.R;
@@ -82,6 +79,14 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
     private Runnable mRefreshViewVisibility;
 
     private LinearLayout mButtonRef;
+    private TextView mActionLabel;
+    private View mRowView;
+
+    // PsyFinity: the name of the focused button above the bar, like the Estuary help text.
+    private final android.view.ViewTreeObserver.OnGlobalFocusChangeListener mFocusLabel = (oldFocus, newFocus) -> {
+        if (mActionLabel == null) return;
+        mActionLabel.setText(PsyPlayerBarKt.actionLabelFor(mRowView, newFocus));
+    };
 
     CustomPlaybackTransportControlGlue(Context context, VideoPlayerAdapter playerAdapter, PlaybackController playbackController) {
         super(context, playerAdapter);
@@ -131,35 +136,23 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
             protected RowPresenter.ViewHolder createRowViewHolder(ViewGroup parent) {
                 RowPresenter.ViewHolder vh = super.createRowViewHolder(parent);
 
+                // PsyFinity: the row layout is replaced (res/layout/lb_playback_transport_controls_row.xml, design 8b);
+                // its views are found by id instead of the child positions upstream relied on.
+                View view = vh.view;
+                mEndsText = view.findViewById(R.id.psy_ends_time);
                 ClockBehavior showClock = KoinJavaComponent.<UserPreferences>get(UserPreferences.class).get(UserPreferences.Companion.getClockBehavior());
-
                 if (showClock == ClockBehavior.ALWAYS || showClock == ClockBehavior.IN_VIDEO) {
-                    Context context = parent.getContext();
-                    mEndsText = new TextView(context);
-                    mEndsText.setTextAppearance(context, androidx.leanback.R.style.Widget_Leanback_PlaybackControlsTimeStyle);
                     setEndTime();
-
-                    LinearLayout view = (LinearLayout) vh.view;
-
-                    PlaybackTransportRowView bar = (PlaybackTransportRowView) view.getChildAt(1);
-                    FrameLayout v = (FrameLayout) bar.getChildAt(0);
-                    mButtonRef = (LinearLayout) v.getChildAt(0);
-
-                    bar.removeViewAt(0);
-                    RelativeLayout rl = new RelativeLayout(context);
-                    RelativeLayout.LayoutParams rlp = new RelativeLayout.LayoutParams(
-                            RelativeLayout.LayoutParams.WRAP_CONTENT,
-                            RelativeLayout.LayoutParams.WRAP_CONTENT);
-                    rl.addView(v);
-
-                    RelativeLayout.LayoutParams rlp2 = new RelativeLayout.LayoutParams(
-                            RelativeLayout.LayoutParams.WRAP_CONTENT,
-                            RelativeLayout.LayoutParams.WRAP_CONTENT);
-                    rlp2.addRule(RelativeLayout.ALIGN_PARENT_RIGHT);
-                    rlp2.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
-                    rl.addView(mEndsText, rlp2);
-                    bar.addView(rl, 0, rlp);
+                } else {
+                    mEndsText.setVisibility(View.GONE);
+                    view.findViewById(androidx.leanback.R.id.separate_time).setVisibility(View.GONE);
+                    mEndsText = null;
                 }
+                ViewGroup controlsDock = view.findViewById(androidx.leanback.R.id.controls_dock);
+                if (controlsDock.getChildCount() > 0 && controlsDock.getChildAt(0) instanceof LinearLayout)
+                    mButtonRef = (LinearLayout) controlsDock.getChildAt(0);
+                mActionLabel = view.findViewById(R.id.psy_action_label);
+                mRowView = view;
 
                 return vh;
             }
@@ -174,12 +167,14 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
             protected void onBindRowViewHolder(RowPresenter.ViewHolder vh, Object item) {
                 super.onBindRowViewHolder(vh, item);
                 vh.setOnKeyListener(CustomPlaybackTransportControlGlue.this);
+                vh.view.getViewTreeObserver().addOnGlobalFocusChangeListener(mFocusLabel);
             }
 
             @Override
             protected void onUnbindRowViewHolder(RowPresenter.ViewHolder vh) {
                 super.onUnbindRowViewHolder(vh);
                 vh.setOnKeyListener(null);
+                vh.view.getViewTreeObserver().removeOnGlobalFocusChangeListener(mFocusLabel);
             }
         };
         rowPresenter.setDescriptionPresenter(detailsPresenter);
@@ -234,43 +229,42 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
         if (secondaryActionsAdapter.size() > 0)
             secondaryActionsAdapter.clear();
 
-        // Primary Items
-        primaryActionsAdapter.add(playPauseAction);
+        // PsyFinity (design 8b): playback on the left, settings on the right. The media keys find their
+        // action in either adapter (PlaybackTransportControlGlue.onKey), so moving actions keeps them working.
         VideoPlayerAdapter playerAdapter = getPlayerAdapter();
 
+        // Left: previous · rewind · play/pause · forward · next
+        if (playerAdapter.hasPreviousItem()) {
+            primaryActionsAdapter.add(skipPreviousAction);
+        }
         if (playerAdapter.canSeek()) {
             primaryActionsAdapter.add(rewindAction);
+        }
+        primaryActionsAdapter.add(playPauseAction);
+        if (playerAdapter.canSeek()) {
             primaryActionsAdapter.add(fastForwardAction);
+        }
+        if (playerAdapter.hasNextItem()) {
+            primaryActionsAdapter.add(skipNextAction);
+        }
+
+        // Right: audio · subtitles · (live TV) · chapters · speed · quality · aspect ratio
+        if (playerAdapter.hasMultiAudio()) {
+            secondaryActionsAdapter.add(selectAudioAction);
         }
 
         if (playerAdapter.hasSubs()) {
-            primaryActionsAdapter.add(closedCaptionsAction);
-        }
-
-        if (playerAdapter.hasMultiAudio()) {
-            primaryActionsAdapter.add(selectAudioAction);
+            secondaryActionsAdapter.add(closedCaptionsAction);
         }
 
         if (playerAdapter.isLiveTv()) {
-            primaryActionsAdapter.add(channelBarChannelAction);
-            primaryActionsAdapter.add(guideAction);
-        }
-
-        // Secondary Items
-        if (playerAdapter.isLiveTv()) {
+            secondaryActionsAdapter.add(channelBarChannelAction);
+            secondaryActionsAdapter.add(guideAction);
             secondaryActionsAdapter.add(previousLiveTvChannelAction);
             if (playerAdapter.canRecordLiveTv()) {
                 secondaryActionsAdapter.add(recordAction);
                 recordingStateChanged();
             }
-        }
-
-        if (playerAdapter.hasPreviousItem()) {
-            secondaryActionsAdapter.add(skipPreviousAction);
-        }
-
-        if (playerAdapter.hasNextItem()) {
-            secondaryActionsAdapter.add(skipNextAction);
         }
 
         if (playerAdapter.hasChapters()) {
