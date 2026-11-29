@@ -9,6 +9,7 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.MediaStream
+import org.jellyfin.sdk.model.api.MediaType
 import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.api.NameGuidPair
 import org.jellyfin.sdk.model.api.SortOrder
@@ -53,6 +54,10 @@ class PsyMusicTests : FunSpec({
 
 	test("music levels survive the trip through fragment arguments") {
 		listOf(
+			PsyLibraryLevel.Genres(view),
+			PsyLibraryLevel.GenreAlbums(view, UUID.randomUUID()),
+			PsyLibraryLevel.Playlists(view),
+			PsyLibraryLevel.PlaylistTracks(UUID.randomUUID()),
 			PsyLibraryLevel.Artists(view),
 			PsyLibraryLevel.ArtistAlbums(UUID.randomUUID()),
 			PsyLibraryLevel.AlbumTracks(UUID.randomUUID()),
@@ -89,9 +94,43 @@ class PsyMusicTests : FunSpec({
 	test("the music area cycles artists, albums, songs and keeps the library") {
 		nextMusicArea(PsyLibraryLevel.Artists(view)) shouldBe PsyLibraryLevel.Albums(view)
 		nextMusicArea(PsyLibraryLevel.Albums(view)) shouldBe PsyLibraryLevel.Songs(view)
-		nextMusicArea(PsyLibraryLevel.Songs(view)) shouldBe PsyLibraryLevel.Artists(view)
+		nextMusicArea(PsyLibraryLevel.Songs(view)) shouldBe PsyLibraryLevel.Genres(view)
+		nextMusicArea(PsyLibraryLevel.Genres(view)) shouldBe PsyLibraryLevel.Playlists(view)
+		nextMusicArea(PsyLibraryLevel.Playlists(view)) shouldBe PsyLibraryLevel.Artists(view)
 		nextMusicArea(PsyLibraryLevel.ArtistAlbums(view)) shouldBe null
 		musicAreaLabel(PsyLibraryLevel.Songs(view)) shouldBe "Titel"
+	}
+
+	test("genres open their albums, playlists their tracks in playlist order") {
+		val genre = libraryLine(item(BaseItemKind.MUSIC_GENRE, "Genre A"), PsyLibraryLevel.Genres(view))
+		genre.kind shouldBe PsyLineKind.GENRE
+		childLevel(genre, PsyLibraryLevel.Genres(view)) shouldBe PsyLibraryLevel.GenreAlbums(view, genre.item.id)
+		val playlist = libraryLine(item(BaseItemKind.PLAYLIST, "Liste A").copy(childCount = 12), PsyLibraryLevel.Playlists(view))
+		playlist.kind shouldBe PsyLineKind.PLAYLIST
+		playlist.trailing shouldBe "12 Titel"
+		childLevel(playlist, PsyLibraryLevel.Playlists(view)) shouldBe PsyLibraryLevel.PlaylistTracks(playlist.item.id)
+
+		val genreAlbums = libraryQuery(PsyLibraryLevel.GenreAlbums(view, genre.item.id), PsyLibrarySort.TITLE, PsyLibraryFilter(), 0)!!
+		genreAlbums.parentId shouldBe view
+		genreAlbums.genreIds shouldBe listOf(genre.item.id)
+		genreAlbums.includeItemTypes shouldBe listOf(BaseItemKind.MUSIC_ALBUM)
+
+		val lists = libraryQuery(PsyLibraryLevel.Playlists(view), PsyLibrarySort.TITLE, PsyLibraryFilter(), 0)!!
+		lists.parentId shouldBe null
+		lists.includeItemTypes shouldBe listOf(BaseItemKind.PLAYLIST)
+		lists.mediaTypes shouldBe listOf(MediaType.AUDIO)
+
+		val tracks = libraryQuery(PsyLibraryLevel.PlaylistTracks(playlist.item.id), PsyLibrarySort.TITLE, PsyLibraryFilter(), 0)!!
+		tracks.parentId shouldBe playlist.item.id
+		tracks.sortBy shouldBe null
+
+		// In a playlist the track keeps its name; the artist goes to the second line.
+		val track = libraryLine(item(BaseItemKind.AUDIO, "Lied A").copy(indexNumber = 7, artists = listOf("Band A")), PsyLibraryLevel.PlaylistTracks(playlist.item.id))
+		track.title shouldBe "Lied A"
+		track.role shouldBe "Band A"
+
+		libraryQuery(PsyLibraryLevel.Genres(view), PsyLibrarySort.TITLE, PsyLibraryFilter(), 0) shouldBe null
+		genresQuery(view, 0, 100).parentId shouldBe view
 	}
 
 	test("lossless music shows bit depth and rate, lossy music its bitrate") {

@@ -20,10 +20,16 @@ import org.jellyfin.sdk.model.api.UpdateUserItemDataDto
 enum class PsyContextAction { RESUME, PLAY, FROM_START, NEXT_UP, FIRST_UNWATCHED, SHUFFLE, DETAILS, MARK_PLAYED, MARK_UNPLAYED, FAVORITE_ADD, FAVORITE_REMOVE, REMOVE_FROM_CONTINUE, QUEUE, INSTANT_MIX }
 
 private val containerKinds = setOf(BaseItemKind.SERIES, BaseItemKind.SEASON, BaseItemKind.BOX_SET)
-private val musicKinds = setOf(BaseItemKind.MUSIC_ARTIST, BaseItemKind.MUSIC_ALBUM, BaseItemKind.AUDIO)
+private val musicKinds = setOf(BaseItemKind.MUSIC_ARTIST, BaseItemKind.MUSIC_ALBUM, BaseItemKind.AUDIO, BaseItemKind.PLAYLIST)
 
 /** Entries of the context menu (OK long press) for [item]; [inContinueList] adds "remove from continue watching". */
 fun contextActions(item: BaseItemDto, inContinueList: Boolean, isFile: Boolean = false, withDetails: Boolean = true): List<PsyContextAction> = buildList {
+	if (item.type == BaseItemKind.MUSIC_GENRE) {
+		// The player cannot play a genre itself; the server builds an instant mix from it.
+		add(PsyContextAction.INSTANT_MIX)
+		add(if (item.userData?.isFavorite == true) PsyContextAction.FAVORITE_REMOVE else PsyContextAction.FAVORITE_ADD)
+		return@buildList
+	}
 	if (item.type in musicKinds) {
 		// Music: OK already opens the next list, so no "Informationen"; played marks mean nothing for songs.
 		add(PsyContextAction.PLAY)

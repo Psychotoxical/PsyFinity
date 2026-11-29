@@ -5,6 +5,7 @@ import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.artistsApi
 import org.jellyfin.sdk.api.client.extensions.itemsApi
+import org.jellyfin.sdk.api.client.extensions.musicGenresApi
 import org.jellyfin.sdk.api.client.extensions.tvShowsApi
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -76,6 +77,7 @@ class PsyLibraryRepository(
 					enableUserData = true,
 				).content
 				is PsyLibraryLevel.Artists -> api.artistsApi.getAlbumArtists(artistsQuery(level.view, startIndex, limit)).content
+				is PsyLibraryLevel.Genres -> api.musicGenresApi.getMusicGenres(genresQuery(level.view, startIndex, limit)).content
 				else -> api.itemsApi.getItems(requireNotNull(libraryQuery(level, sort, filter, startIndex, order, limit))).content
 			}
 			PsyLibraryPage(
