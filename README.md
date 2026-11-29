@@ -58,8 +58,8 @@ You need an Android TV or Google TV device with Android 7.0 or newer and a [Jell
 1. On the TV, install **Downloader** by AFTVnews from the Play Store.
 2. Allow Downloader to install apps: *Settings → Apps → Security & restrictions → Unknown sources → Downloader*
    (the exact path differs a little between devices).
-3. Open Downloader and enter the code **DOWNLOADER_CODE**, or the address
-   `https://github.com/Psychotoxical/PsyFinity/releases/latest/download/PsyFinity.apk`.
+3. Open Downloader and enter the code **3321187** (or [aftv.news/3321187](https://aftv.news/3321187), or the address
+   `https://github.com/Psychotoxical/PsyFinity/releases/latest/download/PsyFinity.apk`).
 4. Install when asked, then open PsyFinity and add your server.
 
 The code always loads the newest release. To update, run it again; your servers and settings stay.
