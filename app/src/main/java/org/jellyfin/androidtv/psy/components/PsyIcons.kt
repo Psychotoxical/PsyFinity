@@ -1,0 +1,61 @@
+package org.jellyfin.androidtv.psy.components
+
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.unit.dp
+
+/**
+ * Lucide icons (ISC license) as stroke vectors on a 24×24 grid.
+ */
+object PsyIcons {
+	val film by lazy {
+		lucide(
+			"film",
+			"M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z",
+			"M7 3v18", "M17 3v18", "M3 7.5h4", "M17 7.5h4", "M3 12h18", "M3 16.5h4", "M17 16.5h4",
+		)
+	}
+	val tv by lazy { lucide("tv", "M4 7h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z", "m17 2-5 5-5-5") }
+	val folder by lazy {
+		lucide("folder", "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z")
+	}
+	val search by lazy { lucide("search", "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14z", "m21 21-4.3-4.3") }
+	val settings by lazy {
+		lucide(
+			"settings",
+			"M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z",
+			"M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z",
+		)
+	}
+	val power by lazy { lucide("power", "M12 2v10", "M18.4 6.6a9 9 0 1 1-12.77.04") }
+	val check by lazy { lucide("check", "M20 6 9 17l-5-5") }
+	val menu by lazy { lucide("menu", "M4 6h16", "M4 12h16", "M4 18h16") }
+	val play by lazy { lucide("play", "M6 3l14 9-14 9z") }
+	val user by lazy { lucide("user", "M12 3a5 5 0 1 0 0 10a5 5 0 1 0 0-10z", "M20 21a8 8 0 0 0-16 0") }
+	val logOut by lazy { lucide("log-out", "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "m16 17 5-5-5-5", "M21 12H9") }
+
+	private fun lucide(name: String, vararg paths: String): ImageVector {
+		val builder = ImageVector.Builder(
+			name = name,
+			defaultWidth = 24.dp,
+			defaultHeight = 24.dp,
+			viewportWidth = 24f,
+			viewportHeight = 24f,
+		)
+		for (path in paths) {
+			builder.addPath(
+				pathData = addPathNodes(path),
+				fill = null,
+				stroke = SolidColor(Color.White),
+				strokeLineWidth = 2f,
+				strokeLineCap = StrokeCap.Round,
+				strokeLineJoin = StrokeJoin.Round,
+			)
+		}
+		return builder.build()
+	}
+}

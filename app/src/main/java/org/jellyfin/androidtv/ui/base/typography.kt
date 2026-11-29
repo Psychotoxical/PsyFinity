@@ -6,9 +6,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
+import org.jellyfin.androidtv.psy.theme.PsyType
 
 object TypographyDefaults {
-	val Default: TextStyle = TextStyle.Default
+	val Default: TextStyle = TextStyle.Default.copy(fontFamily = PsyType.body)
 
 	val ListHeader: TextStyle = Default.copy(
 		fontSize = 15.sp,

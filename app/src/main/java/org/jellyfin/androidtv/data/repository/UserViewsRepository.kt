@@ -32,9 +32,9 @@ class UserViewsRepositoryImpl(
 	override fun allowGridView(collectionType: CollectionType?) = collectionType !in disallowGridViewCollectionTypes
 
 	private companion object {
+		// Folder libraries (e.g. concerts without metadata) are shown as plain file lists.
 		private val unsupportedCollectionTypes = arrayOf(
 			CollectionType.BOOKS,
-			CollectionType.FOLDERS
 		)
 
 		private val disallowViewSelectionCollectionTypes = arrayOf(
