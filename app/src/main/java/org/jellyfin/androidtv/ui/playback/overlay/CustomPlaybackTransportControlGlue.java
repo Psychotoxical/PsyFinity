@@ -100,6 +100,8 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
         };
 
         mRefreshViewVisibility = () -> {
+            // PsyFinity: with the clock turned off there is no "ends at" text to follow the buttons.
+            if (mEndsText == null) return;
             if (mButtonRef != null && mButtonRef.getVisibility() != mEndsText.getVisibility())
                 mEndsText.setVisibility(mButtonRef.getVisibility());
             else
@@ -359,7 +361,7 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
     }
 
     public void setInjectedViewsVisibility() {
-        if (mButtonRef != null && mButtonRef.getVisibility() != mEndsText.getVisibility())
+        if (mButtonRef != null && mEndsText != null && mButtonRef.getVisibility() != mEndsText.getVisibility())
             mEndsText.setVisibility(mButtonRef.getVisibility());
         mHandler.removeCallbacks(mRefreshViewVisibility);
         mHandler.postDelayed(mRefreshViewVisibility, 100);

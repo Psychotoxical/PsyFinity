@@ -1,0 +1,32 @@
+# Changelog
+
+Every version has its own section. The section of a version becomes the text of its release draft. Changes that are not released yet collect under `## [Unreleased]`.
+
+## [Unreleased]
+
+### Added
+
+- First release of PsyFinity: a Jellyfin client for Google TV and Android TV with a layout like Kodi's Estuary skin, in the Psy look (Catppuccin Mocha, mauve).
+- Movies, shows, music, music videos and file libraries as lists with details, poster and media flags; eight Estuary views per library (List, WideList, InfoWall, Wall, Poster, Shift, FanArt, Banner).
+- Info pages for movies, shows and people, search, context menu on a long press of OK.
+- Player bar like Estuary with audio, subtitle, chapter, speed, quality and aspect ratio controls; audio dialog that shows how the sound leaves the device.
+- Music with artists, albums, tracks, genres and playlists, a "Now playing" page with lyrics or the artist picture.
+- Sign-in, user and server selection in the Psy look, German and English.
+- Music controls (previous, pause, stop, next) at the bottom of the side menu and on the home screen while music plays.
+
+### Fixed
+
+- The player no longer crashes when the clock is set to "Never" or "In menus".
+- The side menu takes the focus in music, file, folder, season and episode lists.
+- A playlist with the same track twice opens without crashing.
+- Playback stops with a message instead of an endless spinner when the server does not answer.
+- Skipping to the next or previous item while loading no longer keeps the old item playing.
+- One network hiccup no longer makes the rest of a film transcode; lossless audio stays.
+- Access tokens are no longer part of cloud backups and device transfers.
+- "Now playing" no longer redraws the whole page every frame.
+- Down from the password field goes to "Sign in".
+- Crash and device profile reports name the PsyFinity repository.
+
+### Changed
+
+- README with a slideshow, installation with the Downloader app, CONTRIBUTING.md and issue forms for PsyFinity; the Jellyfin store texts are removed.

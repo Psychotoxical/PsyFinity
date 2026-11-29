@@ -1,0 +1,68 @@
+name: Packages
+
+# Builds the signed release APK. Called by the channel workflow for a release and by hand.
+# The artifact name starts with "pkg-"; the channel workflow puts its files into the draft.
+# PsyFinity.apk keeps the same name in every release, so the link
+# https://github.com/<owner>/<repo>/releases/latest/download/PsyFinity.apk always loads the newest one
+# (Downloader app on Google TV).
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Branch, tag or commit to build
+        type: string
+        default: ""
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to build (empty = the chosen branch)
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version-file: .tools-versions
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Signing key
+        env:
+          KEYSTORE: ${{ secrets.KEYSTORE }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then
+            echo "::error::Secret KEYSTORE is missing"
+            exit 1
+          fi
+          echo "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/release.jks"
+      - name: Unit tests and signed release APK
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew testDebugUnitTest assembleRelease
+      - name: Check the signature and collect the files
+        run: |
+          version=$(python3 .github/release/bump_version.py get)
+          apk=$(find app/build/outputs/apk/release -name '*-release.apk' | head -1)
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          "$apksigner" verify --print-certs "$apk"
+          mkdir out
+          cp "$apk" out/PsyFinity.apk
+          cp "$apk" "out/PsyFinity-$version.apk"
+          ls -l out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pkg-android
+          path: out/*
+          if-no-files-found: error

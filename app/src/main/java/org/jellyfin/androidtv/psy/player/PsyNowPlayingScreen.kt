@@ -34,6 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -105,7 +107,9 @@ fun PsyNowPlayingScreen() {
 	val repeat by playbackManager.state.repeatMode.collectAsState()
 	val entries by playbackManager.queue.entries.collectAsState()
 	val position by rememberPlayerPositionInfo(playbackManager)
-	val progress by rememberPlayerProgress(playbackManager)
+	// Read only while drawing the bar: reading it here would recompose the whole screen every frame.
+	val progress = rememberPlayerProgress(playbackManager)
+	val audioDevice = remember(entry, playState) { currentAudioDevice(context) }
 
 	var upcoming by remember { mutableStateOf<List<QueueEntry>>(emptyList()) }
 	LaunchedEffect(entry, entries, order) {
@@ -263,13 +267,13 @@ fun PsyNowPlayingScreen() {
 				Text(timeText(position.active), color = PsyColors.text, fontSize = 18.sp, fontFamily = PsyType.display, fontWeight = FontWeight.Medium)
 				Spacer(Modifier.weight(1f))
 				Image(imageVector = PsyIcons.volume, contentDescription = null, colorFilter = ColorFilter.tint(PsyColors.mauve), modifier = Modifier.size(14.dp))
-				Text(currentAudioDevice(context).label, color = PsyColors.subtext0, fontSize = 12.sp)
+				Text(audioDevice.label, color = PsyColors.subtext0, fontSize = 12.sp)
 				item?.let { mediaFlags(it, PsyLineKind.TRACK).drop(1).forEach { flag -> PsyFlag(flag.text, flag.highlighted) } }
 				Spacer(Modifier.weight(1f))
 				Text(timeText(position.duration), color = PsyColors.subtext0, fontSize = 18.sp, fontFamily = PsyType.display, fontWeight = FontWeight.Medium)
 			}
 			Box(modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(PsyColors.surface1).clearAndSetSemantics { }) {
-				Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(PsyColors.mauve))
+				Box(Modifier.fillMaxSize().drawBehind { drawRect(PsyColors.mauve, size = Size(size.width * progress.value.coerceIn(0f, 1f), size.height)) })
 			}
 			Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
 				Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

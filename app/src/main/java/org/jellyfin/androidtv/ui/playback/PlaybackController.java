@@ -268,7 +268,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         playbackRetries++;
         lastPlaybackError = Instant.now().toEpochMilli();
 
-        if (playbackRetries < 3) {
+        if (playbackRetries < 4) {
             if (mFragment != null)
                 Utils.showToast(mFragment.getContext(), mFragment.getString(R.string.player_error));
             Timber.i("Player error encountered - retrying");
@@ -525,8 +525,10 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         internalOptions.setItemId(item.getId());
         internalOptions.setMediaSources(item.getMediaSources());
         internalOptions.setAlwaysBurnInSubtitleWhenTranscoding(userPreferences.getValue().get(UserPreferences.Companion.getSubtitlesBurnDuringTranscode()));
-        if (playbackRetries > 0 || (isLiveTv && !directStreamLiveTv)) internalOptions.setEnableDirectPlay(false);
-        if (playbackRetries > 1) internalOptions.setEnableDirectStream(false);
+        // PsyFinity: the first retry plays the file as it is again (a Wi-Fi blip must not cost TrueHD/DTS-HD for the
+        // rest of the film); only later retries fall back to direct stream and then transcoding.
+        if (playbackRetries > 1 || (isLiveTv && !directStreamLiveTv)) internalOptions.setEnableDirectPlay(false);
+        if (playbackRetries > 2) internalOptions.setEnableDirectStream(false);
         if (mCurrentOptions != null) {
             internalOptions.setSubtitleStreamIndex(mCurrentOptions.getSubtitleStreamIndex());
             internalOptions.setAudioStreamIndex(mCurrentOptions.getAudioStreamIndex());
@@ -597,6 +599,8 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                     Timber.e(exception, "Unable to get stream info for internal player");
                     if (mVideoManager == null)
                         return;
+                    // PsyFinity: upstream only logged here and the spinner turned forever; show why and close.
+                    handlePlaybackInfoError(exception);
                 }
             });
         }
@@ -887,7 +891,8 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         if (mPlaybackState != PlaybackState.IDLE && mPlaybackState != PlaybackState.UNDEFINED) {
             mPlaybackState = PlaybackState.IDLE;
 
-            if (mVideoManager != null && mVideoManager.isPlaying()) mVideoManager.stopPlayback();
+            // PsyFinity: also while buffering, otherwise the old item keeps loading and plays on after next/previous.
+            if (mVideoManager != null) mVideoManager.stopPlayback();
             if (getCurrentlyPlayingItem() != null && mCurrentStreamInfo != null) {
                 Long mbPos = mCurrentPosition * 10000;
                 reportingHelper.getValue().reportStopped(mFragment, getCurrentlyPlayingItem(), mCurrentStreamInfo, mbPos);
@@ -1241,6 +1246,8 @@ public class PlaybackController implements PlaybackControllerNotifiable {
 
     @Override
     public void onPrepared() {
+        // PsyFinity: a late "ready" from a stopped item arrives without stream info; ignore it.
+        if (mCurrentStreamInfo == null || mCurrentOptions == null) return;
         if (mPlaybackState == PlaybackState.BUFFERING) {
             if (mFragment != null) {
                 mFragment.setFadingEnabled(true);

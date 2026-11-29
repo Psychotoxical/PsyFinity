@@ -69,6 +69,7 @@ fun PsyLoginScreen(
 	var username by rememberSaveable { mutableStateOf(state.forcedUsername.orEmpty()) }
 	var password by rememberSaveable { mutableStateOf("") }
 	val passwordFocus = remember { FocusRequester() }
+	val signInFocus = remember { FocusRequester() }
 	var passwordEdit by remember { mutableIntStateOf(0) }
 	val submit = { onLogin(username, password) }
 
@@ -112,6 +113,7 @@ fun PsyLoginScreen(
 								imeAction = ImeAction.Done,
 								onImeAction = submit,
 								editTrigger = passwordEdit,
+								downTarget = signInFocus,
 								modifier = Modifier
 									.focusRequester(passwordFocus)
 									.then(if (state.forcedUsername != null) Modifier.focusRequester(firstFocus) else Modifier),
@@ -149,7 +151,7 @@ fun PsyLoginScreen(
 				}
 
 				PsyLoginMethod.PASSWORD -> {
-					PsyButton(tr("Anmelden", "Sign in"), onClick = submit, primary = true)
+					PsyButton(tr("Anmelden", "Sign in"), onClick = submit, primary = true, modifier = Modifier.focusRequester(signInFocus))
 					if (state.quickConnectAvailable) PsyButton("Quick Connect", onClick = { onMethod(PsyLoginMethod.QUICK_CONNECT) })
 				}
 			}

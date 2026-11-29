@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,12 +28,13 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jellyfin.androidtv.psy.components.PsyListRow
+import org.jellyfin.androidtv.psy.player.PsyMiniPlayer
 import org.jellyfin.androidtv.psy.theme.PsyColors
 import org.jellyfin.androidtv.psy.theme.PsyType
 import org.jellyfin.androidtv.ui.base.Text
@@ -71,13 +73,16 @@ fun PsyLibraryOptionsPanel(
 			runCatching { firstFocus.requestFocus() }
 		}
 		val options = sortOptions(level)
+		val firstRow = firstOptionsRow(hasView = view != null && onView != null, hasArea = onArea != null && areaLabel(level) != null, hasSort = options.isNotEmpty())
+		fun Modifier.firstIf(row: PsyOptionsRow) = if (row == firstRow) focusRequester(firstFocus) else this
 		Column(
 			modifier = Modifier
 				.width(260.dp)
 				.fillMaxHeight()
 				.background(PsyColors.mantle.copy(alpha = 0.99f))
 				.padding(top = 30.dp, start = 12.dp, end = 12.dp)
-				.onPreviewKeyEvent {
+				// Bubbling, not preview: the buttons of the "Läuft gerade" block move right themselves first.
+				.onKeyEvent {
 					if (it.type == KeyEventType.KeyDown && it.key == Key.DirectionRight) {
 						onClose()
 						true
@@ -91,7 +96,7 @@ fun PsyLibraryOptionsPanel(
 					headline = tr("Ansicht", "View"),
 					supporting = view.label,
 					onClick = onView,
-					modifier = Modifier.fillMaxWidth().focusRequester(firstFocus),
+					modifier = Modifier.fillMaxWidth().firstIf(PsyOptionsRow.VIEW),
 				)
 			}
 			val area = areaLabel(level)
@@ -100,7 +105,7 @@ fun PsyLibraryOptionsPanel(
 					headline = tr("Bereich", "Area"),
 					supporting = area,
 					onClick = onArea,
-					modifier = Modifier.fillMaxWidth().then(if (onView == null) Modifier.focusRequester(firstFocus) else Modifier),
+					modifier = Modifier.fillMaxWidth().firstIf(PsyOptionsRow.AREA),
 				)
 			}
 			if (options.isNotEmpty()) {
@@ -111,7 +116,7 @@ fun PsyLibraryOptionsPanel(
 						val next = options[(options.indexOf(sort) + 1).mod(options.size)]
 						onChange(next, next.order, filter)
 					},
-					modifier = Modifier.fillMaxWidth().then(if (onArea == null && onView == null) Modifier.focusRequester(firstFocus) else Modifier),
+					modifier = Modifier.fillMaxWidth().firstIf(PsyOptionsRow.SORT),
 				)
 				PsyListRow(
 					headline = tr("Reihenfolge", "Order"),
@@ -135,8 +140,23 @@ fun PsyLibraryOptionsPanel(
 			PsyListRow(
 				headline = tr("Suche", "Search"),
 				onClick = onSearch,
-				modifier = Modifier.fillMaxWidth().then(if (options.isEmpty() && onArea == null && onView == null) Modifier.focusRequester(firstFocus) else Modifier),
+				modifier = Modifier.fillMaxWidth().firstIf(PsyOptionsRow.SEARCH),
 			)
+			// Music keeps playing after leaving the album: pause and stop from any list (design 26).
+			Spacer(Modifier.weight(1f))
+			// The "Optionen" bar of the list lies over the bottom of the menu.
+			PsyMiniPlayer(modifier = Modifier.padding(bottom = 52.dp), onStopped = { runCatching { firstFocus.requestFocus() } })
 		}
 	}
+}
+
+/** Rows of the side menu that can take the focus first, top to bottom. */
+enum class PsyOptionsRow { VIEW, AREA, SORT, SEARCH }
+
+/** The topmost row that is shown gets the focus when the menu opens. */
+fun firstOptionsRow(hasView: Boolean, hasArea: Boolean, hasSort: Boolean): PsyOptionsRow = when {
+	hasView -> PsyOptionsRow.VIEW
+	hasArea -> PsyOptionsRow.AREA
+	hasSort -> PsyOptionsRow.SORT
+	else -> PsyOptionsRow.SEARCH
 }

@@ -44,6 +44,7 @@ object PsyIcons {
 	}
 	val music by lazy { lucide("music", "M9 18V5l12-2v13", "M6 15a3 3 0 1 0 0 6a3 3 0 1 0 0-6z", "M18 13a3 3 0 1 0 0 6a3 3 0 1 0 0-6z") }
 	val pause by lazy { lucide("pause", "M7 4h3v16H7z", "M14 4h3v16h-3z") }
+	val stop by lazy { lucide("square", "M6 6h12v12H6z") }
 	val skipBack by lazy { lucide("skip-back", "M19 20 9 12l10-8z", "M5 19V5") }
 	val skipForward by lazy { lucide("skip-forward", "m5 4 10 8-10 8z", "M19 5v14") }
 	val rewind by lazy { lucide("rewind", "M11 19 2 12l9-7z", "M22 19l-9-7 9-7z") }
