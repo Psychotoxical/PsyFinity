@@ -229,6 +229,8 @@
     <string name="lbl_show_backdrop">Show backdrops</string>
     <string name="pref_plot_autoscroll">Scroll long descriptions</string>
     <string name="pref_plot_autoscroll_description">Long plots on the info page scroll slowly by themselves</string>
+    <string name="pref_mirror_lists">Mirror the lists</string>
+    <string name="pref_mirror_lists_description">Poster on the left, text on the right</string>
     <string name="lbl_show_premieres">Show season premieres</string>
     <string name="desc_premieres">Show a row of new episode pilots for any series you watch</string>
     <string name="lbl_in_x_days">In %d days</string>

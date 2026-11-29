@@ -79,6 +79,18 @@ fun SettingsCustomizationScreen() {
 			)
 		}
 
+		item {
+			var mirrorLists by rememberPreference(userPreferences, UserPreferences.mirrorLists)
+
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_mirror_lists)) },
+				trailingContent = { Checkbox(checked = mirrorLists) },
+				captionContent = { Text(stringResource(R.string.pref_mirror_lists_description)) },
+				onClick = { mirrorLists = !mirrorLists },
+				modifier = Modifier.focusKey("psy_mirror_lists")
+			)
+		}
+
 		// PsyFinity: episode images come from the Psy lists themselves.
 
 		if (leanbackChannelWorkerAvailable) item {
