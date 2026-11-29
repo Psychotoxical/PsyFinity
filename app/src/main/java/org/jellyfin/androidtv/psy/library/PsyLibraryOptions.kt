@@ -15,7 +15,8 @@ fun sortOptions(level: PsyLibraryLevel): List<PsyLibrarySort> = when (level) {
 	is PsyLibraryLevel.Songs -> listOf(PsyLibrarySort.TITLE, PsyLibrarySort.ADDED, PsyLibrarySort.PLAYED)
 	is PsyLibraryLevel.Collection, is PsyLibraryLevel.Seasons, is PsyLibraryLevel.Episodes, is PsyLibraryLevel.Person,
 	is PsyLibraryLevel.Artists, is PsyLibraryLevel.ArtistAlbums, is PsyLibraryLevel.AlbumTracks,
-	is PsyLibraryLevel.Genres, is PsyLibraryLevel.GenreAlbums, is PsyLibraryLevel.Playlists, is PsyLibraryLevel.PlaylistTracks -> emptyList()
+	is PsyLibraryLevel.Genres, is PsyLibraryLevel.GenreAlbums, is PsyLibraryLevel.Playlists, is PsyLibraryLevel.PlaylistTracks,
+	is PsyLibraryLevel.Folder -> emptyList()
 }
 
 /** All → unwatched → watched → all. */

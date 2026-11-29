@@ -92,13 +92,13 @@ class PsyMusicTests : FunSpec({
 	}
 
 	test("the music area cycles artists, albums, songs and keeps the library") {
-		nextMusicArea(PsyLibraryLevel.Artists(view)) shouldBe PsyLibraryLevel.Albums(view)
-		nextMusicArea(PsyLibraryLevel.Albums(view)) shouldBe PsyLibraryLevel.Songs(view)
-		nextMusicArea(PsyLibraryLevel.Songs(view)) shouldBe PsyLibraryLevel.Genres(view)
-		nextMusicArea(PsyLibraryLevel.Genres(view)) shouldBe PsyLibraryLevel.Playlists(view)
-		nextMusicArea(PsyLibraryLevel.Playlists(view)) shouldBe PsyLibraryLevel.Artists(view)
-		nextMusicArea(PsyLibraryLevel.ArtistAlbums(view)) shouldBe null
-		musicAreaLabel(PsyLibraryLevel.Songs(view)) shouldBe "Titel"
+		nextArea(PsyLibraryLevel.Artists(view)) shouldBe PsyLibraryLevel.Albums(view)
+		nextArea(PsyLibraryLevel.Albums(view)) shouldBe PsyLibraryLevel.Songs(view)
+		nextArea(PsyLibraryLevel.Songs(view)) shouldBe PsyLibraryLevel.Genres(view)
+		nextArea(PsyLibraryLevel.Genres(view)) shouldBe PsyLibraryLevel.Playlists(view)
+		nextArea(PsyLibraryLevel.Playlists(view)) shouldBe PsyLibraryLevel.Artists(view)
+		nextArea(PsyLibraryLevel.ArtistAlbums(view)) shouldBe null
+		areaLabel(PsyLibraryLevel.Songs(view)) shouldBe "Titel"
 	}
 
 	test("genres open their albums, playlists their tracks in playlist order") {

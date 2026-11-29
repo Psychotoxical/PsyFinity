@@ -82,7 +82,7 @@ fun PsyLibraryOptionsPanel(
 			verticalArrangement = Arrangement.spacedBy(3.dp),
 		) {
 			Text("Ansicht", color = PsyColors.mauve, fontSize = 13.sp, fontFamily = PsyType.display, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 12.dp, bottom = 4.dp))
-			val area = musicAreaLabel(level)
+			val area = areaLabel(level)
 			if (onArea != null && area != null) {
 				PsyListRow(
 					headline = "Bereich",

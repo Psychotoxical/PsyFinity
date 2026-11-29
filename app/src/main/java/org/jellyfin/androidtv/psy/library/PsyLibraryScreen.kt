@@ -93,8 +93,9 @@ fun libraryCrumb(level: PsyLibraryLevel, label: String, parentName: String?, sor
 	is PsyLibraryLevel.Collection, is PsyLibraryLevel.Seasons, is PsyLibraryLevel.Person -> "$label / ${parentName.orEmpty()}"
 	is PsyLibraryLevel.Episodes -> "${parentName.orEmpty()} / $label"
 	is PsyLibraryLevel.Artists -> "$label / Interpreten"
-	is PsyLibraryLevel.Albums, is PsyLibraryLevel.Songs, is PsyLibraryLevel.Genres, is PsyLibraryLevel.Playlists -> "$label / ${musicAreaLabel(level)}"
+	is PsyLibraryLevel.Albums, is PsyLibraryLevel.Songs, is PsyLibraryLevel.Genres, is PsyLibraryLevel.Playlists -> "$label / ${areaLabel(level)}"
 	is PsyLibraryLevel.ArtistAlbums, is PsyLibraryLevel.AlbumTracks, is PsyLibraryLevel.GenreAlbums, is PsyLibraryLevel.PlaylistTracks -> "$label / ${parentName.orEmpty()}"
+	is PsyLibraryLevel.Folder -> if (level.folder == level.view) "$label / Ordner" else "$label / ${parentName.orEmpty()}"
 }
 
 /** "Sortiert nach: Titel"; collections are always ordered by year, episodes and seasons by number. */
@@ -110,6 +111,7 @@ fun sortCaption(level: PsyLibraryLevel, sort: PsyLibrarySort): String = when (le
 	is PsyLibraryLevel.GenreAlbums -> "Alben nach Name"
 	is PsyLibraryLevel.Playlists -> "Nach Name"
 	is PsyLibraryLevel.PlaylistTracks -> "In Listen-Reihenfolge"
+	is PsyLibraryLevel.Folder -> "Ordner zuerst, dann nach Name"
 	else -> "Sortiert nach: ${sort.label}"
 }
 
@@ -373,7 +375,7 @@ fun PsyLibraryScreen(
 				optionsOpen = false
 				navigationRepository.navigate(Destinations.psySearch())
 			},
-			onArea = nextMusicArea(level)?.let { next ->
+			onArea = nextArea(level)?.let { next ->
 				{
 					optionsOpen = false
 					navigationRepository.navigate(Destinations.psyLibrary(next, label), replace = true)
@@ -459,7 +461,7 @@ private fun PsyLineArt(line: PsyLibraryLine, modifier: Modifier = Modifier) {
 	val item = line.item
 	val wide = line.kind == PsyLineKind.EPISODE || line.kind == PsyLineKind.FILE
 	val square = line.kind == PsyLineKind.ALBUM || line.kind == PsyLineKind.TRACK || line.kind == PsyLineKind.ARTIST ||
-		line.kind == PsyLineKind.GENRE || line.kind == PsyLineKind.PLAYLIST
+		line.kind == PsyLineKind.GENRE || line.kind == PsyLineKind.PLAYLIST || line.kind == PsyLineKind.FOLDER
 	val image = when (line.kind) {
 		PsyLineKind.SEASON -> item.itemImages[ImageType.PRIMARY] ?: item.seriesPrimaryImage
 		PsyLineKind.TRACK -> item.itemImages[ImageType.PRIMARY] ?: item.albumPrimaryImage
@@ -477,7 +479,7 @@ private fun PsyLineArt(line: PsyLibraryLine, modifier: Modifier = Modifier) {
 					modifier = Modifier.fillMaxSize(),
 				)
 			} else {
-				Image(imageVector = if (line.kind == PsyLineKind.ARTIST) PsyIcons.user else PsyIcons.music, contentDescription = null, colorFilter = ColorFilter.tint(PsyColors.overlay0), modifier = Modifier.size(64.dp))
+				Image(imageVector = when (line.kind) { PsyLineKind.ARTIST -> PsyIcons.user; PsyLineKind.FOLDER -> PsyIcons.folder; else -> PsyIcons.music }, contentDescription = null, colorFilter = ColorFilter.tint(PsyColors.overlay0), modifier = Modifier.size(64.dp))
 			}
 		}
 		return
