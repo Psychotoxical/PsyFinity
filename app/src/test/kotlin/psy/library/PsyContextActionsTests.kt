@@ -75,6 +75,10 @@ class PsyContextActionsTests : FunSpec({
 		// A started track still plays from the start: music has no resume point.
 		contextActions(item(BaseItemKind.AUDIO, positionTicks = minute), inContinueList = false) shouldBe
 			listOf(PsyContextAction.PLAY, PsyContextAction.QUEUE, PsyContextAction.INSTANT_MIX, FAVORITE_ADD)
+		contextActions(item(BaseItemKind.PLAYLIST), inContinueList = false) shouldBe
+			listOf(PsyContextAction.PLAY, SHUFFLE, PsyContextAction.QUEUE, PsyContextAction.INSTANT_MIX, FAVORITE_ADD)
+		// The player cannot play a genre directly; the server builds an instant mix from it.
+		contextActions(item(BaseItemKind.MUSIC_GENRE), inContinueList = false) shouldBe listOf(PsyContextAction.INSTANT_MIX, FAVORITE_ADD)
 		contextLabel(PsyContextAction.QUEUE, 0) shouldBe "Zur Warteschlange"
 		contextLabel(PsyContextAction.INSTANT_MIX, 0) shouldBe "Instant Mix"
 	}

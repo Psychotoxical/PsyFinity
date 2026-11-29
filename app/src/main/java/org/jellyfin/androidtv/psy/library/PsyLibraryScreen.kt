@@ -91,8 +91,8 @@ fun libraryCrumb(level: PsyLibraryLevel, label: String, parentName: String?, sor
 	is PsyLibraryLevel.Collection, is PsyLibraryLevel.Seasons, is PsyLibraryLevel.Person -> "$label / ${parentName.orEmpty()}"
 	is PsyLibraryLevel.Episodes -> "${parentName.orEmpty()} / $label"
 	is PsyLibraryLevel.Artists -> "$label / Interpreten"
-	is PsyLibraryLevel.Albums, is PsyLibraryLevel.Songs -> "$label / ${musicAreaLabel(level)}"
-	is PsyLibraryLevel.ArtistAlbums, is PsyLibraryLevel.AlbumTracks -> "$label / ${parentName.orEmpty()}"
+	is PsyLibraryLevel.Albums, is PsyLibraryLevel.Songs, is PsyLibraryLevel.Genres, is PsyLibraryLevel.Playlists -> "$label / ${musicAreaLabel(level)}"
+	is PsyLibraryLevel.ArtistAlbums, is PsyLibraryLevel.AlbumTracks, is PsyLibraryLevel.GenreAlbums, is PsyLibraryLevel.PlaylistTracks -> "$label / ${parentName.orEmpty()}"
 }
 
 /** "Sortiert nach: Titel"; collections are always ordered by year, episodes and seasons by number. */
@@ -104,6 +104,10 @@ fun sortCaption(level: PsyLibraryLevel, sort: PsyLibrarySort): String = when (le
 	is PsyLibraryLevel.Artists -> "Nach Name"
 	is PsyLibraryLevel.ArtistAlbums -> "Alben nach Jahr"
 	is PsyLibraryLevel.AlbumTracks -> "Titel"
+	is PsyLibraryLevel.Genres -> "Nach Name"
+	is PsyLibraryLevel.GenreAlbums -> "Alben nach Name"
+	is PsyLibraryLevel.Playlists -> "Nach Name"
+	is PsyLibraryLevel.PlaylistTracks -> "In Listen-Reihenfolge"
 	else -> "Sortiert nach: ${sort.label}"
 }
 
@@ -398,7 +402,8 @@ fun PsyLibraryScreen(
 
 @Composable
 private fun PsyLineMark(line: PsyLibraryLine, focused: Boolean, playing: Boolean = false) {
-	val music = line.kind == PsyLineKind.ARTIST || line.kind == PsyLineKind.ALBUM || line.kind == PsyLineKind.TRACK
+	val music = line.kind == PsyLineKind.ARTIST || line.kind == PsyLineKind.ALBUM || line.kind == PsyLineKind.TRACK ||
+		line.kind == PsyLineKind.GENRE || line.kind == PsyLineKind.PLAYLIST
 	Box(modifier = Modifier.size(12.dp), contentAlignment = Alignment.Center) {
 		if (playing) {
 			Image(imageVector = PsyIcons.volume, contentDescription = null, colorFilter = ColorFilter.tint(if (focused) PsyColors.crust else PsyColors.mauve), modifier = Modifier.size(12.dp))
@@ -443,7 +448,8 @@ private fun PsyLineArt(line: PsyLibraryLine, modifier: Modifier = Modifier) {
 	val api = koinInject<ApiClient>()
 	val item = line.item
 	val wide = line.kind == PsyLineKind.EPISODE || line.kind == PsyLineKind.FILE
-	val square = line.kind == PsyLineKind.ALBUM || line.kind == PsyLineKind.TRACK || line.kind == PsyLineKind.ARTIST
+	val square = line.kind == PsyLineKind.ALBUM || line.kind == PsyLineKind.TRACK || line.kind == PsyLineKind.ARTIST ||
+		line.kind == PsyLineKind.GENRE || line.kind == PsyLineKind.PLAYLIST
 	val image = when (line.kind) {
 		PsyLineKind.SEASON -> item.itemImages[ImageType.PRIMARY] ?: item.seriesPrimaryImage
 		PsyLineKind.TRACK -> item.itemImages[ImageType.PRIMARY] ?: item.albumPrimaryImage
