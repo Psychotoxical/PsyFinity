@@ -67,6 +67,7 @@ import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.psy.components.PsyContextMenu
 import org.jellyfin.androidtv.psy.components.PsyFlag
+import org.jellyfin.androidtv.psy.components.PsyMarks
 import org.jellyfin.androidtv.psy.components.PsyAutoScrollText
 import org.jellyfin.androidtv.psy.components.PsyIcons
 import org.jellyfin.androidtv.psy.components.PsyListRow
@@ -76,7 +77,7 @@ import org.jellyfin.androidtv.psy.home.opensContextMenu
 import org.jellyfin.androidtv.psy.library.PsyLibraryLevel
 import org.jellyfin.androidtv.psy.library.PsyLineKind
 import org.jellyfin.androidtv.psy.library.clock
-import org.jellyfin.androidtv.psy.library.mediaFlags
+import org.jellyfin.androidtv.psy.library.mediaMarks
 import org.jellyfin.androidtv.psy.theme.PsyColors
 import org.jellyfin.androidtv.psy.theme.PsyType
 import org.jellyfin.androidtv.ui.base.Text
@@ -178,7 +179,7 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto, colle
 	val buttons = remember(item, hasTrailer, collection) { infoButtons(item, hasTrailer, hasCollection = collection != null) }
 	val castList = remember(item) { cast(item) }
 	val rows = remember(item) { infoRows(item, LocalDateTime.now()) }
-	val flags = remember(item) { mediaFlags(item, if (item.type == BaseItemKind.EPISODE) PsyLineKind.EPISODE else PsyLineKind.MOVIE) }
+	val flags = remember(item) { mediaMarks(item) }
 
 	var dialog by remember { mutableStateOf<PsyInfoDialog?>(null) }
 	var extras by remember { mutableStateOf<List<BaseItemDto>>(emptyList()) }
@@ -397,7 +398,7 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto, colle
 		) {
 			Text(tr("Hoch: Beschreibung und Schauspieler · OK auf Beschreibung: ganzer Text", "Up: plot and cast · OK on plot: full text"), color = PsyColors.subtext0, fontSize = 11.sp)
 			Spacer(Modifier.weight(1f))
-			flags.forEach { PsyFlag(it.text, it.highlighted) }
+			PsyMarks(flags)
 		}
 	}
 

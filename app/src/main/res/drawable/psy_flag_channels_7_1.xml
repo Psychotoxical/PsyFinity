@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PsyFinity flag "channels_7_1", drawn in tools/flags/psyfinity-wordmarks.vectorcraft, © Psychotoxical, CC BY 4.0 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="122.62dp"
+    android:height="40dp"
+    android:viewportWidth="122.62"
+    android:viewportHeight="40.0">
+    <group android:translateX="2.0">
+        <path android:pathData="M4.716 34 L4.716 33.064 C4.716 32.128 4.788 31.33 4.932 30.67 C5.076 30.01 5.388 29.26 5.868 28.42 L14.328 13.48 L14.328 12.904 L0.936 12.904 L0.936 8.8 L19.08 8.8 L19.08 14.272 L10.152 30.22 C9.84 30.772 9.624 31.264 9.504 31.696 C9.384 32.128 9.324 32.656 9.324 33.28 L9.324 34 Z M22.86 34.504 C21.9 34.504 21.09 34.186 20.43 33.55 C19.77 32.914 19.44 32.092 19.44 31.084 C19.44 30.076 19.77 29.254 20.43 28.618 C21.09 27.982 21.9 27.664 22.86 27.664 C23.844 27.664 24.66 27.982 25.308 28.618 C25.956 29.254 26.28 30.076 26.28 31.084 C26.28 32.092 25.956 32.914 25.308 33.55 C24.66 34.186 23.844 34.504 22.86 34.504 Z M35.64 34 L35.64 12.184 L34.992 12.184 L31.608 20.176 L26.784 20.176 L31.932 8.8 L40.248 8.8 L40.248 34 Z" android:fillColor="#cdd6f4" />
+        <path android:pathData="M50.624 15.5 A3.5 3.5 0 1 0 57.624 15.5 A3.5 3.5 0 1 0 50.624 15.5 Z" android:fillColor="#cba6f7" />
+        <path android:pathData="M60.623999999999995 15.5 A3.5 3.5 0 1 0 67.624 15.5 A3.5 3.5 0 1 0 60.623999999999995 15.5 Z" android:fillColor="#cba6f7" />
+        <path android:pathData="M70.624 15.5 A3.5 3.5 0 1 0 77.624 15.5 A3.5 3.5 0 1 0 70.624 15.5 Z" android:fillColor="#cba6f7" />
+        <path android:pathData="M80.624 15.5 A3.5 3.5 0 1 0 87.624 15.5 A3.5 3.5 0 1 0 80.624 15.5 Z" android:fillColor="#cba6f7" />
+        <path android:pathData="M90.624 15.5 A3.5 3.5 0 1 0 97.624 15.5 A3.5 3.5 0 1 0 90.624 15.5 Z" android:fillColor="#cba6f7" />
+        <path android:pathData="M100.624 15.5 A3.5 3.5 0 1 0 107.624 15.5 A3.5 3.5 0 1 0 100.624 15.5 Z" android:fillColor="#cba6f7" />
+        <path android:pathData="M110.624 15.5 A3.5 3.5 0 1 0 117.624 15.5 A3.5 3.5 0 1 0 110.624 15.5 Z" android:fillColor="#cba6f7" />
+        <path android:pathData="M52.624 25 L65.624 25 C66.729 25 67.624 25.895 67.624 27 L67.624 31 C67.624 32.105 66.729 33 65.624 33 L52.624 33 C51.519 33 50.624 32.105 50.624 31 L50.624 27 C50.624 25.895 51.519 25 52.624 25 Z" android:fillColor="#a6adc8" />
+    </group>
+</vector>

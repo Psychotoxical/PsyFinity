@@ -91,6 +91,18 @@ fun SettingsCustomizationScreen() {
 			)
 		}
 
+		item {
+			var flagWordmarks by rememberPreference(userPreferences, UserPreferences.flagWordmarks)
+
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_flag_wordmarks)) },
+				trailingContent = { Checkbox(checked = flagWordmarks) },
+				captionContent = { Text(stringResource(R.string.pref_flag_wordmarks_description)) },
+				onClick = { flagWordmarks = !flagWordmarks },
+				modifier = Modifier.focusKey("psy_flag_wordmarks")
+			)
+		}
+
 		// PsyFinity: episode images come from the Psy lists themselves.
 
 		if (leanbackChannelWorkerAvailable) item {
