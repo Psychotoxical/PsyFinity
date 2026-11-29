@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -335,7 +336,13 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto, colle
 
 		// Plot (OK = full text)
 		PsyFocusPanel(
-			modifier = Modifier.offset(x = 310.dp, y = 250.dp).width(380.dp).height(165.dp).focusRequester(plotFocus),
+			modifier = Modifier
+				.offset(x = 310.dp, y = 250.dp)
+				.width(380.dp)
+				.height(165.dp)
+				.focusRequester(plotFocus)
+				// The plot is wider than a cast card: geometry would pick the card above its middle (the second one).
+				.focusProperties { castFocus.getOrNull(castState.firstVisibleItemIndex)?.let { up = it } },
 			onFocus = { viewModel.focus = PsyInfoFocus.Plot },
 			onClick = { dialog = PsyInfoDialog.PLOT },
 			onLongClick = { dialog = PsyInfoDialog.CONTEXT },

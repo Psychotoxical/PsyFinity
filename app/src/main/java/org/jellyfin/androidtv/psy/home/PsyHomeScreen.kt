@@ -149,7 +149,7 @@ fun PsyHomeScreen(viewModel: PsyHomeViewModel) {
 		if (!windowFocused) return@LaunchedEffect
 		val current = state
 		val target = when (current) {
-			is PsyHomeState.Ready -> restoreFocus(viewModel.restoreTarget ?: viewModel.focus, current.data)
+			is PsyHomeState.Ready -> restoreFocus(viewModel.restoreTarget ?: viewModel.focus, current.data, viewModel.previousData)
 			is PsyHomeState.Failed -> PsyHomeFocus.Menu(0)
 			PsyHomeState.Loading -> return@LaunchedEffect
 		}

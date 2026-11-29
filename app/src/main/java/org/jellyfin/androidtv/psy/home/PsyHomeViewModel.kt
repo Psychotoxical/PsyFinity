@@ -44,11 +44,18 @@ private const val SUMMARY_MAX_AGE_MS = 5 * 60_000L
 fun summariesStale(loadedAtMs: Long?, nowMs: Long): Boolean = loadedAtMs == null || nowMs - loadedAtMs > SUMMARY_MAX_AGE_MS
 
 /** The remembered focus if it still exists in [data], otherwise the first menu entry. */
-fun restoreFocus(focus: PsyHomeFocus?, data: PsyHomeData): PsyHomeFocus {
+/**
+ * Focus after a (re)load. A line that is gone (e.g. removed from continue watching) hands the focus to the line
+ * now at its place in [previous], or the one above when it was the last; an empty list falls back to the menu.
+ */
+fun restoreFocus(focus: PsyHomeFocus?, data: PsyHomeData, previous: PsyHomeData? = null): PsyHomeFocus {
 	when (focus) {
 		is PsyHomeFocus.Line -> {
-			val lines = if (focus.list == PsyHomeList.CONTINUE) data.continueWatching else data.latest
+			fun linesOf(d: PsyHomeData) = if (focus.list == PsyHomeList.CONTINUE) d.continueWatching else d.latest
+			val lines = linesOf(data)
 			if (lines.any { it.item.id == focus.itemId }) return focus
+			val oldIndex = previous?.let { linesOf(it).indexOfFirst { line -> line.item.id == focus.itemId } } ?: -1
+			if (oldIndex >= 0 && lines.isNotEmpty()) return PsyHomeFocus.Line(focus.list, lines[oldIndex.coerceAtMost(lines.size - 1)].item.id)
 		}
 		is PsyHomeFocus.Menu -> if (focus.index in data.menu.indices) return focus
 		is PsyHomeFocus.Tile -> if (focus.index in 0 until PSY_HOME_TILE_COUNT) return focus
@@ -133,6 +140,10 @@ class PsyHomeViewModel(
 	}
 
 	private var cachedMenu: List<PsyMenuEntry> = emptyList()
+
+	/** The lists before the last reload: where a removed line stood. */
+	var previousData: PsyHomeData? = null
+		private set
 	private var summariesLoadedAt: Long? = null
 
 	/** Reloads the lists; the menu counters are asked again when [reloadSummaries], when some are missing or when they are stale. */
@@ -143,6 +154,7 @@ class PsyHomeViewModel(
 			if (next is PsyHomeState.Ready && !reloadSummaries) {
 				next = next.copy(data = next.data.copy(menu = mergeSummaries(next.data.menu, cachedMenu)))
 			}
+			previousData = (_state.value as? PsyHomeState.Ready)?.data
 			_state.value = next
 			if (next is PsyHomeState.Ready && (reloadSummaries || needsSummaryReload(next.data.menu) || summariesStale(summariesLoadedAt, System.currentTimeMillis()))) {
 				val menu = try {

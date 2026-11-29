@@ -91,6 +91,24 @@ class PsyHomeStateTests : FunSpec({
 		summariesStale(loadedAtMs = null, nowMs = 0L) shouldBe true
 	}
 
+	test("a removed line hands the focus to its neighbour in the same list") {
+		fun line(name: String): PsyHomeLine {
+			val item = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MOVIE, name = name)
+			return PsyHomeLine(item, name, "Film", item.id, null)
+		}
+		val a = line("Film A")
+		val b = line("Film B")
+		val c = line("Film C")
+		val before = PsyHomeData(menu = listOf(movies), continueWatching = listOf(a, b, c), latest = emptyList())
+		val after = before.copy(continueWatching = listOf(a, c))
+		// B was removed: the line now at its place (C) gets the focus.
+		restoreFocus(PsyHomeFocus.Line(PsyHomeList.CONTINUE, b.item.id), after, before) shouldBe PsyHomeFocus.Line(PsyHomeList.CONTINUE, c.item.id)
+		// The last line was removed: the one above it.
+		restoreFocus(PsyHomeFocus.Line(PsyHomeList.CONTINUE, c.item.id), before.copy(continueWatching = listOf(a, b)), before) shouldBe PsyHomeFocus.Line(PsyHomeList.CONTINUE, b.item.id)
+		// The list is empty now: back to the menu.
+		restoreFocus(PsyHomeFocus.Line(PsyHomeList.CONTINUE, a.item.id), before.copy(continueWatching = emptyList()), before) shouldBe PsyHomeFocus.Menu(0)
+	}
+
 	test("focus on an icon tile is restored") {
 		val data = PsyHomeData(menu = listOf(movies), continueWatching = emptyList(), latest = emptyList())
 		restoreFocus(PsyHomeFocus.Tile(1), data) shouldBe PsyHomeFocus.Tile(1)
