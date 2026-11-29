@@ -39,6 +39,13 @@ suspend fun loadFirstPage(
 
 private const val DETAILS_DEBOUNCE_MS = 150L
 
+/**
+ * Where the list scrolls before the focus goes back to line [index]: nowhere when the line is on screen already
+ * (a quiet reload after Back must not move the list), otherwise so that the line sits a few rows from the top.
+ */
+fun restoreScrollTarget(index: Int, visible: IntRange): Int? =
+	if (index in visible) null else (index - 5).coerceAtLeast(0)
+
 enum class PsyEmptyAction { RETRY, OPTIONS }
 
 /** What an empty or failed list offers instead of lines; the side menu must stay reachable (a filter can empty the list). */

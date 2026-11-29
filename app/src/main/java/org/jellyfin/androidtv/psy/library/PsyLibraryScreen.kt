@@ -140,7 +140,8 @@ fun PsyLibraryScreen(
 		// While the side menu is open the focus stays there, even when a changed sort reloads the list.
 		if (lines.isEmpty() || !windowFocused || optionsOpen) return@LaunchedEffect
 		val index = viewModel.restoreIndex().coerceIn(0, lines.size - 1)
-		listState.scrollToItem((index - 5).coerceAtLeast(0))
+		val shown = listState.layoutInfo.visibleItemsInfo.let { if (it.isEmpty()) IntRange.EMPTY else it.first().index..it.last().index }
+		restoreScrollTarget(index, shown)?.let { listState.scrollToItem(it) }
 		withFrameNanos { }
 		runCatching { requester(index).requestFocus() }
 		// From now on the live focus counts: a dialog closing (window focus) must not jump back.

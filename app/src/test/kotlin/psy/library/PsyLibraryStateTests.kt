@@ -63,4 +63,9 @@ class PsyLibraryStateTests : FunSpec({
 		}
 		ran shouldBe listOf(3)
 	}
+	test("a line that is already on screen gets the focus back without the list moving") {
+		restoreScrollTarget(index = 227, visible = 222..232) shouldBe null
+		restoreScrollTarget(index = 227, visible = 0..10) shouldBe 222
+		restoreScrollTarget(index = 3, visible = IntRange.EMPTY) shouldBe 0
+	}
 })
