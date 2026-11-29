@@ -1,0 +1,208 @@
+package org.jellyfin.androidtv.psy.library
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.SortOrder
+import timber.log.Timber
+
+sealed interface PsyLibraryState {
+	data object Loading : PsyLibraryState
+	data class Ready(val lines: List<PsyLibraryLine>, val total: Int) : PsyLibraryState
+	data object Empty : PsyLibraryState
+	data object Failed : PsyLibraryState
+}
+
+suspend fun loadFirstPage(
+	repo: PsyLibraryRepository,
+	level: PsyLibraryLevel,
+	sort: PsyLibrarySort,
+	filter: PsyLibraryFilter,
+	order: SortOrder = sort.order,
+	limit: Int = PSY_LIBRARY_PAGE_SIZE,
+): PsyLibraryState = try {
+	val page = repo.page(level, sort, filter, 0, order, limit)
+	if (page.lines.isEmpty()) PsyLibraryState.Empty else PsyLibraryState.Ready(page.lines, page.total)
+} catch (error: CancellationException) {
+	throw error
+} catch (error: Exception) {
+	Timber.w(error, "Failed to load library list")
+	PsyLibraryState.Failed
+}
+
+private const val DETAILS_DEBOUNCE_MS = 150L
+
+enum class PsyEmptyAction { RETRY, OPTIONS }
+
+/** What an empty or failed list offers instead of lines; the side menu must stay reachable (a filter can empty the list). */
+fun emptyActions(state: PsyLibraryState): List<PsyEmptyAction> = when (state) {
+	PsyLibraryState.Empty -> listOf(PsyEmptyAction.OPTIONS)
+	PsyLibraryState.Failed -> listOf(PsyEmptyAction.RETRY, PsyEmptyAction.OPTIONS)
+	else -> emptyList()
+}
+
+/** Coming back from playback or details: reload, so ticks, progress and the played filter are current. */
+fun shouldReloadOnReturn(state: PsyLibraryState): Boolean = state !is PsyLibraryState.Loading
+
+class PsyLibraryViewModel(
+	private val repo: PsyLibraryRepository,
+) : ViewModel() {
+	private val _state = MutableStateFlow<PsyLibraryState>(PsyLibraryState.Loading)
+	val state: StateFlow<PsyLibraryState> = _state.asStateFlow()
+
+	private val _focusedDetails = MutableStateFlow<BaseItemDto?>(null)
+
+	/** Full item of the focused line (media streams for the flags), loaded shortly after the focus settles. */
+	val focusedDetails: StateFlow<BaseItemDto?> = _focusedDetails.asStateFlow()
+
+	/** Index of the focused line, kept while the screen is on the back stack. */
+	var focusedIndex: Int = 0
+		private set
+
+	/**
+	 * Line to focus after the screen comes back; captured on resume, before Android puts its initial focus
+	 * on the first line. Null once the screen has used it, then the live [focusedIndex] counts.
+	 */
+	private var restoreTarget: Int? = 0
+
+	fun restoreIndex(): Int = restoreTarget ?: focusedIndex
+
+	fun restoreHandled() {
+		restoreTarget = null
+	}
+
+	private val _resumeTick = MutableStateFlow(0)
+	val resumeTick: StateFlow<Int> = _resumeTick.asStateFlow()
+
+	/** After a context menu change: reload and keep the focus on the same line. */
+	fun reloadKeepingFocus() {
+		restoreTarget = focusedIndex
+		reload(silent = true)
+	}
+
+	fun onResumed() {
+		restoreTarget = focusedIndex
+		_resumeTick.value += 1
+	}
+
+	/** The fragment is shown again (back from details, playback or a deeper level). */
+	fun onReturned() {
+		onResumed()
+		if (level != null && shouldReloadOnReturn(_state.value)) reload(silent = true)
+	}
+
+	private val saver = PsySerialSaver(viewModelScope)
+
+	var level: PsyLibraryLevel? = null
+		private set
+	var sort: PsyLibrarySort = PsyLibrarySort.TITLE
+		private set
+	var filter: PsyLibraryFilter = PsyLibraryFilter()
+		private set
+
+	private var loadJob: Job? = null
+	private var moreJob: Job? = null
+	private var detailsJob: Job? = null
+
+	var order: SortOrder = PsyLibrarySort.TITLE.order
+		private set
+
+	/** Loads the stored options of the library, then the first page. Runs once per level. */
+	fun start(level: PsyLibraryLevel) {
+		if (this.level == level && _state.value !is PsyLibraryState.Failed) return
+		this.level = level
+		loadJob?.cancel()
+		loadJob = viewModelScope.launch {
+			try {
+				val stored = repo.loadOptions(level)
+				sort = stored.sort
+				order = stored.order
+				filter = stored.filter
+			} catch (error: CancellationException) {
+				throw error
+			} catch (error: Exception) {
+				Timber.w(error, "Failed to load library options")
+			}
+			_state.value = loadFirstPage(repo, level, sort, filter, order)
+		}
+	}
+
+	/** Side menu change: store it for the library and reload from the first line. */
+	fun setOptions(sort: PsyLibrarySort, order: SortOrder, filter: PsyLibraryFilter) {
+		val level = level ?: return
+		this.sort = sort
+		this.order = order
+		this.filter = filter
+		focusedIndex = 0
+		restoreTarget = 0
+		saver.submit {
+			try {
+				repo.saveOptions(level, PsyLibraryRepository.StoredOptions(sort, order, filter))
+			} catch (error: CancellationException) {
+				throw error
+			} catch (error: Exception) {
+				Timber.w(error, "Failed to save library options")
+			}
+		}
+		reload()
+	}
+
+	/**
+	 * Loads the list again from the first line, far enough to include the line that gets the focus back.
+	 * [silent] keeps the old lines on screen until the new ones arrive (no flicker, focus stays in the list).
+	 */
+	fun reload(silent: Boolean = false) {
+		val level = level ?: return
+		loadJob?.cancel()
+		moreJob?.cancel()
+		loadJob = viewModelScope.launch {
+			if (!silent) _state.value = PsyLibraryState.Loading
+			_state.value = loadFirstPage(repo, level, sort, filter, order, pageLimitFor(restoreIndex()))
+			_resumeTick.value += 1
+		}
+	}
+
+	fun focus(index: Int) {
+		focusedIndex = index
+		val current = _state.value as? PsyLibraryState.Ready ?: return
+		current.lines.getOrNull(index)?.let(::loadDetails)
+		if (shouldLoadMore(index, current.lines.size, current.total) && moreJob?.isActive != true) loadMore(current)
+	}
+
+	private fun loadMore(current: PsyLibraryState.Ready) {
+		val level = level ?: return
+		moreJob = viewModelScope.launch {
+			try {
+				val page = repo.page(level, sort, filter, current.lines.size, order)
+				val latest = _state.value as? PsyLibraryState.Ready ?: return@launch
+				_state.value = latest.copy(lines = appendLines(latest.lines, page.lines), total = page.total)
+			} catch (error: CancellationException) {
+				throw error
+			} catch (error: Exception) {
+				Timber.w(error, "Failed to load more lines")
+			}
+		}
+	}
+
+	private fun loadDetails(line: PsyLibraryLine) {
+		detailsJob?.cancel()
+		_focusedDetails.value = null
+		detailsJob = viewModelScope.launch {
+			delay(DETAILS_DEBOUNCE_MS)
+			try {
+				_focusedDetails.value = repo.details(line.item)
+			} catch (error: CancellationException) {
+				throw error
+			} catch (error: Exception) {
+				Timber.w(error, "Failed to load details")
+			}
+		}
+	}
+}

@@ -1,0 +1,119 @@
+package org.jellyfin.androidtv.psy.library
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.jellyfin.androidtv.psy.components.PsyListRow
+import org.jellyfin.androidtv.psy.theme.PsyColors
+import org.jellyfin.androidtv.psy.theme.PsyType
+import org.jellyfin.androidtv.ui.base.Text
+import org.jellyfin.sdk.model.api.SortOrder
+
+/** Side menu "Optionen": slides in from the left over the dimmed list. OK changes a value, Back or right closes. */
+@Composable
+fun PsyLibraryOptionsPanel(
+	open: Boolean,
+	level: PsyLibraryLevel,
+	sort: PsyLibrarySort,
+	order: SortOrder,
+	filter: PsyLibraryFilter,
+	onChange: (PsyLibrarySort, SortOrder, PsyLibraryFilter) -> Unit,
+	onSearch: () -> Unit,
+	onClose: () -> Unit,
+) {
+	BackHandler(enabled = open, onBack = onClose)
+
+	AnimatedVisibility(visible = open, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+		Box(Modifier.fillMaxSize().background(PsyColors.crust.copy(alpha = 0.5f)))
+	}
+	AnimatedVisibility(
+		visible = open,
+		enter = slideInHorizontally(tween(300)) { -it },
+		exit = slideOutHorizontally(tween(300)) { -it },
+	) {
+		val firstFocus = remember { FocusRequester() }
+		LaunchedEffect(Unit) {
+			withFrameNanos { }
+			runCatching { firstFocus.requestFocus() }
+		}
+		val options = sortOptions(level)
+		Column(
+			modifier = Modifier
+				.width(260.dp)
+				.fillMaxHeight()
+				.background(PsyColors.mantle.copy(alpha = 0.99f))
+				.padding(top = 30.dp, start = 12.dp, end = 12.dp)
+				.onPreviewKeyEvent {
+					if (it.type == KeyEventType.KeyDown && it.key == Key.DirectionRight) {
+						onClose()
+						true
+					} else false
+				},
+			verticalArrangement = Arrangement.spacedBy(3.dp),
+		) {
+			Text("Ansicht", color = PsyColors.mauve, fontSize = 13.sp, fontFamily = PsyType.display, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 12.dp, bottom = 4.dp))
+			if (options.isNotEmpty()) {
+				PsyListRow(
+					headline = "Sortieren nach",
+					supporting = sort.label,
+					onClick = {
+						val next = options[(options.indexOf(sort) + 1).mod(options.size)]
+						onChange(next, next.order, filter)
+					},
+					modifier = Modifier.fillMaxWidth().focusRequester(firstFocus),
+				)
+				PsyListRow(
+					headline = "Reihenfolge",
+					supporting = orderLabel(order),
+					onClick = { onChange(sort, reversedOrder(order), filter) },
+					modifier = Modifier.fillMaxWidth(),
+				)
+				PsyListRow(
+					headline = "Anzeigen",
+					supporting = playedFilterLabel(filter.played),
+					onClick = { onChange(sort, order, filter.copy(played = nextPlayedFilter(filter.played))) },
+					modifier = Modifier.fillMaxWidth(),
+				)
+				PsyListRow(
+					headline = "Nur Favoriten",
+					supporting = if (filter.favoritesOnly) "An" else "Aus",
+					onClick = { onChange(sort, order, filter.copy(favoritesOnly = !filter.favoritesOnly)) },
+					modifier = Modifier.fillMaxWidth(),
+				)
+			}
+			PsyListRow(
+				headline = "Suche",
+				onClick = onSearch,
+				modifier = Modifier.fillMaxWidth().then(if (options.isEmpty()) Modifier.focusRequester(firstFocus) else Modifier),
+			)
+		}
+	}
+}

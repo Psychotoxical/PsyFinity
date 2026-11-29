@@ -1,0 +1,380 @@
+package org.jellyfin.androidtv.psy.library
+
+import android.widget.ImageView
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.nativeKeyCode
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.fragment.app.FragmentActivity
+import org.jellyfin.androidtv.data.service.BackgroundService
+import org.jellyfin.androidtv.psy.components.PsyFlag
+import org.jellyfin.androidtv.psy.components.PsyIcons
+import org.jellyfin.androidtv.psy.components.PsyListRow
+import org.jellyfin.androidtv.psy.components.PsyPanel
+import org.jellyfin.androidtv.psy.components.PsyTopBar
+import org.jellyfin.androidtv.psy.home.forwardsToKeyProcessor
+import org.jellyfin.androidtv.psy.home.opensContextMenu
+import org.jellyfin.androidtv.psy.components.PsyContextMenu
+import org.jellyfin.androidtv.psy.theme.PsyColors
+import org.jellyfin.androidtv.psy.theme.PsyType
+import org.jellyfin.androidtv.ui.base.Text
+import org.jellyfin.androidtv.ui.composable.AsyncImage
+import org.jellyfin.androidtv.ui.itemhandling.BaseItemDtoBaseRowItem
+import org.jellyfin.androidtv.ui.navigation.Destinations
+import org.jellyfin.androidtv.ui.navigation.NavigationRepository
+import org.jellyfin.androidtv.util.KeyProcessor
+import org.jellyfin.androidtv.util.PlaybackHelper
+import org.jellyfin.androidtv.util.apiclient.getUrl
+import org.jellyfin.androidtv.util.apiclient.itemImages
+import org.jellyfin.androidtv.util.apiclient.seriesPrimaryImage
+import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.model.api.ImageType
+import org.koin.compose.koinInject
+
+/** Path in the top bar, e.g. "Filme / Titel", "Serien / Leuchtfeuer", "Leuchtfeuer / Staffel 3". */
+fun libraryCrumb(level: PsyLibraryLevel, label: String, parentName: String?, sort: PsyLibrarySort): String = when (level) {
+	is PsyLibraryLevel.Movies, is PsyLibraryLevel.Shows, is PsyLibraryLevel.Files -> "$label / ${sort.label}"
+	is PsyLibraryLevel.Collection, is PsyLibraryLevel.Seasons -> "$label / ${parentName.orEmpty()}"
+	is PsyLibraryLevel.Episodes -> "${parentName.orEmpty()} / $label"
+}
+
+/** "Sortiert nach: Titel"; collections are always ordered by year, episodes and seasons by number. */
+fun sortCaption(level: PsyLibraryLevel, sort: PsyLibrarySort): String = when (level) {
+	is PsyLibraryLevel.Collection -> "Nach Jahr"
+	is PsyLibraryLevel.Seasons -> "Staffeln"
+	is PsyLibraryLevel.Episodes -> "Folgen"
+	else -> "Sortiert nach: ${sort.label}"
+}
+
+/** "Ungesehen", "Favoriten" in the top bar when a filter is active. */
+fun filterCaption(filter: PsyLibraryFilter): String? = listOfNotNull(
+	filter.played?.let(::playedFilterLabel),
+	"Favoriten".takeIf { filter.favoritesOnly },
+).takeIf { it.isNotEmpty() }?.joinToString(", ")
+
+@Composable
+fun PsyLibraryScreen(
+	viewModel: PsyLibraryViewModel,
+	level: PsyLibraryLevel,
+	label: String,
+	parentName: String?,
+) {
+	val state by viewModel.state.collectAsState()
+	val details by viewModel.focusedDetails.collectAsState()
+	val navigationRepository = koinInject<NavigationRepository>()
+	val backgroundService = koinInject<BackgroundService>()
+	val keyProcessor = koinInject<KeyProcessor>()
+	val playbackHelper = koinInject<PlaybackHelper>()
+	val activity = LocalActivity.current as? FragmentActivity
+
+	var optionsOpen by remember { mutableStateOf(false) }
+	var contextItem by remember { mutableStateOf<PsyLibraryLine?>(null) }
+	val scope = rememberCoroutineScope()
+	LaunchedEffect(level) { viewModel.start(level) }
+
+	val ready = state as? PsyLibraryState.Ready
+	val lines = ready?.lines.orEmpty()
+	var focused by remember { mutableIntStateOf(viewModel.focusedIndex) }
+	val focusedLine = lines.getOrNull(focused)
+	val listState = rememberLazyListState(initialFirstVisibleItemIndex = (viewModel.focusedIndex - 5).coerceAtLeast(0))
+	val rowFocus = remember { mutableMapOf<Int, FocusRequester>() }
+	fun requester(index: Int) = rowFocus.getOrPut(index) { FocusRequester() }
+	val root = remember(lines.size) { if (level is PsyLibraryLevel.Files) libraryRoot(lines.mapNotNull { it.item.path }) else null }
+
+	// Restore the focused line after coming back (details, playback, deeper level) or once the first page arrives.
+	// Runs on every resume (the view is kept while detached) and when the first page arrives.
+	// The target was captured on resume, before Android put its initial focus on the first line.
+	val resumeTick by viewModel.resumeTick.collectAsState()
+	val windowFocused = LocalWindowInfo.current.isWindowFocused
+	LaunchedEffect(lines.isNotEmpty(), windowFocused, resumeTick) {
+		// While the side menu is open the focus stays there, even when a changed sort reloads the list.
+		if (lines.isEmpty() || !windowFocused || optionsOpen) return@LaunchedEffect
+		val index = viewModel.restoreIndex().coerceIn(0, lines.size - 1)
+		listState.scrollToItem((index - 5).coerceAtLeast(0))
+		withFrameNanos { }
+		runCatching { requester(index).requestFocus() }
+		// From now on the live focus counts: a dialog closing (window focus) must not jump back.
+		viewModel.restoreHandled()
+	}
+
+	// Empty or failed list: focus the first offered action, so the side menu stays reachable.
+	val emptyFocus = remember { FocusRequester() }
+	val actions = emptyActions(state)
+	LaunchedEffect(actions, windowFocused, resumeTick) {
+		if (actions.isEmpty() || !windowFocused || optionsOpen) return@LaunchedEffect
+		withFrameNanos { }
+		runCatching { emptyFocus.requestFocus() }
+	}
+
+	fun open(line: PsyLibraryLine) {
+		val child = childLevel(line, level)
+		when {
+			child != null -> navigationRepository.navigate(
+				when (child) {
+					is PsyLibraryLevel.Episodes -> Destinations.psyLibrary(child, line.item.name.orEmpty(), parentName ?: line.item.seriesName)
+					else -> Destinations.psyLibrary(child, label, line.item.name)
+				}
+			)
+			line.kind == PsyLineKind.FILE -> activity?.let { playbackHelper.retrieveAndPlay(listOf(line.item.id), false, null, null, it) }
+			else -> navigationRepository.navigate(Destinations.itemDetails(line.item.id))
+		}
+	}
+
+	fun onKey(event: androidx.compose.ui.input.key.KeyEvent, line: PsyLibraryLine): Boolean {
+		// Left from the list opens the side menu (Estuary); there is nothing to the left of the list otherwise.
+		if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft) {
+			optionsOpen = true
+			return true
+		}
+		if (event.type != KeyEventType.KeyUp) return false
+		val code = event.key.nativeKeyCode
+		if (opensContextMenu(code)) {
+			contextItem = line
+			return true
+		}
+		if (!forwardsToKeyProcessor(code)) return false
+		return activity != null && keyProcessor.handleKey(code, BaseItemDtoBaseRowItem(line.item), activity)
+	}
+
+	Box(modifier = Modifier.fillMaxSize()) {
+		PsyTopBar(
+			title = libraryCrumb(level, label, parentName, viewModel.sort),
+			subtitle = ready?.let { listOfNotNull(sortCaption(level, viewModel.sort), filterCaption(viewModel.filter), "${focused + 1} / ${it.total}").joinToString(" · ") },
+		)
+
+		Row(
+			modifier = Modifier
+				.fillMaxSize()
+				.padding(top = 65.dp, bottom = 50.dp),
+			horizontalArrangement = Arrangement.spacedBy(10.dp),
+		) {
+			// Left: title, tagline, meta, plot
+			PsyPanel(
+				modifier = Modifier.width(300.dp).fillMaxHeight(),
+				shape = RoundedCornerShape(topEnd = 6.dp, bottomEnd = 6.dp),
+			) {
+				val shown = details?.takeIf { it.id == focusedLine?.item?.id } ?: focusedLine?.item
+				if (shown != null) {
+					val panel = leftPanel(shown, level, root)
+					Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+						Text(panel.title, color = PsyColors.text, fontSize = 22.sp, fontFamily = PsyType.display, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+						panel.tagline?.let { Text(it, color = PsyColors.mauve, fontSize = 14.sp, fontStyle = FontStyle.Italic, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+						panel.origin?.let { Text(it, color = PsyColors.mauve, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+						if (panel.meta.isNotEmpty()) Text(panel.meta.joinToString("   "), color = PsyColors.subtext0, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+						panel.body?.let { Text(it, color = PsyColors.text, fontSize = 13.5.sp, lineHeight = 18.sp, overflow = TextOverflow.Ellipsis, maxLines = 15) }
+					}
+				}
+			}
+
+			// Middle: the list
+			PsyPanel(modifier = Modifier.width(345.dp).fillMaxHeight()) {
+				when (state) {
+					PsyLibraryState.Loading -> Unit
+					PsyLibraryState.Empty, PsyLibraryState.Failed -> Column(modifier = Modifier.fillMaxSize().padding(4.dp)) {
+						Text(
+							if (state == PsyLibraryState.Empty) "Keine Einträge" else "Gerade nicht erreichbar",
+							color = PsyColors.subtext0,
+							fontSize = 13.sp,
+							modifier = Modifier.padding(10.dp),
+						)
+						actions.forEachIndexed { index, action ->
+							PsyListRow(
+								headline = when (action) {
+									PsyEmptyAction.RETRY -> "Erneut laden"
+									PsyEmptyAction.OPTIONS -> "Optionen"
+								},
+								onClick = {
+									when (action) {
+										PsyEmptyAction.RETRY -> viewModel.reload()
+										PsyEmptyAction.OPTIONS -> optionsOpen = true
+									}
+								},
+								modifier = Modifier
+									.fillMaxWidth()
+									.then(if (index == 0) Modifier.focusRequester(emptyFocus) else Modifier)
+									.onPreviewKeyEvent {
+										if (it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft) {
+											optionsOpen = true
+											true
+										} else false
+									},
+							)
+						}
+					}
+					is PsyLibraryState.Ready -> LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(4.dp)) {
+						itemsIndexed(lines, key = { _, line -> line.item.id }) { index, line ->
+							PsyListRow(
+								headline = line.title,
+								onClick = { open(line) },
+								onLongClick = { contextItem = line },
+								onFocus = {
+									focused = index
+									viewModel.focus(index)
+									backgroundService.setBackground(line.item)
+								},
+								modifier = Modifier
+									.fillMaxWidth()
+									.focusRequester(requester(index))
+									.onPreviewKeyEvent { onKey(it, line) },
+								leading = { isFocused -> PsyLineMark(line, isFocused) },
+								trailing = { isFocused ->
+									line.trailing?.let {
+										Text(it, color = if (isFocused) PsyColors.mantle else PsyColors.subtext0, fontSize = 12.sp, fontFamily = PsyType.body, maxLines = 1)
+									}
+								},
+							)
+						}
+					}
+				}
+			}
+
+			// Right: poster or still
+			PsyPanel(
+				modifier = Modifier.weight(1f).fillMaxHeight(),
+				shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp),
+			) {
+				focusedLine?.let { PsyLineArt(it, modifier = Modifier.align(Alignment.Center)) }
+			}
+		}
+
+		contextItem?.let { line ->
+			PsyContextMenu(
+				item = line.item,
+				inContinueList = false,
+				isFile = line.kind == PsyLineKind.FILE,
+				scope = scope,
+				onDismiss = { contextItem = null },
+				onChanged = { viewModel.reloadKeepingFocus() },
+			)
+		}
+
+		PsyLibraryOptionsPanel(
+			open = optionsOpen,
+			level = level,
+			sort = viewModel.sort,
+			order = viewModel.order,
+			filter = viewModel.filter,
+			onChange = { sort, order, filter -> viewModel.setOptions(sort, order, filter) },
+			onSearch = {
+				optionsOpen = false
+				navigationRepository.navigate(Destinations.search())
+			},
+			onClose = {
+				optionsOpen = false
+				viewModel.onResumed()
+			},
+		)
+
+		// Bottom: options and media flags
+		Row(
+			modifier = Modifier
+				.align(Alignment.BottomCenter)
+				.fillMaxWidth()
+				.height(40.dp)
+				.background(PsyColors.crust.copy(alpha = 0.9f))
+				.padding(horizontal = 24.dp),
+			verticalAlignment = Alignment.CenterVertically,
+			horizontalArrangement = Arrangement.spacedBy(7.dp),
+		) {
+			Image(imageVector = PsyIcons.menu, contentDescription = null, colorFilter = ColorFilter.tint(PsyColors.mauve), modifier = Modifier.size(15.dp))
+			Text("Optionen", color = PsyColors.subtext0, fontSize = 13.sp)
+			Spacer(Modifier.weight(1f))
+			val flagSource = details?.takeIf { it.id == focusedLine?.item?.id }
+			if (flagSource != null && focusedLine != null) {
+				mediaFlags(flagSource, focusedLine.kind).forEach { PsyFlag(it.text, it.highlighted) }
+			}
+		}
+	}
+}
+
+@Composable
+private fun PsyLineMark(line: PsyLibraryLine, focused: Boolean) {
+	Box(modifier = Modifier.size(12.dp), contentAlignment = Alignment.Center) {
+		if (line.watched) {
+			Image(imageVector = PsyIcons.check, contentDescription = null, colorFilter = ColorFilter.tint(if (focused) PsyColors.crust else PsyColors.green), modifier = Modifier.size(12.dp))
+		} else if (line.kind == PsyLineKind.COLLECTION) {
+			Image(imageVector = PsyIcons.stack, contentDescription = null, colorFilter = ColorFilter.tint(if (focused) PsyColors.crust else PsyColors.mauve), modifier = Modifier.size(12.dp))
+		} else {
+			Box(Modifier.size(5.dp).clip(RoundedCornerShape(1.dp)).background(if (focused) PsyColors.crust else PsyColors.overlay0))
+		}
+	}
+}
+
+@Composable
+private fun PsyLineArt(line: PsyLibraryLine, modifier: Modifier = Modifier) {
+	val api = koinInject<ApiClient>()
+	val item = line.item
+	val wide = line.kind == PsyLineKind.EPISODE || line.kind == PsyLineKind.FILE
+	val image = when (line.kind) {
+		PsyLineKind.SEASON -> item.itemImages[ImageType.PRIMARY] ?: item.seriesPrimaryImage
+		else -> item.itemImages[ImageType.PRIMARY]
+	}
+	Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+		Box(
+			modifier = Modifier
+				.width(if (wide) 265.dp else 260.dp)
+				.height(if (wide) 149.dp else 390.dp)
+				.clip(RoundedCornerShape(5.dp))
+				.background(PsyColors.surface0),
+		) {
+			if (image != null) {
+				AsyncImage(
+					url = image.getUrl(api, fillWidth = if (wide) 530 else 520, fillHeight = if (wide) 298 else 780),
+					blurHash = image.blurHash,
+					aspectRatio = if (wide) 16f / 9f else 2f / 3f,
+					scaleType = ImageView.ScaleType.CENTER_CROP,
+					modifier = Modifier.fillMaxSize(),
+				)
+			}
+		}
+		val progress = line.progress
+		if (wide && progress != null) {
+			Box(Modifier.width(265.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(PsyColors.surface1)) {
+				Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(PsyColors.mauve))
+			}
+		}
+	}
+}

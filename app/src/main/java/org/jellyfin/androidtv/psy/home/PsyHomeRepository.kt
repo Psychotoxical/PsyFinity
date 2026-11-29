@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.psy.home
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -50,7 +51,7 @@ class PsyHomeRepository(
 	suspend fun loadSummaries(menu: List<PsyMenuEntry>, texts: PsyHomeTexts = PsyHomeTexts.forLocale()): List<PsyMenuEntry> =
 		withContext(Dispatchers.IO) {
 			menu.map { entry ->
-				val summary = runCatching {
+				val summary = try {
 					when (entry.kind) {
 						PsyMenuKind.MOVIES -> {
 							val total = count(entry.view, BaseItemKind.MOVIE, null)
@@ -60,7 +61,11 @@ class PsyHomeRepository(
 						PsyMenuKind.SHOWS -> texts.showSummary(count(entry.view, BaseItemKind.SERIES, null))
 						PsyMenuKind.OTHER -> texts.fileSummary(count(entry.view, null, null))
 					}
-				}.getOrNull()
+				} catch (error: CancellationException) {
+					throw error
+				} catch (error: Exception) {
+					null
+				}
 				entry.copy(summary = summary)
 			}
 		}

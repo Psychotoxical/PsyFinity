@@ -1,0 +1,90 @@
+package org.jellyfin.androidtv.psy.library
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.jellyfin.androidtv.data.repository.ItemMutationRepository
+import org.jellyfin.androidtv.ui.navigation.Destinations
+import org.jellyfin.androidtv.ui.navigation.NavigationRepository
+import org.jellyfin.androidtv.util.PlaybackHelper
+import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.extensions.itemsApi
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.UpdateUserItemDataDto
+
+enum class PsyContextAction { RESUME, PLAY, FROM_START, DETAILS, MARK_PLAYED, MARK_UNPLAYED, FAVORITE_ADD, FAVORITE_REMOVE, REMOVE_FROM_CONTINUE }
+
+private val containerKinds = setOf(BaseItemKind.SERIES, BaseItemKind.SEASON, BaseItemKind.BOX_SET)
+
+/** Entries of the context menu (OK long press) for [item]; [inContinueList] adds "remove from continue watching". */
+fun contextActions(item: BaseItemDto, inContinueList: Boolean, isFile: Boolean = false): List<PsyContextAction> = buildList {
+	val position = item.userData?.playbackPositionTicks ?: 0
+	val resumable = position > 0 && item.type !in containerKinds
+	if (resumable) {
+		add(PsyContextAction.RESUME)
+		add(PsyContextAction.FROM_START)
+	} else {
+		add(PsyContextAction.PLAY)
+	}
+	if (!isFile) add(PsyContextAction.DETAILS)
+	add(if (item.userData?.played == true) PsyContextAction.MARK_UNPLAYED else PsyContextAction.MARK_PLAYED)
+	add(if (item.userData?.isFavorite == true) PsyContextAction.FAVORITE_REMOVE else PsyContextAction.FAVORITE_ADD)
+	if (inContinueList && resumable) add(PsyContextAction.REMOVE_FROM_CONTINUE)
+}
+
+fun contextLabel(action: PsyContextAction, positionTicks: Long): String = when (action) {
+	PsyContextAction.RESUME -> "Fortsetzen ab ${clock(positionTicks)}"
+	PsyContextAction.PLAY -> "Abspielen"
+	PsyContextAction.FROM_START -> "Von vorn abspielen"
+	PsyContextAction.DETAILS -> "Informationen"
+	PsyContextAction.MARK_PLAYED -> "Als gesehen markieren"
+	PsyContextAction.MARK_UNPLAYED -> "Als ungesehen markieren"
+	PsyContextAction.FAVORITE_ADD -> "Zu Favoriten"
+	PsyContextAction.FAVORITE_REMOVE -> "Aus Favoriten entfernen"
+	PsyContextAction.REMOVE_FROM_CONTINUE -> "Aus Weiterschauen entfernen"
+}
+
+/** Runs a context menu action. Returns true when lists showing [item] should reload. */
+class PsyContextActionRunner(
+	private val api: ApiClient,
+	private val itemMutationRepository: ItemMutationRepository,
+	private val playbackHelper: PlaybackHelper,
+	private val navigationRepository: NavigationRepository,
+) {
+	suspend fun run(action: PsyContextAction, item: BaseItemDto, context: Context): Boolean = when (action) {
+		PsyContextAction.RESUME -> {
+			// Upstream computes the resume point (minus the preroll setting) itself.
+			playbackHelper.retrieveAndPlay(listOf(item.id), false, null, null, context)
+			false
+		}
+		PsyContextAction.PLAY -> {
+			if (item.type in containerKinds) playbackHelper.retrieveAndPlay(item.id, false, context)
+			else playbackHelper.retrieveAndPlay(listOf(item.id), false, 0L, null, context)
+			false
+		}
+		PsyContextAction.FROM_START -> {
+			playbackHelper.retrieveAndPlay(listOf(item.id), false, 0L, null, context)
+			false
+		}
+		PsyContextAction.DETAILS -> {
+			navigationRepository.navigate(Destinations.itemDetails(item.id))
+			false
+		}
+		PsyContextAction.MARK_PLAYED, PsyContextAction.MARK_UNPLAYED -> {
+			itemMutationRepository.setPlayed(item.id, action == PsyContextAction.MARK_PLAYED)
+			true
+		}
+		PsyContextAction.FAVORITE_ADD, PsyContextAction.FAVORITE_REMOVE -> {
+			itemMutationRepository.setFavorite(item.id, action == PsyContextAction.FAVORITE_ADD)
+			true
+		}
+		PsyContextAction.REMOVE_FROM_CONTINUE -> {
+			// Resetting the position is what removes an item from "continue watching" on the server.
+			withContext(Dispatchers.IO) {
+				api.itemsApi.updateItemUserData(itemId = item.id, data = UpdateUserItemDataDto(playbackPositionTicks = 0))
+			}
+			true
+		}
+	}
+}

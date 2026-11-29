@@ -36,6 +36,7 @@ object PsyIcons {
 	val menu by lazy { lucide("menu", "M4 6h16", "M4 12h16", "M4 18h16") }
 	val play by lazy { lucide("play", "M6 3l14 9-14 9z") }
 	val user by lazy { lucide("user", "M12 3a5 5 0 1 0 0 10a5 5 0 1 0 0-10z", "M20 21a8 8 0 0 0-16 0") }
+	val stack by lazy { lucide("layers", "m12 2 10 5-10 5L2 7z", "m2 17 10 5 10-5", "m2 12 10 5 10-5") }
 	val logOut by lazy { lucide("log-out", "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "m16 17 5-5-5-5", "M21 12H9") }
 
 	private fun lucide(name: String, vararg paths: String): ImageVector {

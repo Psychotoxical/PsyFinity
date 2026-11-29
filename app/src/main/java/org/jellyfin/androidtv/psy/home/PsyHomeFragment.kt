@@ -29,8 +29,10 @@ class PsyHomeFragment : Fragment() {
 
 	override fun onResume() {
 		super.onResume()
+		// Before the view takes the focus: remember where it was, then let the screen put it back.
+		viewModel.onResumed()
 		viewModel.refresh()
 		// Give the Compose view the Android focus, so the first key press already moves inside the screen.
-		view?.requestFocus()
+		view?.takeIf { !it.hasFocus() }?.requestFocus()
 	}
 }

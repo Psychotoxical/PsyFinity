@@ -82,6 +82,7 @@ public class KeyProcessor {
                             case EPISODE:
                             case TV_CHANNEL:
                             case VIDEO:
+                            case MUSIC_VIDEO:
                             case PROGRAM:
                             case TRAILER:
                                 // retrieve full item and play

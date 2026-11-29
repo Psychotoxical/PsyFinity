@@ -27,6 +27,9 @@ import org.jellyfin.androidtv.data.repository.NotificationsRepositoryImpl
 import org.jellyfin.androidtv.data.repository.UserViewsRepository
 import org.jellyfin.androidtv.psy.home.PsyHomeRepository
 import org.jellyfin.androidtv.psy.home.PsyHomeViewModel
+import org.jellyfin.androidtv.psy.library.PsyContextActionRunner
+import org.jellyfin.androidtv.psy.library.PsyLibraryRepository
+import org.jellyfin.androidtv.psy.library.PsyLibraryViewModel
 import org.jellyfin.androidtv.data.repository.UserViewsRepositoryImpl
 import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.integration.dream.DreamViewModel
@@ -151,6 +154,8 @@ val appModule = module {
 	single<NavigationRepository> { NavigationRepositoryImpl(Destinations.home) }
 	single<SearchRepository> { SearchRepositoryImpl(get()) }
 	factory { PsyHomeRepository(get(), get(), get()) }
+	factory { PsyLibraryRepository(get(), get()) }
+	factory { PsyContextActionRunner(get(), get(), get(), get()) }
 	single<MediaSegmentRepository> { MediaSegmentRepositoryImpl(get(), get()) }
 	single<ExternalAppRepository> { ExternalAppRepository(get(), getAll(), get<DefaultExternalPlayerApi>()) }
 
@@ -166,6 +171,7 @@ val appModule = module {
 	viewModel { ServerAddViewModel(get()) }
 	viewModel { NextUpViewModel(get(), get(), get()) }
 	viewModel { PsyHomeViewModel(get()) }
+	viewModel { PsyLibraryViewModel(get()) }
 	viewModel { StillWatchingViewModel(get(), get(), get(), get()) }
 	viewModel { PhotoPlayerViewModel(get(), get()) }
 	viewModel { SearchViewModel(get()) }

@@ -12,6 +12,9 @@ import org.jellyfin.androidtv.ui.browsing.CollectionFragment
 import org.jellyfin.androidtv.ui.browsing.GenericFolderFragment
 import org.jellyfin.androidtv.ui.browsing.SuggestedMoviesFragment
 import org.jellyfin.androidtv.psy.home.PsyHomeFragment
+import org.jellyfin.androidtv.psy.library.PsyLibraryFragment
+import org.jellyfin.androidtv.psy.library.PsyLibraryLevel
+import org.jellyfin.androidtv.psy.library.encodeLevel
 import org.jellyfin.androidtv.ui.itemdetail.FullDetailsFragment
 import org.jellyfin.androidtv.ui.itemdetail.ItemListFragment
 import org.jellyfin.androidtv.ui.itemdetail.MusicFavoritesListFragment
@@ -33,6 +36,13 @@ import java.util.UUID
 object Destinations {
 	// General
 	val home = fragmentDestination<PsyHomeFragment>()
+	/** Psy library list; [label] is the library name, [parentName] the series or collection name for the path. */
+	fun psyLibrary(level: PsyLibraryLevel, label: String, parentName: String? = null) = fragmentDestination<PsyLibraryFragment> {
+		putString(PsyLibraryFragment.ARG_LEVEL, encodeLevel(level))
+		putString(PsyLibraryFragment.ARG_LABEL, label)
+		putString(PsyLibraryFragment.ARG_PARENT, parentName)
+	}
+
 	fun search(query: String? = null) = fragmentDestination<SearchFragment> {
 		putString(SearchFragment.EXTRA_QUERY, query)
 	}

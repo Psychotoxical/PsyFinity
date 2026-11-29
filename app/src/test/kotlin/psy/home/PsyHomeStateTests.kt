@@ -66,13 +66,29 @@ class PsyHomeStateTests : FunSpec({
 		vm.exitConfirm.value shouldBe false
 	}
 
-	test("play and menu keys go to the upstream key processor like on the upstream home rows") {
+	test("play keys go to the upstream key processor, the menu key opens our context menu") {
 		forwardsToKeyProcessor(android.view.KeyEvent.KEYCODE_MEDIA_PLAY) shouldBe true
 		forwardsToKeyProcessor(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) shouldBe true
-		forwardsToKeyProcessor(android.view.KeyEvent.KEYCODE_MENU) shouldBe true
-		forwardsToKeyProcessor(android.view.KeyEvent.KEYCODE_BUTTON_Y) shouldBe true
+		forwardsToKeyProcessor(android.view.KeyEvent.KEYCODE_MENU) shouldBe false
 		forwardsToKeyProcessor(android.view.KeyEvent.KEYCODE_DPAD_CENTER) shouldBe false
-		forwardsToKeyProcessor(android.view.KeyEvent.KEYCODE_BACK) shouldBe false
+		opensContextMenu(android.view.KeyEvent.KEYCODE_MENU) shouldBe true
+		opensContextMenu(android.view.KeyEvent.KEYCODE_BUTTON_Y) shouldBe true
+		opensContextMenu(android.view.KeyEvent.KEYCODE_BACK) shouldBe false
+	}
+
+	test("cached counters are reused for the same libraries") {
+		val withSummary = movies.copy(summary = "192 · 37 ungesehen")
+		mergeSummaries(listOf(movies), listOf(withSummary)) shouldBe listOf(withSummary)
+		val other = PsyMenuEntry(BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.COLLECTION_FOLDER, name = "Serien"), PsyMenuKind.SHOWS, "Serien")
+		mergeSummaries(listOf(movies, other), listOf(withSummary)) shouldBe listOf(withSummary, other)
+		needsSummaryReload(listOf(withSummary, other)) shouldBe true
+		needsSummaryReload(listOf(withSummary)) shouldBe false
+	}
+
+	test("focus on an icon tile is restored") {
+		val data = PsyHomeData(menu = listOf(movies), continueWatching = emptyList(), latest = emptyList())
+		restoreFocus(PsyHomeFocus.Tile(1), data) shouldBe PsyHomeFocus.Tile(1)
+		restoreFocus(PsyHomeFocus.Tile(7), data) shouldBe PsyHomeFocus.Menu(0)
 	}
 
 	test("ready state carries both lists") {
@@ -81,5 +97,16 @@ class PsyHomeStateTests : FunSpec({
 		coEvery { repo.load(any()) } returns data
 
 		runBlocking { loadHomeState(repo) } shouldBe PsyHomeState.Ready(data)
+	}
+
+	test("focus captured on resume survives the system focusing the first tile") {
+		val viewModel = PsyHomeViewModel(mockk(relaxed = true))
+		viewModel.focus = PsyHomeFocus.Menu(0)
+		viewModel.onResumed()
+		// The kept view gets the Android focus back and Compose focuses the first tile ("Aus").
+		viewModel.focus = PsyHomeFocus.Tile(0)
+
+		viewModel.restoreTarget shouldBe PsyHomeFocus.Menu(0)
+		viewModel.resumeTick.value shouldBe 1
 	}
 })
