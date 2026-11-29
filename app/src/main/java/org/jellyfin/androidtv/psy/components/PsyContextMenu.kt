@@ -9,11 +9,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -31,6 +37,21 @@ import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.koin.compose.koinInject
 import timber.log.Timber
+
+/** What the menu does with one key event while [armed] says whether a fresh OK press has been seen. */
+data class MenuKeyGate(val consume: Boolean, val armed: Boolean)
+
+/**
+ * The menu opens while OK may still be held (long press): its repeats and its release would land on the
+ * first entry and choose it. Until a fresh OK press arrives, OK repeats and releases are swallowed.
+ */
+fun menuKeyGate(armed: Boolean, confirmKey: Boolean, down: Boolean, repeatCount: Int): MenuKeyGate = when {
+	!confirmKey || armed -> MenuKeyGate(consume = false, armed = armed)
+	down && repeatCount == 0 -> MenuKeyGate(consume = false, armed = true)
+	else -> MenuKeyGate(consume = true, armed = false)
+}
+
+private val confirmKeys = setOf(android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_NUMPAD_ENTER)
 
 /**
  * Context menu (OK long press or menu key) in the style of design 10.
@@ -52,6 +73,7 @@ fun PsyContextMenu(
 	val firstFocus = remember { FocusRequester() }
 	val actions = remember(item) { contextActions(item, inContinueList, isFile, withDetails) }
 	val position = item.userData?.playbackPositionTicks ?: 0
+	var armed by remember { mutableStateOf(false) }
 
 	Dialog(onDismissRequest = onDismiss) {
 		Column(
@@ -59,7 +81,13 @@ fun PsyContextMenu(
 				.width(270.dp)
 				.clip(RoundedCornerShape(6.dp))
 				.background(PsyColors.mantle)
-				.padding(bottom = 5.dp),
+				.padding(bottom = 5.dp)
+				.onPreviewKeyEvent { event ->
+					val native = event.nativeKeyEvent
+					val gate = menuKeyGate(armed, native.keyCode in confirmKeys, event.type == KeyEventType.KeyDown, native.repeatCount)
+					armed = gate.armed
+					gate.consume
+				},
 		) {
 			Text(
 				text = item.name.orEmpty(),
