@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.psy.library
 
+import org.jellyfin.androidtv.psy.components.tr
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
 
@@ -27,15 +28,15 @@ fun nextPlayedFilter(current: Boolean?): Boolean? = when (current) {
 }
 
 fun playedFilterLabel(played: Boolean?): String = when (played) {
-	null -> "Alle"
-	false -> "Ungesehen"
-	true -> "Gesehen"
+	null -> tr("Alle", "All")
+	false -> tr("Ungesehen", "Unwatched")
+	true -> tr("Gesehen", "Watched")
 }
 
 fun reversedOrder(order: SortOrder): SortOrder =
 	if (order == SortOrder.ASCENDING) SortOrder.DESCENDING else SortOrder.ASCENDING
 
-fun orderLabel(order: SortOrder): String = if (order == SortOrder.ASCENDING) "Aufsteigend" else "Absteigend"
+fun orderLabel(order: SortOrder): String = if (order == SortOrder.ASCENDING) tr("Aufsteigend", "Ascending") else tr("Absteigend", "Descending")
 
 /** Sort stored in the upstream library preferences, mapped back to the options of [level]. */
 fun sortFromStored(sortBy: ItemSortBy, level: PsyLibraryLevel): PsyLibrarySort =

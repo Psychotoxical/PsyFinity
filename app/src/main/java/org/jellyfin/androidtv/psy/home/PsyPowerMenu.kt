@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.psy.home
 
+import org.jellyfin.androidtv.psy.components.tr
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -27,7 +28,7 @@ import org.jellyfin.androidtv.ui.navigation.ActivityDestinations
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.koin.compose.koinInject
 
-/** Asked when Back is pressed in the home menu. "Nein" has the focus so a double press does not close the app. */
+/** Asked when Back is pressed in the home menu. tr("Nein", "No") has the focus so a double press does not close the app. */
 @Composable
 fun PsyExitConfirm(onDismiss: () -> Unit) {
 	val activity = LocalActivity.current
@@ -42,7 +43,7 @@ fun PsyExitConfirm(onDismiss: () -> Unit) {
 				.padding(bottom = 5.dp),
 		) {
 			Text(
-				text = "PsyFinity beenden?",
+				text = tr("PsyFinity beenden?", "Quit PsyFinity?"),
 				color = PsyColors.text,
 				fontSize = 14.sp,
 				fontFamily = PsyType.display,
@@ -53,7 +54,7 @@ fun PsyExitConfirm(onDismiss: () -> Unit) {
 					.padding(horizontal = 14.dp, vertical = 11.dp),
 			)
 			PsyListRow(
-				headline = "Nein",
+				headline = tr("Nein", "No"),
 				onClick = onDismiss,
 				modifier = Modifier
 					.fillMaxWidth()
@@ -61,7 +62,7 @@ fun PsyExitConfirm(onDismiss: () -> Unit) {
 					.focusRequester(noFocus),
 			)
 			PsyListRow(
-				headline = "Ja",
+				headline = tr("Ja", "Yes"),
 				onClick = {
 					onDismiss()
 					activity?.finishAffinity()
@@ -104,7 +105,7 @@ fun PsyPowerMenu(onDismiss: () -> Unit) {
 					.padding(horizontal = 14.dp, vertical = 11.dp),
 			)
 			PsyListRow(
-				headline = "Nutzer wechseln",
+				headline = tr("Nutzer wechseln", "Switch user"),
 				onClick = {
 					onDismiss()
 					mediaManager.clearAudioQueue()
@@ -118,7 +119,7 @@ fun PsyPowerMenu(onDismiss: () -> Unit) {
 					.focusRequester(firstFocus),
 			)
 			PsyListRow(
-				headline = "App beenden",
+				headline = tr("App beenden", "Quit app"),
 				onClick = {
 					onDismiss()
 					activity?.finishAffinity()

@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.psy.info
 
+import org.jellyfin.androidtv.psy.components.tr
 import android.content.ActivityNotFoundException
 import android.widget.ImageView
 import androidx.activity.compose.LocalActivity
@@ -103,15 +104,15 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 private fun buttonLabel(button: PsyInfoButton): String = when (button) {
-	PsyInfoButton.RESUME -> "Fortsetzen"
-	PsyInfoButton.PLAY -> "Abspielen"
-	PsyInfoButton.FROM_START -> "Von vorn"
+	PsyInfoButton.RESUME -> tr("Fortsetzen", "Resume")
+	PsyInfoButton.PLAY -> tr("Abspielen", "Play")
+	PsyInfoButton.FROM_START -> tr("Von vorn", "From start")
 	PsyInfoButton.TRAILER -> "Trailer"
-	PsyInfoButton.MEDIA_DETAILS -> "Mediendetails"
+	PsyInfoButton.MEDIA_DETAILS -> tr("Mediendetails", "Media details")
 	PsyInfoButton.EXTRAS -> "Extras"
-	PsyInfoButton.SAME_DIRECTOR -> "Gleiche Regie"
-	PsyInfoButton.COLLECTION -> "Filmreihe"
-	PsyInfoButton.VERSIONS -> "Versionen"
+	PsyInfoButton.SAME_DIRECTOR -> tr("Gleiche Regie", "Same director")
+	PsyInfoButton.COLLECTION -> tr("Filmreihe", "Collection")
+	PsyInfoButton.VERSIONS -> tr("Versionen", "Versions")
 }
 
 private fun buttonIcon(button: PsyInfoButton): ImageVector = when (button) {
@@ -137,8 +138,8 @@ fun PsyInfoScreen(viewModel: PsyInfoViewModel, itemId: UUID) {
 		PsyInfoState.Failed -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
 			val retry = remember { FocusRequester() }
 			Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-				Text("Gerade nicht erreichbar", color = PsyColors.subtext0, fontSize = 14.sp)
-				PsyListRow(headline = "Erneut laden", onClick = { viewModel.start(itemId) }, modifier = Modifier.width(220.dp).focusRequester(retry))
+				Text(tr("Gerade nicht erreichbar", "Not reachable right now"), color = PsyColors.subtext0, fontSize = 14.sp)
+				PsyListRow(headline = tr("Erneut laden", "Reload"), onClick = { viewModel.start(itemId) }, modifier = Modifier.width(220.dp).focusRequester(retry))
 			}
 			LaunchedEffect(Unit) {
 				withFrameNanos { }
@@ -256,9 +257,9 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto, colle
 		}
 		PsyInfoButton.SAME_DIRECTOR -> {
 			val director = item.people.orEmpty().firstOrNull { it.id == director(item) }
-			if (director != null) navigationRepository.navigate(Destinations.psyLibrary(PsyLibraryLevel.Person(director.id), "Regie", director.name))
+			if (director != null) navigationRepository.navigate(Destinations.psyLibrary(PsyLibraryLevel.Person(director.id), tr("Regie", "Director"), director.name))
 		}
-		PsyInfoButton.COLLECTION -> collection?.let { navigationRepository.navigate(Destinations.psyLibrary(PsyLibraryLevel.Collection(it.id), "Filme", it.name)) }
+		PsyInfoButton.COLLECTION -> collection?.let { navigationRepository.navigate(Destinations.psyLibrary(PsyLibraryLevel.Collection(it.id), tr("Filme", "Movies"), it.name)) }
 		PsyInfoButton.VERSIONS -> dialog = PsyInfoDialog.VERSIONS
 		}
 	}
@@ -308,7 +309,7 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto, colle
 		// Cast row
 		PsyPanel(modifier = Modifier.offset(x = 310.dp, y = 75.dp).width(620.dp).height(165.dp)) {
 			if (castList.isEmpty()) {
-				Text("Keine Besetzung", color = PsyColors.subtext0, fontSize = 13.sp, modifier = Modifier.padding(14.dp))
+				Text(tr("Keine Besetzung", "No cast"), color = PsyColors.subtext0, fontSize = 13.sp, modifier = Modifier.padding(14.dp))
 			} else {
 				LazyRow(state = castState, modifier = Modifier.fillMaxSize().padding(5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
 					itemsIndexed(castList, key = { index, member -> "${member.id}-$index" }) { index, member ->
@@ -316,7 +317,7 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto, colle
 							member = member,
 							modifier = Modifier.focusRequester(castFocus[index]),
 							onFocus = { viewModel.focus = PsyInfoFocus.Cast(index) },
-							onClick = { navigationRepository.navigate(Destinations.psyLibrary(PsyLibraryLevel.Person(member.id), "Schauspieler", member.name)) },
+							onClick = { navigationRepository.navigate(Destinations.psyLibrary(PsyLibraryLevel.Person(member.id), tr("Schauspieler", "Actors"), member.name)) },
 							onLongClick = { dialog = PsyInfoDialog.CONTEXT },
 						)
 					}
@@ -366,7 +367,7 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto, colle
 		) {
 			buttons.forEachIndexed { index, button ->
 				val detail = when (button) {
-					PsyInfoButton.RESUME -> item.userData?.playbackPositionTicks?.let { "ab ${clock(it)}" }
+					PsyInfoButton.RESUME -> item.userData?.playbackPositionTicks?.let { tr("ab ${clock(it)}", "from ${clock(it)}") }
 					PsyInfoButton.EXTRAS -> item.specialFeatureCount?.toString()
 					PsyInfoButton.VERSIONS -> item.mediaSources?.size?.toString()
 					else -> null
@@ -394,7 +395,7 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto, colle
 			verticalAlignment = Alignment.CenterVertically,
 			horizontalArrangement = Arrangement.spacedBy(7.dp),
 		) {
-			Text("Hoch: Beschreibung und Schauspieler · OK auf Beschreibung: ganzer Text", color = PsyColors.subtext0, fontSize = 11.sp)
+			Text(tr("Hoch: Beschreibung und Schauspieler · OK auf Beschreibung: ganzer Text", "Up: plot and cast · OK on plot: full text"), color = PsyColors.subtext0, fontSize = 11.sp)
 			Spacer(Modifier.weight(1f))
 			flags.forEach { PsyFlag(it.text, it.highlighted) }
 		}
@@ -402,7 +403,7 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto, colle
 
 	when (dialog) {
 		PsyInfoDialog.PLOT -> PsyTextDialog(title = item.name.orEmpty(), lines = listOfNotNull(item.taglines?.firstOrNull()) + textChunks(item.overview.orEmpty()), onDismiss = { dialog = null })
-		PsyInfoDialog.MEDIA -> PsyTextDialog(title = "Mediendetails", lines = mediaDetailLines(item), onDismiss = { dialog = null })
+		PsyInfoDialog.MEDIA -> PsyTextDialog(title = tr("Mediendetails", "Media details"), lines = mediaDetailLines(item), onDismiss = { dialog = null })
 		PsyInfoDialog.EXTRAS -> PsyPickDialog(
 			title = "Extras",
 			entries = extras.map { it.name.orEmpty() },
@@ -415,7 +416,7 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto, colle
 		PsyInfoDialog.VERSIONS -> {
 			val versions = item.mediaSources.orEmpty()
 			PsyPickDialog(
-				title = "Versionen",
+				title = tr("Versionen", "Versions"),
 				entries = versions.map { listOfNotNull(it.name, it.container?.uppercase()).joinToString(" · ") },
 				checked = versions.indexOfFirst { it.id == item.id.toString().replace("-", "") }.coerceAtLeast(0),
 				onPick = { index ->
@@ -511,7 +512,7 @@ private fun PsyFocusPanel(modifier: Modifier, onFocus: () -> Unit, onClick: () -
 @Composable
 private fun PsyTextDialog(title: String, lines: List<String>, onDismiss: () -> Unit) {
 	// Something to focus (and to close with OK) even when the server sent nothing.
-	val lines = lines.ifEmpty { listOf("Keine Angaben") }
+	val lines = lines.ifEmpty { listOf(tr("Keine Angaben", "No details")) }
 	val focus = remember { FocusRequester() }
 	Dialog(onDismissRequest = onDismiss) {
 		Column(modifier = Modifier.width(520.dp).clip(RoundedCornerShape(6.dp)).background(PsyColors.mantle)) {

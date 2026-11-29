@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.psy.home
 
+import org.jellyfin.androidtv.psy.components.tr
 import android.view.KeyEvent
 import android.widget.ImageView
 import androidx.activity.compose.LocalActivity
@@ -205,9 +206,9 @@ fun PsyHomeScreen(viewModel: PsyHomeViewModel) {
 					horizontalArrangement = Arrangement.spacedBy(9.dp),
 				) {
 					val onTileFocus: (Int) -> Unit = { viewModel.focus = PsyHomeFocus.Tile(it) }
-					PsyIconTile(PsyIcons.power, "Aus", tileFocus[0], { onTileFocus(0) }) { powerMenuOpen = true }
-					PsyIconTile(PsyIcons.settings, "Einstellungen", tileFocus[1], { onTileFocus(1) }) { settingsViewModel.show() }
-					PsyIconTile(PsyIcons.search, "Suche", tileFocus[2], { onTileFocus(2) }) { navigationRepository.navigate(Destinations.psySearch()) }
+					PsyIconTile(PsyIcons.power, tr("Aus", "Off"), tileFocus[0], { onTileFocus(0) }) { powerMenuOpen = true }
+					PsyIconTile(PsyIcons.settings, tr("Einstellungen", "Settings"), tileFocus[1], { onTileFocus(1) }) { settingsViewModel.show() }
+					PsyIconTile(PsyIcons.search, tr("Suche", "Search"), tileFocus[2], { onTileFocus(2) }) { navigationRepository.navigate(Destinations.psySearch()) }
 				}
 				menu.forEachIndexed { index, entry ->
 					PsyMenuItem(
@@ -243,9 +244,9 @@ fun PsyHomeScreen(viewModel: PsyHomeViewModel) {
 			) {
 				val failed = state is PsyHomeState.Failed
 				PsyHomeColumn(
-					title = "Weiterschauen",
+					title = tr("Weiterschauen", "Continue watching"),
 					lines = continueLines,
-					emptyText = if (failed) "Gerade nicht erreichbar" else "Nichts angefangen",
+					emptyText = if (failed) tr("Gerade nicht erreichbar", "Not reachable right now") else tr("Nichts angefangen", "Nothing started"),
 					firstFocus = continueFocus,
 					leftFocus = menuFocus,
 					rightFocus = if (latestLines.isNotEmpty()) latestFocus else FocusRequester.Cancel,
@@ -260,9 +261,9 @@ fun PsyHomeScreen(viewModel: PsyHomeViewModel) {
 					modifier = Modifier.weight(1f),
 				)
 				PsyHomeColumn(
-					title = "Neu hinzugefügt",
+					title = tr("Neu hinzugefügt", "Recently added"),
 					lines = latestLines,
-					emptyText = if (failed) "Gerade nicht erreichbar" else "Nichts Neues",
+					emptyText = if (failed) tr("Gerade nicht erreichbar", "Not reachable right now") else tr("Nichts Neues", "Nothing new"),
 					firstFocus = latestFocus,
 					leftFocus = if (continueLines.isNotEmpty()) continueFocus else menuFocus,
 					rightFocus = FocusRequester.Cancel,
@@ -283,7 +284,7 @@ fun PsyHomeScreen(viewModel: PsyHomeViewModel) {
 
 		if (state is PsyHomeState.Failed) {
 			Text(
-				text = "Gerade nicht erreichbar. Zurück und erneut öffnen lädt neu.",
+				text = tr("Gerade nicht erreichbar. Zurück und erneut öffnen lädt neu.", "Not reachable right now. Go back and open again to reload."),
 				color = PsyColors.subtext0,
 				fontSize = 11.sp,
 				modifier = Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 10.dp),

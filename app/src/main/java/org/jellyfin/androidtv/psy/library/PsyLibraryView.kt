@@ -1,15 +1,19 @@
 package org.jellyfin.androidtv.psy.library
 
+import org.jellyfin.androidtv.psy.components.tr
+
 /** How a library list is shown: the Estuary list plus the seven other Estuary views (designs 15–21). */
-enum class PsyLibraryView(val label: String, val columns: Int = 1, val row: Boolean = false) {
-	LIST("Liste"),
+enum class PsyLibraryView(private val de: String, val columns: Int = 1, val row: Boolean = false, private val en: String = de) {
+	LIST("Liste", en = "List"),
 	WIDE_LIST("WideList"),
 	INFO_WALL("InfoWall", columns = 4),
 	WALL("Wall", columns = 6),
 	POSTER("Poster", row = true),
 	SHIFT("Shift", row = true),
 	FANART("FanArt"),
-	BANNER("Banner", columns = 2),
+	BANNER("Banner", columns = 2);
+
+	val label: String get() = tr(de, en)
 }
 
 private val movieViews = listOf(

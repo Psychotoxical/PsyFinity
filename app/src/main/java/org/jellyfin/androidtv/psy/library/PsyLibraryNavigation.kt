@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.psy.library
 
+import org.jellyfin.androidtv.psy.components.tr
 import org.jellyfin.androidtv.psy.home.PsyMenuEntry
 import org.jellyfin.androidtv.psy.home.PsyMenuKind
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -98,13 +99,13 @@ fun nextArea(level: PsyLibraryLevel): PsyLibraryLevel? = when (level) {
 }
 
 fun areaLabel(level: PsyLibraryLevel): String? = when (level) {
-	is PsyLibraryLevel.Artists -> "Interpreten"
-	is PsyLibraryLevel.Albums -> "Alben"
-	is PsyLibraryLevel.Songs -> "Titel"
+	is PsyLibraryLevel.Artists -> tr("Interpreten", "Artists")
+	is PsyLibraryLevel.Albums -> tr("Alben", "Albums")
+	is PsyLibraryLevel.Songs -> tr("Titel", "Songs")
 	is PsyLibraryLevel.Genres -> "Genres"
-	is PsyLibraryLevel.Playlists -> "Wiedergabelisten"
-	is PsyLibraryLevel.Files -> "Alle Dateien"
-	is PsyLibraryLevel.Folder -> if (level.folder == level.view) "Ordner" else null
+	is PsyLibraryLevel.Playlists -> tr("Wiedergabelisten", "Playlists")
+	is PsyLibraryLevel.Files -> tr("Alle Dateien", "All files")
+	is PsyLibraryLevel.Folder -> if (level.folder == level.view) tr("Ordner", "Folders") else null
 	else -> null
 }
 

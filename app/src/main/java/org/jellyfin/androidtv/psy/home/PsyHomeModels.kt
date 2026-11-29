@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.psy.home
 
+import org.jellyfin.androidtv.psy.components.PsyLanguage
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
@@ -81,7 +82,7 @@ data class PsyHomeTexts(
 			musicSummary = { artists, albums -> "${if (artists == 1) "1 artist" else "$artists artists"} · ${if (albums == 1) "1 album" else "$albums albums"}" },
 		)
 
-		fun forLocale(locale: Locale = Locale.getDefault()) = if (locale.language == "de") German else English
+		fun forLocale(german: Boolean = PsyLanguage.german) = if (german) German else English
 	}
 }
 

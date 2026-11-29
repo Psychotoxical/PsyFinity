@@ -1,5 +1,7 @@
 package org.jellyfin.androidtv.psy.player
 
+import org.jellyfin.androidtv.psy.components.PsyLanguage
+import org.jellyfin.androidtv.psy.components.tr
 import org.jellyfin.androidtv.psy.library.audioFlag
 import org.jellyfin.androidtv.psy.library.shortLanguage
 import org.jellyfin.sdk.model.api.MediaStream
@@ -9,14 +11,16 @@ import java.util.Locale
 /** One line of the audio or subtitle dialog: "Deutsch" · [Standard] · "DTS-HD MA 7.1". */
 data class PsyTrackLine(val title: String, val tags: List<String>, val detail: String)
 
-enum class PsyAudioDevice(val label: String) {
+enum class PsyAudioDevice(private val de: String, private val en: String = de) {
 	BLUETOOTH("Bluetooth"),
 	HDMI("HDMI"),
 	HDMI_ARC("ARC"),
 	HDMI_EARC("eARC"),
-	SPEAKER("Lautsprecher"),
+	SPEAKER("Lautsprecher", "Speaker"),
 	USB("USB"),
-	OTHER("Ausgang"),
+	OTHER("Ausgang", "Output");
+
+	val label: String get() = tr(de, en)
 }
 
 private val commentaryWords = listOf("kommentar", "commentary")
@@ -25,7 +29,7 @@ private val descriptionWords = listOf("hörfilm", "audio description", "audiodes
 private fun languageName(code: String?): String? {
 	val short = code?.takeIf { it.isNotBlank() && it != "und" }?.let(::shortLanguage) ?: return null
 	@Suppress("DEPRECATION")
-	val name = Locale(short.lowercase()).getDisplayLanguage(Locale.GERMAN)
+	val name = Locale(short.lowercase()).getDisplayLanguage(PsyLanguage.locale)
 	return name.takeIf { it.isNotBlank() && !it.equals(short, ignoreCase = true) } ?: short
 }
 
@@ -37,16 +41,16 @@ private fun subtitleCodec(codec: String?): String = when (codec?.lowercase()) {
 	"ssa" -> "SSA"
 	"webvtt", "vtt" -> "VTT"
 	"mov_text" -> "TX3G"
-	null, "" -> "Untertitel"
+	null, "" -> tr("Untertitel", "Subtitles")
 	else -> codec.uppercase()
 }
 
 fun trackLine(stream: MediaStream): PsyTrackLine {
 	val titleText = stream.title.orEmpty().lowercase()
 	val tags = buildList {
-		if (stream.isDefault) add("Standard")
-		if (stream.isForced) add("Erzwungen")
-		if (stream.isHearingImpaired) add("Hörgeschädigt")
+		if (stream.isDefault) add(tr("Standard", "Default"))
+		if (stream.isForced) add(tr("Erzwungen", "Forced"))
+		if (stream.isHearingImpaired) add(tr("Hörgeschädigt", "SDH"))
 		if (commentaryWords.any { it in titleText }) add("Kommentar")
 		if (descriptionWords.any { it in titleText } || Regex("\\bad\\b").containsMatchIn(titleText)) add("Hörfilm")
 		if ("original" in titleText) add("Original")
@@ -55,12 +59,12 @@ fun trackLine(stream: MediaStream): PsyTrackLine {
 		MediaStreamType.SUBTITLE -> subtitleCodec(stream.codec)
 		else -> audioFlag(stream).text
 	}
-	return PsyTrackLine(languageName(stream.language) ?: "Spur ${stream.index}", tags, detail)
+	return PsyTrackLine(languageName(stream.language) ?: tr("Spur ${stream.index}", "Track ${stream.index}"), tags, detail)
 }
 
 /** "Bluetooth · dekodiert", "eARC · durchgereicht". */
 fun audioRoute(device: PsyAudioDevice, passthrough: Boolean): String =
-	"${device.label} · ${if (passthrough) "durchgereicht" else "dekodiert"}"
+	"${device.label} · ${if (passthrough) tr("durchgereicht", "passed through") else tr("dekodiert", "decoded")}"
 
 private val bitstreamDevices = setOf(PsyAudioDevice.HDMI, PsyAudioDevice.HDMI_ARC, PsyAudioDevice.HDMI_EARC, PsyAudioDevice.USB)
 
@@ -74,20 +78,20 @@ fun needsNewStream(passthroughBefore: Boolean, passthroughNow: Boolean): Boolean
 data class PsyOutputPanel(val device: String, val state: String, val explanation: String, val hint: String?)
 
 /** Shown under "Über HDMI / eARC" when the sound does not go out over HDMI now. */
-private const val HDMI_HINT = "DTS-HD und TrueHD gehen unverändert an den Receiver."
+private val HDMI_HINT get() = tr("DTS-HD und TrueHD gehen unverändert an den Receiver.", "DTS-HD and TrueHD go to the receiver unchanged.")
 
 fun outputPanel(device: PsyAudioDevice, passthrough: Boolean): PsyOutputPanel {
 	val bitstream = device in bitstreamDevices
 	val explanation = when {
-		device == PsyAudioDevice.BLUETOOTH -> "Bluetooth kann keine Mehrkanal-Formate durchreichen. Die App dekodiert und schickt Stereo."
-		device == PsyAudioDevice.SPEAKER -> "Der eingebaute Lautsprecher spielt Stereo. Die App dekodiert jede Spur."
-		bitstream && passthrough -> "Die Spur geht unverändert an den Receiver, er dekodiert sie."
-		bitstream -> "Das Gerät am ${device.label} nimmt dieses Format nicht an. Die App dekodiert und schickt PCM."
-		else -> "Die App dekodiert die Spur."
+		device == PsyAudioDevice.BLUETOOTH -> tr("Bluetooth kann keine Mehrkanal-Formate durchreichen. Die App dekodiert und schickt Stereo.", "Bluetooth cannot pass multichannel formats through. The app decodes and sends stereo.")
+		device == PsyAudioDevice.SPEAKER -> tr("Der eingebaute Lautsprecher spielt Stereo. Die App dekodiert jede Spur.", "The built-in speaker plays stereo. The app decodes every track.")
+		bitstream && passthrough -> tr("Die Spur geht unverändert an den Receiver, er dekodiert sie.", "The track goes to the receiver unchanged, it decodes it.")
+		bitstream -> tr("Das Gerät am ${device.label} nimmt dieses Format nicht an. Die App dekodiert und schickt PCM.", "The device on ${device.label} does not take this format. The app decodes and sends PCM.")
+		else -> tr("Die App dekodiert die Spur.", "The app decodes the track.")
 	}
 	return PsyOutputPanel(
 		device = device.label,
-		state = if (passthrough) "durchgereicht" else "dekodiert",
+		state = if (passthrough) tr("durchgereicht", "passed through") else tr("dekodiert", "decoded"),
 		explanation = explanation,
 		hint = HDMI_HINT.takeIf { !bitstream },
 	)

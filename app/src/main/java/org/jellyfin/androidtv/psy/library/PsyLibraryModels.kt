@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.psy.library
 
+import org.jellyfin.androidtv.psy.components.tr
 import org.jellyfin.androidtv.data.repository.ItemRepository
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -69,15 +70,17 @@ data class PsyLibraryLine(
 )
 
 /** Sort options; the label is what the side menu and the top bar show. */
-enum class PsyLibrarySort(val sortBy: ItemSortBy, val order: SortOrder, val label: String) {
-	TITLE(ItemSortBy.SORT_NAME, SortOrder.ASCENDING, "Titel"),
-	ADDED(ItemSortBy.DATE_CREATED, SortOrder.DESCENDING, "Hinzugefügt"),
-	SHOW_ADDED(ItemSortBy.DATE_LAST_CONTENT_ADDED, SortOrder.DESCENDING, "Hinzugefügt"),
-	PREMIERE(ItemSortBy.PREMIERE_DATE, SortOrder.DESCENDING, "Erscheinungsdatum"),
-	RATING(ItemSortBy.COMMUNITY_RATING, SortOrder.DESCENDING, "Bewertung"),
-	OFFICIAL_RATING(ItemSortBy.OFFICIAL_RATING, SortOrder.ASCENDING, "Altersfreigabe"),
-	PLAYED(ItemSortBy.DATE_PLAYED, SortOrder.DESCENDING, "Zuletzt gesehen"),
-	RUNTIME(ItemSortBy.RUNTIME, SortOrder.ASCENDING, "Laufzeit"),
+enum class PsyLibrarySort(val sortBy: ItemSortBy, val order: SortOrder, private val de: String, private val en: String) {
+	TITLE(ItemSortBy.SORT_NAME, SortOrder.ASCENDING, "Titel", "Title"),
+	ADDED(ItemSortBy.DATE_CREATED, SortOrder.DESCENDING, "Hinzugefügt", "Added"),
+	SHOW_ADDED(ItemSortBy.DATE_LAST_CONTENT_ADDED, SortOrder.DESCENDING, "Hinzugefügt", "Added"),
+	PREMIERE(ItemSortBy.PREMIERE_DATE, SortOrder.DESCENDING, "Erscheinungsdatum", "Release date"),
+	RATING(ItemSortBy.COMMUNITY_RATING, SortOrder.DESCENDING, "Bewertung", "Rating"),
+	OFFICIAL_RATING(ItemSortBy.OFFICIAL_RATING, SortOrder.ASCENDING, "Altersfreigabe", "Age rating"),
+	PLAYED(ItemSortBy.DATE_PLAYED, SortOrder.DESCENDING, "Zuletzt gesehen", "Last watched"),
+	RUNTIME(ItemSortBy.RUNTIME, SortOrder.ASCENDING, "Laufzeit", "Runtime");
+
+	val label: String get() = tr(de, en)
 }
 
 /** [played]: null = all, false = unwatched, true = watched. */
@@ -124,16 +127,16 @@ fun libraryLine(item: BaseItemDto, level: PsyLibraryLevel): PsyLibraryLine {
 	}
 	val trailing = when (kind) {
 		PsyLineKind.MOVIE -> item.productionYear?.toString()
-		PsyLineKind.COLLECTION -> item.childCount?.takeIf { it > 0 }?.let { if (it == 1) "1 Film" else "$it Filme" }
-		PsyLineKind.SERIES -> if (level is PsyLibraryLevel.Person) "Serie" else watchedOfTotal(item.recursiveItemCount, item.userData?.unplayedItemCount)
+		PsyLineKind.COLLECTION -> item.childCount?.takeIf { it > 0 }?.let { if (it == 1) tr("1 Film", "1 movie") else tr("$it Filme", "$it movies") }
+		PsyLineKind.SERIES -> if (level is PsyLibraryLevel.Person) tr("Serie", "Series") else watchedOfTotal(item.recursiveItemCount, item.userData?.unplayedItemCount)
 		PsyLineKind.SEASON -> watchedOfTotal(item.childCount, item.userData?.unplayedItemCount)
 		PsyLineKind.EPISODE -> if (level is PsyLibraryLevel.Person) item.seriesName else item.runTimeTicks?.let { "${Math.round(it.toDouble() / (60 * TICKS_PER_SECOND))} min" }
 		PsyLineKind.FILE, PsyLineKind.TRACK -> item.runTimeTicks?.let(::clock)
-		PsyLineKind.ARTIST -> item.albumCount?.takeIf { it > 0 }?.let { if (it == 1) "1 Album" else "$it Alben" }
+		PsyLineKind.ARTIST -> item.albumCount?.takeIf { it > 0 }?.let { if (it == 1) "1 Album" else tr("$it Alben", "$it albums") }
 		PsyLineKind.ALBUM -> if (level is PsyLibraryLevel.Albums || level is PsyLibraryLevel.GenreAlbums) item.albumArtist else item.productionYear?.toString()
-		PsyLineKind.GENRE -> item.albumCount?.takeIf { it > 0 }?.let { if (it == 1) "1 Album" else "$it Alben" }
-		PsyLineKind.PLAYLIST -> item.childCount?.takeIf { it > 0 }?.let { if (it == 1) "1 Titel" else "$it Titel" }
-		PsyLineKind.FOLDER -> item.childCount?.takeIf { it > 0 }?.let { if (it == 1) "1 Eintrag" else "$it Einträge" }
+		PsyLineKind.GENRE -> item.albumCount?.takeIf { it > 0 }?.let { if (it == 1) "1 Album" else tr("$it Alben", "$it albums") }
+		PsyLineKind.PLAYLIST -> item.childCount?.takeIf { it > 0 }?.let { if (it == 1) tr("1 Titel", "1 track") else tr("$it Titel", "$it tracks") }
+		PsyLineKind.FOLDER -> item.childCount?.takeIf { it > 0 }?.let { if (it == 1) tr("1 Eintrag", "1 item") else tr("$it Einträge", "$it items") }
 	}
 	return PsyLibraryLine(
 		item = item,

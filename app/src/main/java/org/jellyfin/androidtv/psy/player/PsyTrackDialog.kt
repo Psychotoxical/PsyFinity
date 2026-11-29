@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.psy.player
 
+import org.jellyfin.androidtv.psy.components.tr
 import android.content.Context
 import android.view.ViewGroup
 import androidx.activity.ComponentDialog
@@ -132,7 +133,7 @@ private fun PsyTrackList(title: String, output: PsyOutputPanel?, choices: List<P
 						.padding(horizontal = 17.dp, vertical = 17.dp),
 					verticalArrangement = Arrangement.spacedBy(6.dp),
 				) {
-					Text("AUSGABE GERADE", color = PsyColors.mauve, fontSize = 10.sp, letterSpacing = 1.sp)
+					Text(tr("AUSGABE GERADE", "OUTPUT NOW"), color = PsyColors.mauve, fontSize = 10.sp, letterSpacing = 1.sp)
 					Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 						Image(imageVector = outputIcon(output.device), contentDescription = null, colorFilter = ColorFilter.tint(PsyColors.mauve), modifier = Modifier.size(20.dp))
 						Text(output.device, color = PsyColors.text, fontSize = 17.sp, fontFamily = PsyType.display, fontWeight = FontWeight.Medium)
@@ -140,7 +141,7 @@ private fun PsyTrackList(title: String, output: PsyOutputPanel?, choices: List<P
 					Text(output.state, color = PsyColors.subtext0, fontSize = 12.sp)
 					Text(output.explanation, color = PsyColors.subtext0, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 4.dp))
 					output.hint?.let {
-						Text("ÜBER HDMI / eARC", color = PsyColors.mauve, fontSize = 10.sp, letterSpacing = 1.sp, modifier = Modifier.padding(top = 10.dp))
+						Text(tr("ÜBER HDMI / eARC", "OVER HDMI / eARC"), color = PsyColors.mauve, fontSize = 10.sp, letterSpacing = 1.sp, modifier = Modifier.padding(top = 10.dp))
 						Text(it, color = PsyColors.subtext0, fontSize = 12.sp, lineHeight = 16.sp)
 					}
 				}

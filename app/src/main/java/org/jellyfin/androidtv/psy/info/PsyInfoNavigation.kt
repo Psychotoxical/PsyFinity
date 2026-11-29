@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.psy.info
 
+import org.jellyfin.androidtv.psy.components.tr
 import org.jellyfin.androidtv.psy.library.PsyLibraryLevel
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -21,15 +22,15 @@ private val upstreamKinds = setOf(
 )
 
 fun infoTarget(item: BaseItemDto): PsyInfoTarget = when (item.type) {
-	BaseItemKind.SERIES -> PsyInfoTarget.List(PsyLibraryLevel.Seasons(item.id), "Serien", item.name)
+	BaseItemKind.SERIES -> PsyInfoTarget.List(PsyLibraryLevel.Seasons(item.id), tr("Serien", "Shows"), item.name)
 	BaseItemKind.SEASON -> item.seriesId?.let { PsyInfoTarget.List(PsyLibraryLevel.Episodes(it, item.id), item.name.orEmpty(), item.seriesName) }
 		?: PsyInfoTarget.Info(item.id)
-	BaseItemKind.BOX_SET -> PsyInfoTarget.List(PsyLibraryLevel.Collection(item.id), "Filme", item.name)
-	BaseItemKind.PERSON -> PsyInfoTarget.List(PsyLibraryLevel.Person(item.id), "Schauspieler", item.name)
-	BaseItemKind.MUSIC_ARTIST -> PsyInfoTarget.List(PsyLibraryLevel.ArtistAlbums(item.id), "Musik", item.name)
-	BaseItemKind.MUSIC_ALBUM -> PsyInfoTarget.List(PsyLibraryLevel.AlbumTracks(item.id), item.albumArtist ?: "Musik", item.name)
+	BaseItemKind.BOX_SET -> PsyInfoTarget.List(PsyLibraryLevel.Collection(item.id), tr("Filme", "Movies"), item.name)
+	BaseItemKind.PERSON -> PsyInfoTarget.List(PsyLibraryLevel.Person(item.id), tr("Schauspieler", "Actors"), item.name)
+	BaseItemKind.MUSIC_ARTIST -> PsyInfoTarget.List(PsyLibraryLevel.ArtistAlbums(item.id), tr("Musik", "Music"), item.name)
+	BaseItemKind.MUSIC_ALBUM -> PsyInfoTarget.List(PsyLibraryLevel.AlbumTracks(item.id), item.albumArtist ?: tr("Musik", "Music"), item.name)
 	// A single track has no page of its own: its album, where OK plays it.
-	BaseItemKind.AUDIO -> item.albumId?.let { PsyInfoTarget.List(PsyLibraryLevel.AlbumTracks(it), item.albumArtist ?: "Musik", item.album) }
+	BaseItemKind.AUDIO -> item.albumId?.let { PsyInfoTarget.List(PsyLibraryLevel.AlbumTracks(it), item.albumArtist ?: tr("Musik", "Music"), item.album) }
 		?: PsyInfoTarget.Upstream(item.id)
 	in upstreamKinds -> PsyInfoTarget.Upstream(item.id)
 	else -> PsyInfoTarget.Info(item.id)

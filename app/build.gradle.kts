@@ -19,6 +19,11 @@ android {
 		versionCode = getVersionCode(versionName!!)
 	}
 
+	// PsyFinity is German and English only: other translations would mix with the English Psy screens.
+	androidResources {
+		localeFilters += listOf("en", "de")
+	}
+
 	buildFeatures {
 		buildConfig = true
 		viewBinding = true
