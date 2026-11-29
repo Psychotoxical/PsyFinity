@@ -52,6 +52,7 @@ object PsyIcons {
 		lucide("shuffle", "m18 14 4 4-4 4", "m18 2 4 4-4 4", "M2 18h1.97a4 4 0 0 0 3.3-1.7l5.46-8.6A4 4 0 0 1 16.03 6H22", "M2 6h1.97a4 4 0 0 1 3.3 1.7l.6.95", "M22 18h-5.97a4 4 0 0 1-3.3-1.7l-.6-.95")
 	}
 	val repeat by lazy { lucide("repeat", "m17 2 4 4-4 4", "M3 11v-1a4 4 0 0 1 4-4h14", "m7 22-4-4 4-4", "M21 13v1a4 4 0 0 1-4 4H3") }
+	val bluetooth by lazy { lucide("bluetooth", "m7 7 10 10-5 5V2l5 5L7 17") }
 	val lyrics by lazy { lucide("text", "M17 6H3", "M21 12H3", "M15 18H3") }
 	val image by lazy {
 		lucide("image", "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M9 7a2 2 0 1 0 0 4a2 2 0 1 0 0-4z", "m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21")
