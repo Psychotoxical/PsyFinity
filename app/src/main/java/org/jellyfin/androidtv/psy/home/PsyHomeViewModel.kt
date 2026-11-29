@@ -127,7 +127,7 @@ class PsyHomeViewModel(
 	val exitConfirm: StateFlow<Boolean> = _exitConfirm.asStateFlow()
 
 	/**
-	 * Back on the home screen (Frank 29.11.2026): from a list it returns to the menu,
+	 * Back on the home screen: from a list it returns to the menu,
 	 * in the menu it asks whether to close the app. It never closes silently.
 	 */
 	fun onBack() {

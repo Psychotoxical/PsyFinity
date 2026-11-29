@@ -53,7 +53,9 @@ import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import kotlinx.coroutines.delay
 import org.jellyfin.androidtv.data.service.BackgroundService
+import org.jellyfin.androidtv.psy.components.PsyAutoScrollText
 import org.jellyfin.androidtv.psy.components.PsyFlag
+import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.psy.components.PsyIcons
 import org.jellyfin.androidtv.psy.components.PsyListRow
 import org.jellyfin.androidtv.psy.components.PsyPanel
@@ -131,6 +133,7 @@ fun PsyLibraryScreen(
 	val backgroundService = koinInject<BackgroundService>()
 	val keyProcessor = koinInject<KeyProcessor>()
 	val playbackHelper = koinInject<PlaybackHelper>()
+	val userPreferences = koinInject<UserPreferences>()
 	val playbackLauncher = koinInject<PlaybackLauncher>()
 	val playbackManager = koinInject<PlaybackManager>()
 	val playingEntry by rememberQueueEntry(playbackManager)
@@ -259,7 +262,14 @@ fun PsyLibraryScreen(
 						panel.tagline?.let { Text(it, color = PsyColors.mauve, fontSize = 14.sp, fontStyle = FontStyle.Italic, maxLines = 2, overflow = TextOverflow.Ellipsis) }
 						panel.origin?.let { Text(it, color = PsyColors.mauve, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 						if (panel.meta.isNotEmpty()) Text(panel.meta.joinToString("   "), color = PsyColors.subtext0, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-						panel.body?.let { Text(it, color = PsyColors.text, fontSize = 13.5.sp, lineHeight = 18.sp, overflow = TextOverflow.Ellipsis, maxLines = 15) }
+						panel.body?.let {
+							// The actor page has no other place for the biography: it scrolls by itself like the plot on the info page.
+							if (personItem != null) {
+								PsyAutoScrollText(it, PsyColors.text, autoScroll = userPreferences[UserPreferences.plotAutoScroll], fontSize = 13.5.sp, lineHeight = 18.sp, fallbackMaxLines = 15)
+							} else {
+								Text(it, color = PsyColors.text, fontSize = 13.5.sp, lineHeight = 18.sp, overflow = TextOverflow.Ellipsis, maxLines = 15)
+							}
+						}
 					}
 				}
 			}
