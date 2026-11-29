@@ -24,7 +24,7 @@ data class PsyInfoRow(val label: String, val value: String)
 
 data class PsyCastMember(val id: UUID, val name: String, val role: String?, val image: JellyfinImage?)
 
-enum class PsyInfoButton { RESUME, PLAY, FROM_START, TRAILER, MEDIA_DETAILS, EXTRAS, SAME_DIRECTOR }
+enum class PsyInfoButton { RESUME, PLAY, FROM_START, TRAILER, MEDIA_DETAILS, EXTRAS, SAME_DIRECTOR, COLLECTION, VERSIONS }
 
 private fun names(item: BaseItemDto, kind: PersonKind): List<String> =
 	item.people.orEmpty().filter { it.type == kind }.mapNotNull { it.name?.takeIf(String::isNotBlank) }.distinct()
@@ -89,7 +89,7 @@ private fun streamsOf(item: BaseItemDto): List<MediaStream> =
 	item.mediaSources?.firstOrNull()?.mediaStreams ?: item.mediaStreams.orEmpty()
 
 /** Buttons of the info page; a button without content is left out. */
-fun infoButtons(item: BaseItemDto, hasTrailer: Boolean): List<PsyInfoButton> = buildList {
+fun infoButtons(item: BaseItemDto, hasTrailer: Boolean, hasCollection: Boolean = false): List<PsyInfoButton> = buildList {
 	if ((item.userData?.playbackPositionTicks ?: 0) > 0) {
 		add(PsyInfoButton.RESUME)
 		add(PsyInfoButton.FROM_START)
@@ -100,6 +100,9 @@ fun infoButtons(item: BaseItemDto, hasTrailer: Boolean): List<PsyInfoButton> = b
 	if (streamsOf(item).isNotEmpty()) add(PsyInfoButton.MEDIA_DETAILS)
 	if ((item.specialFeatureCount ?: 0) > 0) add(PsyInfoButton.EXTRAS)
 	if (director(item) != null) add(PsyInfoButton.SAME_DIRECTOR)
+	if (hasCollection) add(PsyInfoButton.COLLECTION)
+	// Several files of the same movie (e.g. 4K and 1080p): choose which one plays.
+	if ((item.mediaSources?.size ?: 0) > 1) add(PsyInfoButton.VERSIONS)
 }
 
 private fun languageOf(stream: MediaStream): String? =
@@ -165,11 +168,6 @@ const val AUTO_SCROLL_PAUSE_MS = 4_000L
 private const val AUTO_SCROLL_DP_PER_SECOND = 12f
 private const val AUTO_SCROLL_MIN_MS = 1_500
 
-/**
- * Default for the plot auto scroll; a setting "Beschreibung automatisch scrollen" is planned (Frank 29.11.2026)
- * and replaces this constant.
- */
-const val PLOT_AUTO_SCROLL_DEFAULT = true
 
 /** Time for scrolling [distancePx] at a calm constant speed; 0 when the text fits. */
 fun autoScrollDurationMs(distancePx: Int, density: Float): Int {

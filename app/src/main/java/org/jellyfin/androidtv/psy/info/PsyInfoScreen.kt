@@ -101,6 +101,7 @@ import org.jellyfin.androidtv.util.PlaybackHelper
 import org.jellyfin.androidtv.util.apiclient.getUrl
 import org.jellyfin.androidtv.util.apiclient.itemImages
 import org.jellyfin.androidtv.util.sdk.TrailerUtils
+import org.jellyfin.sdk.model.serializer.toUUID
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -118,6 +119,8 @@ private fun buttonLabel(button: PsyInfoButton): String = when (button) {
 	PsyInfoButton.MEDIA_DETAILS -> "Mediendetails"
 	PsyInfoButton.EXTRAS -> "Extras"
 	PsyInfoButton.SAME_DIRECTOR -> "Gleiche Regie"
+	PsyInfoButton.COLLECTION -> "Filmreihe"
+	PsyInfoButton.VERSIONS -> "Versionen"
 }
 
 private fun buttonIcon(button: PsyInfoButton): ImageVector = when (button) {
@@ -127,9 +130,11 @@ private fun buttonIcon(button: PsyInfoButton): ImageVector = when (button) {
 	PsyInfoButton.MEDIA_DETAILS -> PsyIcons.info
 	PsyInfoButton.EXTRAS -> PsyIcons.stack
 	PsyInfoButton.SAME_DIRECTOR -> PsyIcons.user
+	PsyInfoButton.COLLECTION -> PsyIcons.stack
+	PsyInfoButton.VERSIONS -> PsyIcons.film
 }
 
-private enum class PsyInfoDialog { PLOT, MEDIA, EXTRAS, CONTEXT }
+private enum class PsyInfoDialog { PLOT, MEDIA, EXTRAS, VERSIONS, CONTEXT }
 
 @Composable
 fun PsyInfoScreen(viewModel: PsyInfoViewModel, itemId: UUID) {
@@ -149,12 +154,12 @@ fun PsyInfoScreen(viewModel: PsyInfoViewModel, itemId: UUID) {
 				runCatching { retry.requestFocus() }
 			}
 		}
-		is PsyInfoState.Ready -> PsyInfoContent(viewModel, current.item)
+		is PsyInfoState.Ready -> PsyInfoContent(viewModel, current.item, current.collection)
 	}
 }
 
 @Composable
-private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto) {
+private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto, collection: BaseItemDto?) {
 	val context = LocalContext.current
 	val activity = LocalActivity.current as? FragmentActivity
 	val api = koinInject<ApiClient>()
@@ -169,7 +174,7 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto) {
 	val lifecycle = LocalLifecycleOwner.current.lifecycle
 
 	val hasTrailer = remember(item) { TrailerUtils.hasPlayableTrailers(context, item) }
-	val buttons = remember(item, hasTrailer) { infoButtons(item, hasTrailer) }
+	val buttons = remember(item, hasTrailer, collection) { infoButtons(item, hasTrailer, hasCollection = collection != null) }
 	val castList = remember(item) { cast(item) }
 	val rows = remember(item) { infoRows(item, LocalDateTime.now()) }
 	val flags = remember(item) { mediaFlags(item, if (item.type == BaseItemKind.EPISODE) PsyLineKind.EPISODE else PsyLineKind.MOVIE) }
@@ -189,12 +194,12 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto) {
 	val windowFocused = LocalWindowInfo.current.isWindowFocused
 	LaunchedEffect(item.id, resumeTick, windowFocused) {
 		if (!windowFocused || dialog != null) return@LaunchedEffect
-		val target = restoreInfoFocus(viewModel.restoreTarget ?: viewModel.focus, buttons.size, castList.size)
+		val target = restoreInfoFocus(viewModel.restoreTarget ?: viewModel.focus, buttons, castList.size)
 		if (target is PsyInfoFocus.Cast) castState.scrollToItem(target.index)
 		withFrameNanos { }
 		runCatching {
 			when (target) {
-				is PsyInfoFocus.Button -> buttonFocus.getOrNull(target.index)?.requestFocus()
+				is PsyInfoFocus.Button -> buttonFocus.getOrNull(buttons.indexOf(target.kind))?.requestFocus()
 				is PsyInfoFocus.Cast -> castFocus[target.index].requestFocus()
 				PsyInfoFocus.Plot -> plotFocus.requestFocus()
 			}
@@ -253,6 +258,8 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto) {
 			val director = item.people.orEmpty().firstOrNull { it.id == director(item) }
 			if (director != null) navigationRepository.navigate(Destinations.psyLibrary(PsyLibraryLevel.Person(director.id), "Regie", director.name))
 		}
+		PsyInfoButton.COLLECTION -> collection?.let { navigationRepository.navigate(Destinations.psyLibrary(PsyLibraryLevel.Collection(it.id), "Filme", it.name)) }
+		PsyInfoButton.VERSIONS -> dialog = PsyInfoDialog.VERSIONS
 		}
 	}
 
@@ -329,7 +336,7 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto) {
 				PsyAutoScrollText(
 					text = item.overview.orEmpty(),
 					color = if (focused) PsyColors.crust else PsyColors.text,
-					autoScroll = PLOT_AUTO_SCROLL_DEFAULT,
+					autoScroll = userPreferences[UserPreferences.plotAutoScroll],
 				)
 			}
 		}
@@ -355,6 +362,7 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto) {
 				val detail = when (button) {
 					PsyInfoButton.RESUME -> item.userData?.playbackPositionTicks?.let { "ab ${clock(it)}" }
 					PsyInfoButton.EXTRAS -> item.specialFeatureCount?.toString()
+					PsyInfoButton.VERSIONS -> item.mediaSources?.size?.toString()
 					else -> null
 				}
 				PsyInfoButtonView(
@@ -362,7 +370,7 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto) {
 					label = buttonLabel(button),
 					detail = detail,
 					modifier = Modifier.focusRequester(buttonFocus[index]),
-					onFocus = { viewModel.focus = PsyInfoFocus.Button(index) },
+					onFocus = { viewModel.focus = PsyInfoFocus.Button(button) },
 					onClick = { press(button) },
 					onLongClick = { dialog = PsyInfoDialog.CONTEXT },
 				)
@@ -380,7 +388,7 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto) {
 			verticalAlignment = Alignment.CenterVertically,
 			horizontalArrangement = Arrangement.spacedBy(7.dp),
 		) {
-			Text("Hoch: Schauspieler · OK auf Beschreibung: ganzer Text", color = PsyColors.subtext0, fontSize = 11.sp)
+			Text("Hoch: Beschreibung und Schauspieler · OK auf Beschreibung: ganzer Text", color = PsyColors.subtext0, fontSize = 11.sp)
 			Spacer(Modifier.weight(1f))
 			flags.forEach { PsyFlag(it.text, it.highlighted) }
 		}
@@ -398,6 +406,19 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto) {
 			},
 			onDismiss = { dialog = null },
 		)
+		PsyInfoDialog.VERSIONS -> {
+			val versions = item.mediaSources.orEmpty()
+			PsyPickDialog(
+				title = "Versionen",
+				entries = versions.map { listOfNotNull(it.name, it.container?.uppercase()).joinToString(" · ") },
+				checked = versions.indexOfFirst { it.id == item.id.toString().replace("-", "") }.coerceAtLeast(0),
+				onPick = { index ->
+					dialog = null
+					versions.getOrNull(index)?.id?.let { runCatching { it.toUUID() }.getOrNull() }?.let(viewModel::switchVersion)
+				},
+				onDismiss = { dialog = null },
+			)
+		}
 		PsyInfoDialog.CONTEXT -> PsyContextMenu(
 			item = item,
 			inContinueList = false,
@@ -565,7 +586,7 @@ private fun PsyTextDialog(title: String, lines: List<String>, onDismiss: () -> U
 }
 
 @Composable
-private fun PsyPickDialog(title: String, entries: List<String>, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+private fun PsyPickDialog(title: String, entries: List<String>, onPick: (Int) -> Unit, onDismiss: () -> Unit, checked: Int = -1) {
 	val focus = remember { FocusRequester() }
 	Dialog(onDismissRequest = onDismiss) {
 		Column(modifier = Modifier.width(360.dp).clip(RoundedCornerShape(6.dp)).background(PsyColors.mantle).padding(bottom = 5.dp)) {
@@ -574,7 +595,12 @@ private fun PsyPickDialog(title: String, entries: List<String>, onPick: (Int) ->
 				PsyListRow(
 					headline = entry,
 					onClick = { onPick(index) },
-					modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 2.dp).then(if (index == 0) Modifier.focusRequester(focus) else Modifier),
+					modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 2.dp).then(if (index == checked.coerceAtLeast(0)) Modifier.focusRequester(focus) else Modifier),
+					leading = if (checked >= 0) { focused ->
+						Box(modifier = Modifier.size(12.dp), contentAlignment = Alignment.Center) {
+							if (index == checked) Image(imageVector = PsyIcons.check, contentDescription = null, colorFilter = ColorFilter.tint(if (focused) PsyColors.crust else PsyColors.green), modifier = Modifier.size(12.dp))
+						}
+					} else null,
 				)
 			}
 		}

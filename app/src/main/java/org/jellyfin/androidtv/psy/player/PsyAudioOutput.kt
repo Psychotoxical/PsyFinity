@@ -17,7 +17,7 @@ private val passthroughMimes = setOf(
 )
 
 private fun deviceOf(type: Int): PsyAudioDevice = when (type) {
-	AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER, AudioDeviceInfo.TYPE_BLE_BROADCAST -> PsyAudioDevice.BLUETOOTH
+	AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_HEARING_AID, AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER, AudioDeviceInfo.TYPE_BLE_BROADCAST -> PsyAudioDevice.BLUETOOTH
 	AudioDeviceInfo.TYPE_HDMI_EARC -> PsyAudioDevice.HDMI_EARC
 	AudioDeviceInfo.TYPE_HDMI_ARC -> PsyAudioDevice.HDMI_ARC
 	AudioDeviceInfo.TYPE_HDMI -> PsyAudioDevice.HDMI

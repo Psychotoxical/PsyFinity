@@ -34,7 +34,7 @@ class PsyLibraryRepository(
 		val sort = sortFromStored(prefs[LibraryPreferences.sortBy], level)
 		StoredOptions(
 			sort = sort,
-			order = prefs[LibraryPreferences.sortOrder],
+			order = orderFromStored(prefs[LibraryPreferences.sortBy], prefs[LibraryPreferences.sortOrder], sort),
 			filter = PsyLibraryFilter(
 				played = playedFromStored(prefs[playedFilterPreference], prefs[LibraryPreferences.filterUnwatchedOnly]),
 				favoritesOnly = prefs[LibraryPreferences.filterFavoritesOnly],

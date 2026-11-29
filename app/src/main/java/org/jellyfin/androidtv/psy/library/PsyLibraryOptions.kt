@@ -36,6 +36,10 @@ fun orderLabel(order: SortOrder): String = if (order == SortOrder.ASCENDING) "Au
 fun sortFromStored(sortBy: ItemSortBy, level: PsyLibraryLevel): PsyLibrarySort =
 	sortOptions(level).firstOrNull { it.sortBy == sortBy } ?: PsyLibrarySort.TITLE
 
+/** The stored direction belongs to the stored sort; when that sort is not offered here, the fallback's own direction counts. */
+fun orderFromStored(storedSortBy: ItemSortBy, storedOrder: SortOrder, sort: PsyLibrarySort): SortOrder =
+	if (sort.sortBy == storedSortBy) storedOrder else sort.order
+
 /** Own server-side key for the played filter, since upstream only knows "unwatched only". */
 fun playedToStored(played: Boolean?): String = when (played) {
 	null -> "all"

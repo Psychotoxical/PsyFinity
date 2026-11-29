@@ -24,6 +24,10 @@ class PsyPlayerTests : FunSpec({
 		UserPreferences.assDirectPlay.defaultValue shouldBe true
 	}
 
+	test("long plots scroll by themselves unless switched off in the settings") {
+		UserPreferences.plotAutoScroll.defaultValue shouldBe true
+	}
+
 	test("audio track line with language, tags, codec and channels") {
 		trackLine(stream(MediaStreamType.AUDIO, 1, "dts", "ger", 8, isDefault = true, profile = "DTS-HD MA")) shouldBe
 			PsyTrackLine("Deutsch", listOf("Standard"), "DTS-HD MA 7.1")

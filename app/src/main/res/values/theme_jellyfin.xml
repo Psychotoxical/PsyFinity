@@ -52,7 +52,8 @@
         <!-- Control icons -->
         <item name="controlIconBackground">@color/button_default_normal_background</item>
         <item name="controlIconForegroundActive">@color/jellyfin_blue</item>
-        <item name="controlIconForegroundInactive">@color/button_default_highlight_background</item>
+        <!-- PsyFinity: inactive icons grey again (the highlight colour is mauve now) -->
+        <item name="controlIconForegroundInactive">@color/psy_subtext0</item>
 
         <!-- QR drawables -->
         <item name="qrBackground">@color/white</item>

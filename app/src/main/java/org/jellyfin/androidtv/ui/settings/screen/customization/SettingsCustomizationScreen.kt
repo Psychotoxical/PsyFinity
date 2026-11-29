@@ -86,6 +86,18 @@ fun SettingsCustomizationScreen() {
 		}
 
 		item {
+			var plotAutoScroll by rememberPreference(userPreferences, UserPreferences.plotAutoScroll)
+
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_plot_autoscroll)) },
+				trailingContent = { Checkbox(checked = plotAutoScroll) },
+				captionContent = { Text(stringResource(R.string.pref_plot_autoscroll_description)) },
+				onClick = { plotAutoScroll = !plotAutoScroll },
+				modifier = Modifier.focusKey("psy_plot_autoscroll")
+			)
+		}
+
+		item {
 			var seriesThumbnailsEnabled by rememberPreference(userPreferences, UserPreferences.seriesThumbnailsEnabled)
 
 			ListButton(

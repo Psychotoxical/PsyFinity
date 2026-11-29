@@ -48,4 +48,9 @@ class PsyLibraryOptionsTests : FunSpec({
 		libraryQuery(PsyLibraryLevel.Movies(id), PsyLibrarySort.TITLE, PsyLibraryFilter(), 0, order = SortOrder.DESCENDING)!!
 			.sortOrder shouldBe listOf(SortOrder.DESCENDING)
 	}
+	test("a stored sort this level does not offer falls back to its own direction too") {
+		// Upstream stored "Random, descending": Titel, but A → Z, not Z → A.
+		orderFromStored(ItemSortBy.RANDOM, SortOrder.DESCENDING, PsyLibrarySort.TITLE) shouldBe SortOrder.ASCENDING
+		orderFromStored(ItemSortBy.SORT_NAME, SortOrder.DESCENDING, PsyLibrarySort.TITLE) shouldBe SortOrder.DESCENDING
+	}
 })

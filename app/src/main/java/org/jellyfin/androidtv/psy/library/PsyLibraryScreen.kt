@@ -326,7 +326,11 @@ fun PsyLibraryScreen(
 			sort = viewModel.sort,
 			order = viewModel.order,
 			filter = viewModel.filter,
-			onChange = { sort, order, filter -> viewModel.setOptions(sort, order, filter) },
+			onChange = { sort, order, filter ->
+				// The list starts over at the first line; the counter in the top bar follows at once.
+				focused = 0
+				viewModel.setOptions(sort, order, filter)
+			},
 			onSearch = {
 				optionsOpen = false
 				navigationRepository.navigate(Destinations.psySearch)

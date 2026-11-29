@@ -2,6 +2,8 @@ package org.jellyfin.androidtv.psy.info
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import io.mockk.mockk
+import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.BaseItemPerson
@@ -89,6 +91,14 @@ class PsyInfoModelsTests : FunSpec({
 			PsyInfoButton.RESUME, PsyInfoButton.FROM_START, PsyInfoButton.TRAILER,
 			PsyInfoButton.MEDIA_DETAILS, PsyInfoButton.EXTRAS, PsyInfoButton.SAME_DIRECTOR,
 		)
+	}
+
+	test("buttons: collection and versions come last, only when there") {
+		val twoVersions = movie().copy(mediaSources = listOf(mockk<MediaSourceInfo>(relaxed = true), mockk<MediaSourceInfo>(relaxed = true)))
+		infoButtons(twoVersions, hasTrailer = false, hasCollection = true) shouldBe
+			listOf(PsyInfoButton.PLAY, PsyInfoButton.COLLECTION, PsyInfoButton.VERSIONS)
+		val oneVersion = movie().copy(mediaSources = listOf(mockk<MediaSourceInfo>(relaxed = true)))
+		infoButtons(oneVersion, hasTrailer = false, hasCollection = false) shouldBe listOf(PsyInfoButton.PLAY)
 	}
 
 	test("buttons: a new movie without trailer, extras or director only plays") {

@@ -163,6 +163,8 @@
     <string name="lbl_play_next_up">Nächste abspielen</string>
     <string name="lbl_open">Öffnen</string>
     <string name="lbl_show_backdrop">Hintergründe anzeigen</string>
+    <string name="pref_plot_autoscroll">Lange Beschreibungen scrollen</string>
+    <string name="pref_plot_autoscroll_description">Lange Handlungen auf der Info-Seite scrollen langsam von selbst</string>
     <string name="lbl_refresh_switching">Umschaltung der Bildwiederholfrequenz</string>
     <string name="lbl_show_premieres">Staffel-Premieren zeigen</string>
     <string name="desc_premieres">Zeige eine Reihe neuer Folgenpiloten für jede Serie, die du siehst</string>
