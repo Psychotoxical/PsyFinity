@@ -59,6 +59,13 @@ object PsyIcons {
 		lucide("image", "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M9 7a2 2 0 1 0 0 4a2 2 0 1 0 0-4z", "m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21")
 	}
 	val volume by lazy { lucide("volume-2", "M11 5 6 9H2v6h4l5 4z", "M15.54 8.46a5 5 0 0 1 0 7.07", "M19.07 4.93a10 10 0 0 1 0 14.14") }
+	// Media flag symbols (design "Flags", style A)
+	val monitor by lazy { lucide("monitor", "M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z", "M8 21h8", "M12 17v4") }
+	val sun by lazy { lucide("sun", "M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z", "M12 2v2", "M12 20v2", "M4.93 4.93l1.41 1.41", "M17.66 17.66l1.41 1.41", "M2 12h2", "M20 12h2", "M6.34 17.66l-1.41 1.41", "M19.07 4.93l-1.41 1.41") }
+	val filmStrip by lazy { lucide("film-strip", "M3 5h18v14H3z", "M7 5v14", "M17 5v14") }
+	val speakers by lazy { lucide("speakers", "M4 5h6v6H4z", "M14 5h6v6h-6z", "M9 15h6v5H9z") }
+	val waves by lazy { lucide("audio-waves", "M3 12h2", "M7 8v8", "M11 4v16", "M15 7v10", "M19 10v4") }
+	val languages by lazy { lucide("languages", "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z", "M2 12h20", "M12 2a15 15 0 0 1 0 20", "M12 2a15 15 0 0 0 0 20") }
 	val info by lazy { lucide("info", "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z", "M12 16v-4", "M12 8h.01") }
 
 	private fun lucide(name: String, vararg paths: String): ImageVector {

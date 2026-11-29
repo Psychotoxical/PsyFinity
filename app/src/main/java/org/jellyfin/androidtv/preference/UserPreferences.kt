@@ -61,6 +61,9 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		/** PsyFinity: lists with the poster on the left and the text on the right. */
 		var mirrorLists = booleanPreference("psy_mirror_lists", false)
 
+		/** PsyFinity: media flags in the footer as wordmarks (true) or as symbol and text (false). */
+		var flagWordmarks = booleanPreference("psy_flag_wordmarks", true)
+
 		/* Playback - General*/
 		/**
 		 * Maximum bitrate in megabit for playback.

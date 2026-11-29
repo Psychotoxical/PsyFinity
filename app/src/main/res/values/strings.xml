@@ -230,6 +230,8 @@
     <string name="pref_plot_autoscroll">Scroll long descriptions</string>
     <string name="pref_plot_autoscroll_description">Long plots on the info page scroll slowly by themselves</string>
     <string name="pref_mirror_lists">Mirror the lists</string>
+    <string name="pref_flag_wordmarks">Media flags as logos</string>
+    <string name="pref_flag_wordmarks_description">Resolution, HDR, codec and audio as wordmarks; off: symbol and text</string>
     <string name="pref_about_version">PsyFinity version</string>
     <string name="pref_about_based_on">Based on Jellyfin for Android TV</string>
     <string name="pref_about_based_on_caption">PsyFinity is a fork of the official Jellyfin app (github.com/jellyfin/jellyfin-androidtv), licensed under GPL 2.0 like it</string>

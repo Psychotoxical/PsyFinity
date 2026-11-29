@@ -57,6 +57,7 @@ import kotlinx.coroutines.delay
 import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.psy.components.PsyAutoScrollText
 import org.jellyfin.androidtv.psy.components.PsyFlag
+import org.jellyfin.androidtv.psy.components.PsyMarks
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.psy.components.PsyIcons
 import org.jellyfin.androidtv.psy.components.PsyListRow
@@ -458,7 +459,9 @@ fun PsyLibraryScreen(
 			if (level is PsyLibraryLevel.Person) {
 				focusedLine?.role?.let { Text(tr("Rolle: $it", "Role: $it"), color = PsyColors.subtext0, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 			} else if (flagSource != null && focusedLine != null) {
-				mediaFlags(flagSource, focusedLine.kind).forEach { PsyFlag(it.text, it.highlighted) }
+				// Music keeps its text flags ("FLAC 24/96"); films, episodes and files get the marks in the chosen style.
+				if (focusedLine.kind in musicKinds) mediaFlags(flagSource, focusedLine.kind).forEach { PsyFlag(it.text, it.highlighted) }
+				else PsyMarks(mediaMarks(flagSource))
 			}
 		}
 	}
@@ -562,3 +565,5 @@ private fun PsyLineArt(line: PsyLibraryLine, modifier: Modifier = Modifier) {
 		}
 	}
 }
+
+private val musicKinds = setOf(PsyLineKind.ARTIST, PsyLineKind.ALBUM, PsyLineKind.TRACK, PsyLineKind.GENRE, PsyLineKind.PLAYLIST)
