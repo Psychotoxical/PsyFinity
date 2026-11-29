@@ -1,0 +1,155 @@
+package org.jellyfin.androidtv.psy.home
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import timber.log.Timber
+import java.util.UUID
+
+sealed interface PsyHomeState {
+	data object Loading : PsyHomeState
+	data class Ready(val data: PsyHomeData) : PsyHomeState
+	data class Failed(val menu: List<PsyMenuEntry>) : PsyHomeState
+}
+
+enum class PsyHomeList { CONTINUE, LATEST }
+
+/** Where the focus was, so it can come back after opening details or playback. */
+sealed interface PsyHomeFocus {
+	data class Menu(val index: Int) : PsyHomeFocus
+	data class Line(val list: PsyHomeList, val itemId: UUID) : PsyHomeFocus
+
+	/** One of the icon tiles above the menu: 0 = Aus, 1 = Einstellungen, 2 = Suche. */
+	data class Tile(val index: Int) : PsyHomeFocus
+}
+
+const val PSY_HOME_TILE_COUNT = 3
+
+/** Counters already loaded for the same libraries are kept, so a refresh does not ask the server again. */
+fun mergeSummaries(menu: List<PsyMenuEntry>, cached: List<PsyMenuEntry>): List<PsyMenuEntry> {
+	val byId = cached.associateBy { it.view.id }
+	return menu.map { entry -> entry.copy(summary = byId[entry.view.id]?.summary ?: entry.summary) }
+}
+
+fun needsSummaryReload(menu: List<PsyMenuEntry>): Boolean = menu.any { it.summary == null }
+
+/** The remembered focus if it still exists in [data], otherwise the first menu entry. */
+fun restoreFocus(focus: PsyHomeFocus?, data: PsyHomeData): PsyHomeFocus {
+	when (focus) {
+		is PsyHomeFocus.Line -> {
+			val lines = if (focus.list == PsyHomeList.CONTINUE) data.continueWatching else data.latest
+			if (lines.any { it.item.id == focus.itemId }) return focus
+		}
+		is PsyHomeFocus.Menu -> if (focus.index in data.menu.indices) return focus
+		is PsyHomeFocus.Tile -> if (focus.index in 0 until PSY_HOME_TILE_COUNT) return focus
+		null -> Unit
+	}
+	return PsyHomeFocus.Menu(0)
+}
+
+/** Loads the home screen; on failure keeps whatever part of the menu could still be loaded. */
+suspend fun loadHomeState(repo: PsyHomeRepository): PsyHomeState = try {
+	PsyHomeState.Ready(repo.load())
+} catch (error: CancellationException) {
+	throw error
+} catch (error: Exception) {
+	Timber.w(error, "Failed to load home screen")
+	val menu = try {
+		repo.loadMenuOnly()
+	} catch (menuError: CancellationException) {
+		throw menuError
+	} catch (menuError: Exception) {
+		emptyList()
+	}
+	PsyHomeState.Failed(menu)
+}
+
+class PsyHomeViewModel(
+	private val repo: PsyHomeRepository,
+) : ViewModel() {
+	private val _state = MutableStateFlow<PsyHomeState>(PsyHomeState.Loading)
+	val state: StateFlow<PsyHomeState> = _state.asStateFlow()
+
+	private var job: Job? = null
+
+	/** Last focused element, kept while the fragment sits on the back stack. */
+	var focus: PsyHomeFocus? = null
+
+	/**
+	 * Focus to put back after the screen comes back from another one. Captured in [onResumed], before the
+	 * kept view regains the Android focus and Compose focuses the first tile (which overwrites [focus]).
+	 */
+	var restoreTarget: PsyHomeFocus? = null
+		private set
+
+	private val _resumeTick = MutableStateFlow(0)
+	val resumeTick: StateFlow<Int> = _resumeTick.asStateFlow()
+
+	fun onResumed() {
+		restoreTarget = focus
+		_resumeTick.value += 1
+	}
+
+	/** The screen has put the focus back; later list changes follow the live [focus] again. */
+	fun restoreHandled() {
+		restoreTarget = null
+	}
+
+	private val _menuFocusPending = MutableStateFlow(false)
+
+	/** True after Back in a list until the screen has moved the focus to the menu (one-shot). */
+	val menuFocusPending: StateFlow<Boolean> = _menuFocusPending.asStateFlow()
+
+	fun menuFocusHandled() {
+		_menuFocusPending.value = false
+	}
+
+	private val _exitConfirm = MutableStateFlow(false)
+
+	/** True while the "PsyFinity beenden?" question is shown. */
+	val exitConfirm: StateFlow<Boolean> = _exitConfirm.asStateFlow()
+
+	/**
+	 * Back on the home screen (Frank 29.11.2026): from a list it returns to the menu,
+	 * in the menu it asks whether to close the app. It never closes silently.
+	 */
+	fun onBack() {
+		if (focus is PsyHomeFocus.Line) _menuFocusPending.value = true
+		else _exitConfirm.value = true
+	}
+
+	fun dismissExitConfirm() {
+		_exitConfirm.value = false
+	}
+
+	private var cachedMenu: List<PsyMenuEntry> = emptyList()
+
+	/** Reloads the lists; the menu counters are only asked again when [reloadSummaries] or when some are missing. */
+	fun refresh(reloadSummaries: Boolean = false) {
+		job?.cancel()
+		job = viewModelScope.launch {
+			var next = loadHomeState(repo)
+			if (next is PsyHomeState.Ready && !reloadSummaries) {
+				next = next.copy(data = next.data.copy(menu = mergeSummaries(next.data.menu, cachedMenu)))
+			}
+			_state.value = next
+			if (next is PsyHomeState.Ready && (reloadSummaries || needsSummaryReload(next.data.menu))) {
+				val menu = try {
+					repo.loadSummaries(next.data.menu)
+				} catch (error: CancellationException) {
+					throw error
+				} catch (error: Exception) {
+					return@launch
+				}
+				cachedMenu = menu
+				val current = _state.value
+				if (current is PsyHomeState.Ready) _state.value = current.copy(data = current.data.copy(menu = menu))
+			}
+		}
+	}
+}

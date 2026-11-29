@@ -50,11 +50,16 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		 */
 		var backdropBehavior = enumPreference("backdrop_behavior", BackdropBehavior.BACKDROP_WITH_BLUR)
 
+		/**
+		 * PsyFinity: long plots on the info page scroll by themselves.
+		 */
+		var plotAutoScroll = booleanPreference("psy_plot_autoscroll", true)
+
 		/* Playback - General*/
 		/**
 		 * Maximum bitrate in megabit for playback.
 		 */
-		var maxBitrate = stringPreference("pref_max_bitrate", "100")
+		var maxBitrate = stringPreference("pref_max_bitrate", "200")
 
 		/**
 		 * Auto-play next item
@@ -296,7 +301,7 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		/**
 		 * Enable libass.
 		 */
-		var assDirectPlay = booleanPreference("libass_enabled", false)
+		var assDirectPlay = booleanPreference("libass_enabled", true)
 
 		/**
 		 * Always burn in subtitles when transcoding.

@@ -52,7 +52,8 @@
         <!-- Control icons -->
         <item name="controlIconBackground">@color/button_default_normal_background</item>
         <item name="controlIconForegroundActive">@color/jellyfin_blue</item>
-        <item name="controlIconForegroundInactive">@color/button_default_highlight_background</item>
+        <!-- PsyFinity: inactive icons grey again (the highlight colour is mauve now) -->
+        <item name="controlIconForegroundInactive">@color/psy_subtext0</item>
 
         <!-- QR drawables -->
         <item name="qrBackground">@color/white</item>
@@ -84,6 +85,11 @@
         <item name="tile_port_time_bg">@color/spanish_blue</item>
 
         <item name="android:dialogTheme">@style/Theme.Jellyfin.Dialog</item>
+
+        <!-- PsyFinity: player bar in mauve -->
+        <item name="playbackProgressPrimaryColor">@color/jellyfin_blue</item>
+        <item name="playbackProgressSecondaryColor">@color/psy_surface1</item>
+        <item name="playbackControlsIconHighlightColor">@color/jellyfin_blue</item>
     </style>
 
     <style name="Theme.Jellyfin.Dialog" parent="Theme.AppCompat.Dialog">

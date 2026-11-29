@@ -1,11 +1,14 @@
 package org.jellyfin.androidtv.ui.playback.overlay.action
 
 import android.content.Context
-import android.view.Gravity
 import android.view.View
-import android.widget.PopupMenu
+import androidx.activity.ComponentDialog
 import android.widget.Toast
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.psy.player.PsyTrackChoice
+import org.jellyfin.androidtv.psy.player.PsyTrackDialog
+import org.jellyfin.androidtv.psy.player.PsyTrackLine
+import org.jellyfin.androidtv.psy.player.trackLine
 import org.jellyfin.androidtv.ui.playback.PlaybackController
 import org.jellyfin.androidtv.ui.playback.overlay.CustomPlaybackTransportControlGlue
 import org.jellyfin.androidtv.ui.playback.overlay.VideoPlayerAdapter
@@ -17,7 +20,7 @@ class ClosedCaptionsAction(
 	context: Context,
 	customPlaybackTransportControlGlue: CustomPlaybackTransportControlGlue,
 ) : CustomAction(context, customPlaybackTransportControlGlue) {
-	private var popup: PopupMenu? = null
+	private var popup: ComponentDialog? = null
 
 	init {
 		initializeWithIcon(R.drawable.ic_select_subtitle)
@@ -37,33 +40,25 @@ class ClosedCaptionsAction(
 
 		videoPlayerAdapter.leanbackOverlayFragment.setFading(false)
 		removePopup()
-		popup = PopupMenu(context, view, Gravity.END).apply {
-			with(menu) {
-				var order = 0
-				add(0, -1, order++, context.getString(R.string.lbl_none)).apply {
-					isChecked = playbackController.subtitleStreamIndex == -1
-				}
 
-				for (sub in playbackController.currentMediaSource.mediaStreams.orEmpty()) {
-					if (sub.type != MediaStreamType.SUBTITLE) continue
-
-					add(0, sub.index, order++, sub.displayTitle).apply {
-						isChecked = sub.index == playbackController.subtitleStreamIndex
-					}
-				}
-
-				setGroupCheckable(0, true, false)
-			}
-			setOnDismissListener {
+		// Psy: own dialog with language, tags and format; "Aus" first as upstream.
+		val current = playbackController.subtitleStreamIndex
+		val off = PsyTrackChoice(-1, PsyTrackLine("Aus", emptyList(), ""), current == -1)
+		val subtitles = playbackController.currentMediaSource.mediaStreams.orEmpty()
+			.filter { it.type == MediaStreamType.SUBTITLE }
+			.map { PsyTrackChoice(it.index, trackLine(it), it.index == current) }
+		popup = PsyTrackDialog.show(
+			context = context,
+			title = "Untertitel",
+			route = null,
+			choices = listOf(off) + subtitles,
+			// The player may have ended meanwhile (dialog over Next Up): then there is nothing to switch.
+			onPick = { index -> if (playbackController.hasFragment()) playbackController.setSubtitleIndex(index) },
+			onDismiss = {
 				videoPlayerAdapter.leanbackOverlayFragment.setFading(true)
 				popup = null
-			}
-			setOnMenuItemClickListener { item ->
-				playbackController.setSubtitleIndex(item.itemId)
-				true
-			}
-		}
-		popup?.show()
+			},
+		)
 	}
 
 	fun removePopup() {

@@ -70,6 +70,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
 
     List<BaseItemDto> mItems;
     VideoManager mVideoManager;
+    private org.jellyfin.androidtv.psy.player.PsyAudioDeviceWatcher audioDeviceWatcher;
     int mCurrentIndex;
     protected long mCurrentPosition = 0;
     private PlaybackState mPlaybackState = PlaybackState.IDLE;
@@ -160,6 +161,10 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         mVideoManager.setZoom(userPreferences.getValue().get(UserPreferences.Companion.getPlayerZoomMode()));
         mFragment = fragment;
         directStreamLiveTv = userPreferences.getValue().get(UserPreferences.Companion.getLiveTvDirectPlayEnabled());
+        // Psy: a new stream when the audio output changes and can no longer take the passed-through audio.
+        if (audioDeviceWatcher != null) audioDeviceWatcher.stop();
+        audioDeviceWatcher = PlaybackControllerHelperKt.createAudioDeviceWatcher(this, fragment.requireContext());
+        audioDeviceWatcher.start();
     }
 
     public void setItems(List<BaseItemDto> items) {
@@ -900,6 +905,11 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     }
 
     public void endPlayback(Boolean closeActivity) {
+        org.jellyfin.androidtv.psy.player.PsyTrackDialog.dismissOpen();
+        if (audioDeviceWatcher != null) {
+            audioDeviceWatcher.stop();
+            audioDeviceWatcher = null;
+        }
         if (closeActivity && mFragment != null) {
             mFragment.closePlayer();
         }
@@ -929,6 +939,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     }
 
     public void next() {
+        org.jellyfin.androidtv.psy.player.PsyTrackDialog.dismissOpen();
         Timber.d("Next called.");
         if (mCurrentIndex < mItems.size() - 1) {
             stop();
@@ -942,6 +953,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     }
 
     public void prev() {
+        org.jellyfin.androidtv.psy.player.PsyTrackDialog.dismissOpen();
         Timber.d("Prev called.");
         if (mCurrentIndex > 0 && mItems.size() > 0) {
             stop();

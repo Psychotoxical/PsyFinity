@@ -25,6 +25,14 @@ import org.jellyfin.androidtv.data.repository.ItemMutationRepositoryImpl
 import org.jellyfin.androidtv.data.repository.NotificationsRepository
 import org.jellyfin.androidtv.data.repository.NotificationsRepositoryImpl
 import org.jellyfin.androidtv.data.repository.UserViewsRepository
+import org.jellyfin.androidtv.psy.home.PsyHomeRepository
+import org.jellyfin.androidtv.psy.home.PsyHomeViewModel
+import org.jellyfin.androidtv.psy.info.PsyInfoRepository
+import org.jellyfin.androidtv.psy.info.PsyInfoViewModel
+import org.jellyfin.androidtv.psy.search.PsySearchViewModel
+import org.jellyfin.androidtv.psy.library.PsyContextActionRunner
+import org.jellyfin.androidtv.psy.library.PsyLibraryRepository
+import org.jellyfin.androidtv.psy.library.PsyLibraryViewModel
 import org.jellyfin.androidtv.data.repository.UserViewsRepositoryImpl
 import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.integration.dream.DreamViewModel
@@ -148,6 +156,11 @@ val appModule = module {
 	single<CustomMessageRepository> { CustomMessageRepositoryImpl() }
 	single<NavigationRepository> { NavigationRepositoryImpl(Destinations.home) }
 	single<SearchRepository> { SearchRepositoryImpl(get()) }
+	factory { PsyHomeRepository(get(), get(), get()) }
+	factory { PsyLibraryRepository(get(), get()) }
+	single { org.jellyfin.androidtv.psy.info.PsyCollectionIndex(get()) }
+	factory { PsyInfoRepository(get(), get()) }
+	factory { PsyContextActionRunner(get(), get(), get(), get()) }
 	single<MediaSegmentRepository> { MediaSegmentRepositoryImpl(get(), get()) }
 	single<ExternalAppRepository> { ExternalAppRepository(get(), getAll(), get<DefaultExternalPlayerApi>()) }
 
@@ -162,6 +175,10 @@ val appModule = module {
 	viewModel { UserLoginViewModel(get(), get(), get(), get(defaultDeviceInfo)) }
 	viewModel { ServerAddViewModel(get()) }
 	viewModel { NextUpViewModel(get(), get(), get()) }
+	viewModel { PsyHomeViewModel(get()) }
+	viewModel { PsyLibraryViewModel(get()) }
+	viewModel { PsyInfoViewModel(get()) }
+	viewModel { PsySearchViewModel(get()) }
 	viewModel { StillWatchingViewModel(get(), get(), get(), get()) }
 	viewModel { PhotoPlayerViewModel(get(), get()) }
 	viewModel { SearchViewModel(get()) }

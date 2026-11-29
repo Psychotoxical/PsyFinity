@@ -70,7 +70,8 @@ fun ListControl(
 			trailingContent = trailingContent,
 			footerContent = footerContent,
 			headingStyle = JellyfinTheme.typography.listHeadline
-				.copy(color = JellyfinTheme.colorScheme.listHeadline),
+				.copy(color = if (focused) JellyfinTheme.colorScheme.onListButtonFocused else JellyfinTheme.colorScheme.listHeadline),
+			focused = focused,
 		)
 	}
 }

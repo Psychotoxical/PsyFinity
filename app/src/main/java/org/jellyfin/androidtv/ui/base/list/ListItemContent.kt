@@ -28,7 +28,11 @@ fun ListItemContent(
 	trailingContent: (@Composable () -> Unit)? = null,
 	footerContent: (@Composable () -> Unit)? = null,
 	headingStyle: TextStyle,
+	focused: Boolean = false,
 ) {
+	val captionColor = if (focused) JellyfinTheme.colorScheme.onListButtonFocusedCaption else JellyfinTheme.colorScheme.listCaption
+	val overlineColor = if (focused) JellyfinTheme.colorScheme.onListButtonFocusedCaption else JellyfinTheme.colorScheme.listOverline
+
 	Column(
 		modifier = modifier
 			// TODO: Add suitable space token for this padding
@@ -43,7 +47,7 @@ fun ListItemContent(
 						.sizeIn(minWidth = 24.dp),
 					contentAlignment = Alignment.Center,
 					content = {
-						ProvideTextStyle(LocalTextStyle.current.copy(color = JellyfinTheme.colorScheme.listCaption)) {
+						ProvideTextStyle(LocalTextStyle.current.copy(color = captionColor)) {
 							content()
 						}
 					}
@@ -56,7 +60,7 @@ fun ListItemContent(
 					.weight(1f),
 			) {
 				overlineContent?.let { content ->
-					ProvideTextStyle(JellyfinTheme.typography.listOverline.copy(color = JellyfinTheme.colorScheme.listOverline)) {
+					ProvideTextStyle(JellyfinTheme.typography.listOverline.copy(color = overlineColor)) {
 						content()
 					}
 					Spacer(Modifier.height(Tokens.Space.space2xs))
@@ -68,7 +72,7 @@ fun ListItemContent(
 
 				captionContent?.let { content ->
 					Spacer(Modifier.height(Tokens.Space.spaceXs))
-					ProvideTextStyle(JellyfinTheme.typography.listCaption.copy(color = JellyfinTheme.colorScheme.listCaption)) {
+					ProvideTextStyle(JellyfinTheme.typography.listCaption.copy(color = captionColor)) {
 						content()
 					}
 				}
@@ -89,7 +93,7 @@ fun ListItemContent(
 		footerContent?.let { content ->
 			Spacer(Modifier.height(Tokens.Space.spaceXs))
 
-			ProvideTextStyle(LocalTextStyle.current.copy(color = JellyfinTheme.colorScheme.listCaption)) {
+			ProvideTextStyle(LocalTextStyle.current.copy(color = captionColor)) {
 				content()
 			}
 		}
