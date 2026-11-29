@@ -8,6 +8,16 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import org.jellyfin.androidtv.BuildConfig
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.psy.components.tr
+import org.jellyfin.androidtv.psy.update.PsyUpdateDialog
+import org.jellyfin.androidtv.psy.update.PsyUpdateState
+import org.jellyfin.androidtv.psy.update.PsyUpdater
+import org.koin.compose.koinInject
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.list.ListButton
@@ -45,6 +55,31 @@ fun SettingsAboutScreen(launchedFromLogin: Boolean = false) {
 				onClick = copyAction(ClipData.newPlainText(heading, caption)),
 				modifier = Modifier.focusKey("version")
 			)
+		}
+
+		// PsyFinity: look for a newer release on GitHub and install it from here.
+		item {
+			val updater = koinInject<PsyUpdater>()
+			val state by updater.state.collectAsState()
+			var dialogOpen by remember { mutableStateOf(false) }
+			val caption = when {
+				!updater.enabled -> tr("In der Testversion aus", "Off in the test build")
+				state is PsyUpdateState.Checking -> tr("Sucht …", "Checking …")
+				state is PsyUpdateState.UpToDate -> tr("Das ist die neueste Version", "This is the newest version")
+				state is PsyUpdateState.Available -> tr("${(state as PsyUpdateState.Available).release.version} ist da: OK zum Installieren", "${(state as PsyUpdateState.Available).release.version} is here: OK to install")
+				state is PsyUpdateState.Downloading || state is PsyUpdateState.Installing -> tr("Aktualisiert …", "Updating …")
+				else -> tr("Bei GitHub nachsehen", "Look on GitHub")
+			}
+			ListButton(
+				leadingContent = { Icon(painterResource(R.drawable.ic_loop), contentDescription = null) },
+				headingContent = { Text(tr("Nach Updates suchen", "Check for updates")) },
+				captionContent = { Text(caption) },
+				onClick = {
+					if (state is PsyUpdateState.Available || state is PsyUpdateState.Failed) dialogOpen = true else updater.check()
+				},
+				modifier = Modifier.focusKey("psy_update")
+			)
+			if (dialogOpen) PsyUpdateDialog(updater, state, onDismiss = { dialogOpen = false })
 		}
 
 		item {

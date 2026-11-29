@@ -159,6 +159,7 @@ val appModule = module {
 	factory { PsyHomeRepository(get(), get(), get()) }
 	factory { PsyLibraryRepository(get(), get()) }
 	single { org.jellyfin.androidtv.psy.info.PsyCollectionIndex(get()) }
+	single { org.jellyfin.androidtv.psy.update.PsyUpdater(androidContext()) }
 	factory { PsyInfoRepository(get(), get()) }
 	factory { PsyContextActionRunner(get(), get(), get(), get(), get()) }
 	single<MediaSegmentRepository> { MediaSegmentRepositoryImpl(get(), get()) }
