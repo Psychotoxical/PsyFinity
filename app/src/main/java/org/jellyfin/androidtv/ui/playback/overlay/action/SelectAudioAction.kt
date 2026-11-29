@@ -1,11 +1,17 @@
 package org.jellyfin.androidtv.ui.playback.overlay.action
 
 import android.content.Context
-import android.view.Gravity
 import android.view.View
-import android.widget.PopupMenu
+import androidx.activity.ComponentDialog
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.psy.player.PsyTrackChoice
+import org.jellyfin.androidtv.psy.player.PsyTrackDialog
+import org.jellyfin.androidtv.psy.player.audioRoute
+import org.jellyfin.androidtv.psy.player.currentAudioDevice
+import org.jellyfin.androidtv.psy.player.isPassedThrough
+import org.jellyfin.androidtv.psy.player.trackLine
 import org.jellyfin.androidtv.ui.playback.PlaybackController
+import org.jellyfin.androidtv.ui.playback.currentAudioMime
 import org.jellyfin.androidtv.ui.playback.overlay.CustomPlaybackTransportControlGlue
 import org.jellyfin.androidtv.ui.playback.overlay.VideoPlayerAdapter
 
@@ -13,7 +19,7 @@ class SelectAudioAction(
 	context: Context,
 	customPlaybackTransportControlGlue: CustomPlaybackTransportControlGlue,
 ) : CustomAction(context, customPlaybackTransportControlGlue) {
-	private var popup: PopupMenu? = null
+	private var popup: ComponentDialog? = null
 
 	init {
 		initializeWithIcon(R.drawable.ic_select_audio)
@@ -25,31 +31,24 @@ class SelectAudioAction(
 		context: Context,
 		view: View,
 	) {
-		videoPlayerAdapter.leanbackOverlayFragment.setFading(false)
 		val audioTracks = playbackController.currentStreamInfo?.selectableAudioStreams ?: return
 		val currentAudioIndex = playbackController.audioStreamIndex
+		videoPlayerAdapter.leanbackOverlayFragment.setFading(false)
 
+		// Psy: own dialog with language, tags, codec and the current audio route instead of a plain popup menu.
 		dismissPopup()
-		popup = PopupMenu(context, view, Gravity.END).apply {
-			with(menu) {
-				for (track in audioTracks) {
-					add(0, track.index, track.index, track.displayTitle).apply {
-						isChecked = currentAudioIndex == track.index
-					}
-				}
-				setGroupCheckable(0, true, false)
-			}
-
-			setOnDismissListener {
+		val route = audioRoute(currentAudioDevice(context), isPassedThrough(context, playbackController.currentAudioMime()))
+		popup = PsyTrackDialog.show(
+			context = context,
+			title = "Tonspur",
+			route = route,
+			choices = audioTracks.map { PsyTrackChoice(it.index, trackLine(it), it.index == currentAudioIndex) },
+			onPick = { index -> playbackController.switchAudioStream(index) },
+			onDismiss = {
 				videoPlayerAdapter.leanbackOverlayFragment.setFading(true)
 				popup = null
-			}
-			setOnMenuItemClickListener { item ->
-				playbackController.switchAudioStream(item.itemId)
-				true
-			}
-		}
-		popup?.show()
+			},
+		)
 	}
 
 	fun dismissPopup() {

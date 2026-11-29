@@ -70,6 +70,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
 
     List<BaseItemDto> mItems;
     VideoManager mVideoManager;
+    private org.jellyfin.androidtv.psy.player.PsyAudioDeviceWatcher audioDeviceWatcher;
     int mCurrentIndex;
     protected long mCurrentPosition = 0;
     private PlaybackState mPlaybackState = PlaybackState.IDLE;
@@ -160,6 +161,10 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         mVideoManager.setZoom(userPreferences.getValue().get(UserPreferences.Companion.getPlayerZoomMode()));
         mFragment = fragment;
         directStreamLiveTv = userPreferences.getValue().get(UserPreferences.Companion.getLiveTvDirectPlayEnabled());
+        // Psy: a new stream when the audio output changes and can no longer take the passed-through audio.
+        if (audioDeviceWatcher != null) audioDeviceWatcher.stop();
+        audioDeviceWatcher = PlaybackControllerHelperKt.createAudioDeviceWatcher(this, fragment.requireContext());
+        audioDeviceWatcher.start();
     }
 
     public void setItems(List<BaseItemDto> items) {
@@ -900,6 +905,10 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     }
 
     public void endPlayback(Boolean closeActivity) {
+        if (audioDeviceWatcher != null) {
+            audioDeviceWatcher.stop();
+            audioDeviceWatcher = null;
+        }
         if (closeActivity && mFragment != null) {
             mFragment.closePlayer();
         }

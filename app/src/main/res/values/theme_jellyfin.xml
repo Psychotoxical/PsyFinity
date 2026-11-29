@@ -84,6 +84,11 @@
         <item name="tile_port_time_bg">@color/spanish_blue</item>
 
         <item name="android:dialogTheme">@style/Theme.Jellyfin.Dialog</item>
+
+        <!-- PsyFinity: player bar in mauve -->
+        <item name="playbackProgressPrimaryColor">@color/jellyfin_blue</item>
+        <item name="playbackProgressSecondaryColor">@color/psy_surface1</item>
+        <item name="playbackControlsIconHighlightColor">@color/jellyfin_blue</item>
     </style>
 
     <style name="Theme.Jellyfin.Dialog" parent="Theme.AppCompat.Dialog">

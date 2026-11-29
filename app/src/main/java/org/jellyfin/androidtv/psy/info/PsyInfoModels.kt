@@ -121,3 +121,41 @@ fun mediaDetailLines(item: BaseItemDto): List<String> = streamsOf(item).mapNotNu
 		else -> null
 	}?.joinToString(" · ")
 }
+
+/** Start of "Fortsetzen" in milliseconds, as upstream: the saved point minus the resume preroll setting. */
+fun resumeStartMs(positionTicks: Long, prerollSeconds: Int): Int =
+	(positionTicks / 10_000 - prerollSeconds * 1000L).coerceAtLeast(0).toInt()
+
+/**
+ * Splits a text into paragraphs and, where a paragraph is longer than [max], into groups of sentences,
+ * so every piece is a focus step in the full-text dialog and long plots can be scrolled to the end.
+ */
+fun textChunks(text: String, max: Int = 300): List<String> = text.split('\n')
+	.map(String::trim)
+	.filter(String::isNotEmpty)
+	.flatMap { paragraph ->
+		if (paragraph.length <= max) return@flatMap listOf(paragraph)
+		val pieces = mutableListOf<String>()
+		var current = StringBuilder()
+		for (sentence in paragraph.split(Regex("(?<=[.!?])\\s+"))) {
+			if (current.isNotEmpty() && current.length + 1 + sentence.length > max) {
+				pieces += current.toString()
+				current = StringBuilder()
+			}
+			// A single sentence longer than max is cut at spaces.
+			var rest = sentence
+			while (rest.length > max) {
+				val cut = rest.lastIndexOf(' ', max).takeIf { it > 0 } ?: max
+				if (current.isNotEmpty()) {
+					pieces += current.toString()
+					current = StringBuilder()
+				}
+				pieces += rest.substring(0, cut).trim()
+				rest = rest.substring(cut).trim()
+			}
+			if (current.isNotEmpty()) current.append(' ')
+			current.append(rest)
+		}
+		if (current.isNotEmpty()) pieces += current.toString()
+		pieces
+	}

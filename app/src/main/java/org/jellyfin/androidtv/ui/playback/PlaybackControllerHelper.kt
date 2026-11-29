@@ -225,3 +225,18 @@ private fun PlaybackController.addAskToSkipAction(mediaSegment: MediaSegmentDto)
 		.setDeleteAfterDelivery(false)
 		.send()
 }
+
+/** Format the player feeds to the audio output right now (e.g. "audio/vnd.dts.hd"), for the Psy track dialog. */
+fun PlaybackController.currentAudioMime(): String? = mVideoManager?.mExoPlayer?.audioFormat?.sampleMimeType
+
+/** Watcher for the audio output; refreshes the stream at the current position when passthrough is lost. */
+fun PlaybackController.createAudioDeviceWatcher(context: android.content.Context) = org.jellyfin.androidtv.psy.player.PsyAudioDeviceWatcher(
+	context = context.applicationContext,
+	currentMime = { currentAudioMime() },
+	onLostPassthrough = {
+		if (isPlaying || isPaused) {
+			Timber.i("Audio output changed, passthrough no longer possible: refreshing the stream")
+			refreshStream()
+		}
+	},
+)

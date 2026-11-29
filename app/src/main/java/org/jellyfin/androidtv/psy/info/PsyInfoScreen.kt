@@ -81,7 +81,10 @@ import org.jellyfin.androidtv.ui.itemhandling.BaseItemDtoBaseRowItem
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.playback.PlaybackLauncher
+import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.util.KeyProcessor
+import org.jellyfin.androidtv.util.apiclient.Response
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import org.jellyfin.androidtv.util.PlaybackHelper
 import org.jellyfin.androidtv.util.apiclient.getUrl
 import org.jellyfin.androidtv.util.apiclient.itemImages
@@ -149,6 +152,8 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto) {
 	val playbackLauncher = koinInject<PlaybackLauncher>()
 	val keyProcessor = koinInject<KeyProcessor>()
 	val scope = rememberCoroutineScope()
+	val userPreferences = koinInject<UserPreferences>()
+	val lifecycle = LocalLifecycleOwner.current.lifecycle
 
 	val hasTrailer = remember(item) { TrailerUtils.hasPlayableTrailers(context, item) }
 	val buttons = remember(item, hasTrailer) { infoButtons(item, hasTrailer) }
@@ -184,8 +189,14 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto) {
 		viewModel.restoreHandled()
 	}
 
-	fun play(position: Long?) {
-		activity?.let { playbackHelper.retrieveAndPlay(listOf(item.id), false, position, null, it) }
+	// As the upstream details page: the queue (following episodes, intros for a movie from the start) comes from getItemsToPlay.
+	fun play(positionMs: Int) {
+		playbackHelper.getItemsToPlay(context, item, positionMs == 0 && item.type == BaseItemKind.MOVIE, false, object : Response<List<BaseItemDto>>(lifecycle) {
+			override fun onResponse(response: List<BaseItemDto>) {
+				if (!isActive || response.isEmpty()) return
+				playbackLauncher.launch(context, response, positionMs, false, 0, false)
+			}
+		})
 	}
 
 	fun trailer() {
@@ -209,8 +220,8 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto) {
 
 	fun press(button: PsyInfoButton) {
 		when (button) {
-		PsyInfoButton.RESUME -> play(null)
-		PsyInfoButton.PLAY, PsyInfoButton.FROM_START -> play(0L)
+		PsyInfoButton.RESUME -> play(resumeStartMs(item.userData?.playbackPositionTicks ?: 0, userPreferences[UserPreferences.resumeSubtractDuration].toIntOrNull() ?: 0))
+		PsyInfoButton.PLAY, PsyInfoButton.FROM_START -> play(0)
 		PsyInfoButton.TRAILER -> trailer()
 		PsyInfoButton.MEDIA_DETAILS -> dialog = PsyInfoDialog.MEDIA
 		PsyInfoButton.EXTRAS -> scope.launch {
@@ -357,7 +368,7 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto) {
 	}
 
 	when (dialog) {
-		PsyInfoDialog.PLOT -> PsyTextDialog(title = item.name.orEmpty(), lines = listOfNotNull(item.taglines?.firstOrNull(), item.overview), onDismiss = { dialog = null })
+		PsyInfoDialog.PLOT -> PsyTextDialog(title = item.name.orEmpty(), lines = listOfNotNull(item.taglines?.firstOrNull()) + textChunks(item.overview.orEmpty()), onDismiss = { dialog = null })
 		PsyInfoDialog.MEDIA -> PsyTextDialog(title = "Mediendetails", lines = mediaDetailLines(item), onDismiss = { dialog = null })
 		PsyInfoDialog.EXTRAS -> PsyPickDialog(
 			title = "Extras",

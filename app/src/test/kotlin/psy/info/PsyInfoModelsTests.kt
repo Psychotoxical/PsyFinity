@@ -114,6 +114,22 @@ class PsyInfoModelsTests : FunSpec({
 		withSeriesCast(movie(people = listOf(person("Person C", PersonKind.ACTOR))), series) .people!!.map { it.name } shouldBe listOf("Person C")
 	}
 
+	test("resume starts at the saved point minus the preroll, never below zero") {
+		resumeStartMs(positionTicks = 46 * MINUTE, prerollSeconds = 0) shouldBe 46 * 60_000
+		resumeStartMs(positionTicks = 46 * MINUTE, prerollSeconds = 10) shouldBe 46 * 60_000 - 10_000
+		resumeStartMs(positionTicks = 5 * 10_000_000L, prerollSeconds = 10) shouldBe 0
+	}
+
+	test("a long text is split into pieces the full-text dialog can scroll through") {
+		val sentence = "Satz mit etwas Text darin. "
+		val text = sentence.repeat(40).trim() + "\n\nZweiter Absatz."
+		val pieces = textChunks(text, max = 300)
+		pieces.all { it.length <= 300 } shouldBe true
+		pieces.joinToString(" ").replace(" ", "") shouldBe text.replace("\n", "").replace(" ", "")
+		pieces.last() shouldBe "Zweiter Absatz."
+		textChunks("", max = 300) shouldBe emptyList()
+	}
+
 	test("media details list every stream by kind") {
 		val item = movie(streams = listOf(
 			stream(MediaStreamType.VIDEO, 0, "hevc", height = 2160),
