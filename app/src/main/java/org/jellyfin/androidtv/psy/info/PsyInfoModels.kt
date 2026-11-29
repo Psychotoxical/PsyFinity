@@ -1,5 +1,7 @@
 package org.jellyfin.androidtv.psy.info
 
+import org.jellyfin.androidtv.psy.components.PsyLanguage
+import org.jellyfin.androidtv.psy.components.tr
 import org.jellyfin.androidtv.psy.library.audioFlag
 import org.jellyfin.androidtv.psy.library.shortLanguage
 import org.jellyfin.androidtv.psy.library.videoCodecFlag
@@ -31,22 +33,22 @@ private fun names(item: BaseItemDto, kind: PersonKind): List<String> =
 
 /** The data column of the info page, in the order of the mockup; rows without a value are left out. */
 fun infoRows(item: BaseItemDto, now: LocalDateTime): List<PsyInfoRow> = buildList {
-	if (item.type == BaseItemKind.EPISODE) item.seriesName?.takeIf(String::isNotBlank)?.let { add(PsyInfoRow("Serie", it)) }
-	names(item, PersonKind.DIRECTOR).takeIf { it.isNotEmpty() }?.let { add(PsyInfoRow("Regie", it.joinToString(", "))) }
-	names(item, PersonKind.WRITER).takeIf { it.isNotEmpty() }?.let { add(PsyInfoRow("Drehbuch", it.joinToString(", "))) }
+	if (item.type == BaseItemKind.EPISODE) item.seriesName?.takeIf(String::isNotBlank)?.let { add(PsyInfoRow(tr("Serie", "Series"), it)) }
+	names(item, PersonKind.DIRECTOR).takeIf { it.isNotEmpty() }?.let { add(PsyInfoRow(tr("Regie", "Director"), it.joinToString(", "))) }
+	names(item, PersonKind.WRITER).takeIf { it.isNotEmpty() }?.let { add(PsyInfoRow(tr("Drehbuch", "Writer"), it.joinToString(", "))) }
 	val rating = listOfNotNull(
-		item.communityRating?.let { "★ " + String.format(Locale.GERMAN, "%.1f", it) },
+		item.communityRating?.let { "★ " + String.format(PsyLanguage.locale, "%.1f", it) },
 		item.officialRating?.substringBefore(" / ")?.takeIf(String::isNotBlank),
 	)
-	if (rating.isNotEmpty()) add(PsyInfoRow("Bewertung", rating.joinToString(" · ")))
+	if (rating.isNotEmpty()) add(PsyInfoRow(tr("Bewertung", "Rating"), rating.joinToString(" · ")))
 	item.genres?.takeIf { it.isNotEmpty() }?.let { add(PsyInfoRow("Genre", it.joinToString(", "))) }
-	item.productionLocations?.takeIf { it.isNotEmpty() }?.let { add(PsyInfoRow("Land", it.joinToString(", "))) }
+	item.productionLocations?.takeIf { it.isNotEmpty() }?.let { add(PsyInfoRow(tr("Land", "Country"), it.joinToString(", "))) }
 	item.studios?.mapNotNull { it.name }?.takeIf { it.isNotEmpty() }?.let { add(PsyInfoRow("Studio", it.joinToString(", "))) }
 	val runtime = item.runTimeTicks?.takeIf { it > 0 }
 	if (runtime != null) {
 		val remaining = runtime - (item.userData?.playbackPositionTicks ?: 0).coerceIn(0, runtime)
 		val end = now.plusSeconds(remaining / TICKS_PER_SECOND)
-		add(PsyInfoRow("Laufzeit", "${Math.round(runtime.toDouble() / TICKS_PER_MINUTE)} min · endet um ${end.format(clockFormat)}"))
+		add(PsyInfoRow(tr("Laufzeit", "Runtime"), tr("${Math.round(runtime.toDouble() / TICKS_PER_MINUTE)} min · endet um ${end.format(clockFormat)}", "${Math.round(runtime.toDouble() / TICKS_PER_MINUTE)} min · ends at ${end.format(clockFormat)}")))
 	}
 }
 
@@ -109,18 +111,18 @@ private fun languageOf(stream: MediaStream): String? =
 	stream.language?.takeIf { it.isNotBlank() && it != "und" }?.let(::shortLanguage)
 
 private fun tagsOf(stream: MediaStream): List<String> = listOfNotNull(
-	"Standard".takeIf { stream.isDefault },
-	"Erzwungen".takeIf { stream.isForced },
-	"Hörgeschädigt".takeIf { stream.isHearingImpaired },
+	tr("Standard", "Default").takeIf { stream.isDefault },
+	tr("Erzwungen", "Forced").takeIf { stream.isForced },
+	tr("Hörgeschädigt", "SDH").takeIf { stream.isHearingImpaired },
 	stream.title?.takeIf(String::isNotBlank),
 )
 
 /** "Mediendetails": one line per video, audio and subtitle stream. */
 fun mediaDetailLines(item: BaseItemDto): List<String> = streamsOf(item).mapNotNull { stream ->
 	when (stream.type) {
-		MediaStreamType.VIDEO -> listOfNotNull("Bild", stream.height?.let { "${it}p" }, videoCodecFlag(stream.codec.orEmpty()).text)
-		MediaStreamType.AUDIO -> listOfNotNull("Ton", languageOf(stream), audioFlag(stream).text) + tagsOf(stream)
-		MediaStreamType.SUBTITLE -> listOfNotNull("Untertitel", languageOf(stream), stream.codec?.uppercase()) + tagsOf(stream)
+		MediaStreamType.VIDEO -> listOfNotNull(tr("Bild", "Video"), stream.height?.let { "${it}p" }, videoCodecFlag(stream.codec.orEmpty()).text)
+		MediaStreamType.AUDIO -> listOfNotNull(tr("Ton", "Audio"), languageOf(stream), audioFlag(stream).text) + tagsOf(stream)
+		MediaStreamType.SUBTITLE -> listOfNotNull(tr("Untertitel", "Subtitles"), languageOf(stream), stream.codec?.uppercase()) + tagsOf(stream)
 		else -> null
 	}?.joinToString(" · ")
 }

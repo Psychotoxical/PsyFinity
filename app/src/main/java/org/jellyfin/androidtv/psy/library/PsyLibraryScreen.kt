@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.psy.library
 
+import org.jellyfin.androidtv.psy.components.tr
 import android.widget.ImageView
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Image
@@ -93,33 +94,33 @@ fun libraryCrumb(level: PsyLibraryLevel, label: String, parentName: String?, sor
 	is PsyLibraryLevel.Movies, is PsyLibraryLevel.Shows, is PsyLibraryLevel.Files -> "$label / ${sort.label}"
 	is PsyLibraryLevel.Collection, is PsyLibraryLevel.Seasons, is PsyLibraryLevel.Person -> "$label / ${parentName.orEmpty()}"
 	is PsyLibraryLevel.Episodes -> "${parentName.orEmpty()} / $label"
-	is PsyLibraryLevel.Artists -> "$label / Interpreten"
+	is PsyLibraryLevel.Artists -> tr("$label / Interpreten", "$label / Artists")
 	is PsyLibraryLevel.Albums, is PsyLibraryLevel.Songs, is PsyLibraryLevel.Genres, is PsyLibraryLevel.Playlists -> "$label / ${areaLabel(level)}"
 	is PsyLibraryLevel.ArtistAlbums, is PsyLibraryLevel.AlbumTracks, is PsyLibraryLevel.GenreAlbums, is PsyLibraryLevel.PlaylistTracks -> "$label / ${parentName.orEmpty()}"
-	is PsyLibraryLevel.Folder -> if (level.folder == level.view) "$label / Ordner" else "$label / ${parentName.orEmpty()}"
+	is PsyLibraryLevel.Folder -> if (level.folder == level.view) tr("$label / Ordner", "$label / Folders") else "$label / ${parentName.orEmpty()}"
 }
 
 /** "Sortiert nach: Titel"; collections are always ordered by year, episodes and seasons by number. */
 fun sortCaption(level: PsyLibraryLevel, sort: PsyLibrarySort): String = when (level) {
-	is PsyLibraryLevel.Collection -> "Nach Jahr"
-	is PsyLibraryLevel.Seasons -> "Staffeln"
-	is PsyLibraryLevel.Episodes -> "Folgen"
-	is PsyLibraryLevel.Person -> "In deiner Sammlung"
-	is PsyLibraryLevel.Artists -> "Nach Name"
-	is PsyLibraryLevel.ArtistAlbums -> "Alben nach Jahr"
-	is PsyLibraryLevel.AlbumTracks -> "Titel"
-	is PsyLibraryLevel.Genres -> "Nach Name"
-	is PsyLibraryLevel.GenreAlbums -> "Alben nach Name"
-	is PsyLibraryLevel.Playlists -> "Nach Name"
-	is PsyLibraryLevel.PlaylistTracks -> "In Listen-Reihenfolge"
-	is PsyLibraryLevel.Folder -> "Ordner zuerst, dann nach Name"
-	else -> "Sortiert nach: ${sort.label}"
+	is PsyLibraryLevel.Collection -> tr("Nach Jahr", "By year")
+	is PsyLibraryLevel.Seasons -> tr("Staffeln", "Seasons")
+	is PsyLibraryLevel.Episodes -> tr("Folgen", "Episodes")
+	is PsyLibraryLevel.Person -> tr("In deiner Sammlung", "In your library")
+	is PsyLibraryLevel.Artists -> tr("Nach Name", "By name")
+	is PsyLibraryLevel.ArtistAlbums -> tr("Alben nach Jahr", "Albums by year")
+	is PsyLibraryLevel.AlbumTracks -> tr("Titel", "Tracks")
+	is PsyLibraryLevel.Genres -> tr("Nach Name", "By name")
+	is PsyLibraryLevel.GenreAlbums -> tr("Alben nach Name", "Albums by name")
+	is PsyLibraryLevel.Playlists -> tr("Nach Name", "By name")
+	is PsyLibraryLevel.PlaylistTracks -> tr("In Listen-Reihenfolge", "In playlist order")
+	is PsyLibraryLevel.Folder -> tr("Ordner zuerst, dann nach Name", "Folders first, then by name")
+	else -> tr("Sortiert nach: ${sort.label}", "Sorted by: ${sort.label}")
 }
 
-/** "Ungesehen", "Favoriten" in the top bar when a filter is active. */
+/** "Ungesehen", tr("Favoriten", "Favorites") in the top bar when a filter is active. */
 fun filterCaption(filter: PsyLibraryFilter): String? = listOfNotNull(
 	filter.played?.let(::playedFilterLabel),
-	"Favoriten".takeIf { filter.favoritesOnly },
+	tr("Favoriten", "Favorites").takeIf { filter.favoritesOnly },
 ).takeIf { it.isNotEmpty() }?.joinToString(", ")
 
 @Composable
@@ -242,9 +243,9 @@ fun PsyLibraryScreen(
 			modifier = Modifier.clearAndSetSemantics { },
 			title = libraryCrumb(level, label, parentName, viewModel.sort),
 			subtitle = when {
-				ready != null -> listOfNotNull(sortCaption(level, viewModel.sort), filterCaption(viewModel.filter), "Ansicht: ${currentView.label}".takeIf { currentView != PsyLibraryView.LIST }, "${focused + 1} / ${ready.total}").joinToString(" · ")
+				ready != null -> listOfNotNull(sortCaption(level, viewModel.sort), filterCaption(viewModel.filter), tr("Ansicht: ${currentView.label}", "View: ${currentView.label}").takeIf { currentView != PsyLibraryView.LIST }, "${focused + 1} / ${ready.total}").joinToString(" · ")
 				// An empty list says why: which sort and filter are active.
-				state == PsyLibraryState.Empty -> listOfNotNull(sortCaption(level, viewModel.sort), filterCaption(viewModel.filter), "0 Einträge").joinToString(" · ")
+				state == PsyLibraryState.Empty -> listOfNotNull(sortCaption(level, viewModel.sort), filterCaption(viewModel.filter), tr("0 Einträge", "0 items")).joinToString(" · ")
 				else -> null
 			},
 		)
@@ -317,7 +318,7 @@ fun PsyLibraryScreen(
 					PsyLibraryState.Loading -> Unit
 					PsyLibraryState.Empty, PsyLibraryState.Failed -> Column(modifier = Modifier.fillMaxSize().padding(4.dp)) {
 						Text(
-							if (state == PsyLibraryState.Empty) "Keine Einträge" else "Gerade nicht erreichbar",
+							if (state == PsyLibraryState.Empty) tr("Keine Einträge", "No items") else tr("Gerade nicht erreichbar", "Not reachable right now"),
 							color = PsyColors.subtext0,
 							fontSize = 13.sp,
 							modifier = Modifier.padding(10.dp),
@@ -325,8 +326,8 @@ fun PsyLibraryScreen(
 						actions.forEachIndexed { index, action ->
 							PsyListRow(
 								headline = when (action) {
-									PsyEmptyAction.RETRY -> "Erneut laden"
-									PsyEmptyAction.OPTIONS -> "Optionen"
+									PsyEmptyAction.RETRY -> tr("Erneut laden", "Reload")
+									PsyEmptyAction.OPTIONS -> tr("Optionen", "Options")
 								},
 								onClick = {
 									when (action) {
@@ -447,7 +448,7 @@ fun PsyLibraryScreen(
 			horizontalArrangement = Arrangement.spacedBy(7.dp),
 		) {
 			Image(imageVector = PsyIcons.menu, contentDescription = null, colorFilter = ColorFilter.tint(PsyColors.mauve), modifier = Modifier.size(15.dp))
-			Text("Optionen", color = PsyColors.subtext0, fontSize = 13.sp)
+			Text(tr("Optionen", "Options"), color = PsyColors.subtext0, fontSize = 13.sp)
 			// Wall shows posters only: the focused title sits in the bar (design 17).
 			if (currentView == PsyLibraryView.WALL) focusedLine?.let {
 				Text(it.title, color = PsyColors.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 20.dp))
@@ -455,7 +456,7 @@ fun PsyLibraryScreen(
 			Spacer(Modifier.weight(1f))
 			val flagSource = details?.takeIf { it.id == focusedLine?.item?.id }
 			if (level is PsyLibraryLevel.Person) {
-				focusedLine?.role?.let { Text("Rolle: $it", color = PsyColors.subtext0, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+				focusedLine?.role?.let { Text(tr("Rolle: $it", "Role: $it"), color = PsyColors.subtext0, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 			} else if (flagSource != null && focusedLine != null) {
 				mediaFlags(flagSource, focusedLine.kind).forEach { PsyFlag(it.text, it.highlighted) }
 			}

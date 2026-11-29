@@ -230,6 +230,10 @@
     <string name="pref_plot_autoscroll">Scroll long descriptions</string>
     <string name="pref_plot_autoscroll_description">Long plots on the info page scroll slowly by themselves</string>
     <string name="pref_mirror_lists">Mirror the lists</string>
+    <string name="pref_about_version">PsyFinity version</string>
+    <string name="pref_about_based_on">Based on Jellyfin for Android TV</string>
+    <string name="pref_about_based_on_caption">PsyFinity is a fork of the official Jellyfin app (github.com/jellyfin/jellyfin-androidtv), licensed under GPL 2.0 like it</string>
+    <string name="pref_about_source">Source code</string>
     <string name="pref_mirror_lists_description">Poster on the left, text on the right</string>
     <string name="lbl_show_premieres">Show season premieres</string>
     <string name="desc_premieres">Show a row of new episode pilots for any series you watch</string>
@@ -510,7 +514,7 @@
     <string name="crash_report_toast">Oops! Something went wrong, a crash report was sent to your Jellyfin server.</string>
     <string name="server_setup_incomplete">The setup of this server has not been completed. Open Jellyfin in a web browser to finish setup before signing in.</string>
     <string name="episode_name_special">special</string>
-    <string name="app_notification_beta">App updated to %1$s\nThank you for participating in the Jellyfin beta program.</string>
+    <string name="app_notification_beta">App updated to %1$s\nThank you for testing PsyFinity.</string>
     <string name="item_deleted">%1$s deleted</string>
     <string name="item_deletion_failed">Unable to delete %1$s</string>
     <string name="pref_enable_media_management">Enable media management</string>

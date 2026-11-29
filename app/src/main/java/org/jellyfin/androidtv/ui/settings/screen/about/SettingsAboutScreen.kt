@@ -36,8 +36,8 @@ fun SettingsAboutScreen(launchedFromLogin: Boolean = false) {
 		}
 
 		item {
-			val heading = "Jellyfin app version"
-			val caption = "jellyfin-androidtv ${BuildConfig.VERSION_NAME} ${BuildConfig.BUILD_TYPE}"
+			val heading = stringResource(R.string.pref_about_version)
+			val caption = "PsyFinity ${BuildConfig.VERSION_NAME} ${BuildConfig.BUILD_TYPE}"
 			ListButton(
 				leadingContent = { Icon(painterResource(R.drawable.ic_psyfinity), contentDescription = null) },
 				headingContent = { Text(heading) },
@@ -56,6 +56,31 @@ fun SettingsAboutScreen(launchedFromLogin: Boolean = false) {
 				captionContent = { Text(caption) },
 				onClick = copyAction(ClipData.newPlainText(heading, caption)),
 				modifier = Modifier.focusKey("device_model")
+			)
+		}
+
+		// PsyFinity is a fork: the original app and its license are named here.
+		item {
+			val heading = stringResource(R.string.pref_about_based_on)
+			val caption = stringResource(R.string.pref_about_based_on_caption)
+			ListButton(
+				leadingContent = { Icon(painterResource(R.drawable.ic_jellyfin), contentDescription = null) },
+				headingContent = { Text(heading) },
+				captionContent = { Text(caption) },
+				onClick = copyAction(ClipData.newPlainText(heading, "https://github.com/jellyfin/jellyfin-androidtv")),
+				modifier = Modifier.focusKey("based_on")
+			)
+		}
+
+		item {
+			val heading = stringResource(R.string.pref_about_source)
+			val caption = "github.com/Psychotoxical/PsyFinity"
+			ListButton(
+				leadingContent = { Icon(painterResource(R.drawable.ic_psyfinity), contentDescription = null) },
+				headingContent = { Text(heading) },
+				captionContent = { Text(caption) },
+				onClick = copyAction(ClipData.newPlainText(heading, "https://$caption")),
+				modifier = Modifier.focusKey("source")
 			)
 		}
 

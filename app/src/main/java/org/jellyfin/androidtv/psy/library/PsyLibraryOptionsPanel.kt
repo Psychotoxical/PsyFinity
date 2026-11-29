@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.psy.library
 
+import org.jellyfin.androidtv.psy.components.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -84,10 +85,10 @@ fun PsyLibraryOptionsPanel(
 				},
 			verticalArrangement = Arrangement.spacedBy(3.dp),
 		) {
-			Text("Ansicht", color = PsyColors.mauve, fontSize = 13.sp, fontFamily = PsyType.display, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 12.dp, bottom = 4.dp))
+			Text(tr("Ansicht", "View"), color = PsyColors.mauve, fontSize = 13.sp, fontFamily = PsyType.display, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 12.dp, bottom = 4.dp))
 			if (view != null && onView != null) {
 				PsyListRow(
-					headline = "Ansicht",
+					headline = tr("Ansicht", "View"),
 					supporting = view.label,
 					onClick = onView,
 					modifier = Modifier.fillMaxWidth().focusRequester(firstFocus),
@@ -96,7 +97,7 @@ fun PsyLibraryOptionsPanel(
 			val area = areaLabel(level)
 			if (onArea != null && area != null) {
 				PsyListRow(
-					headline = "Bereich",
+					headline = tr("Bereich", "Area"),
 					supporting = area,
 					onClick = onArea,
 					modifier = Modifier.fillMaxWidth().then(if (onView == null) Modifier.focusRequester(firstFocus) else Modifier),
@@ -104,7 +105,7 @@ fun PsyLibraryOptionsPanel(
 			}
 			if (options.isNotEmpty()) {
 				PsyListRow(
-					headline = "Sortieren nach",
+					headline = tr("Sortieren nach", "Sort by"),
 					supporting = sort.label,
 					onClick = {
 						val next = options[(options.indexOf(sort) + 1).mod(options.size)]
@@ -113,26 +114,26 @@ fun PsyLibraryOptionsPanel(
 					modifier = Modifier.fillMaxWidth().then(if (onArea == null && onView == null) Modifier.focusRequester(firstFocus) else Modifier),
 				)
 				PsyListRow(
-					headline = "Reihenfolge",
+					headline = tr("Reihenfolge", "Order"),
 					supporting = orderLabel(order),
 					onClick = { onChange(sort, reversedOrder(order), filter) },
 					modifier = Modifier.fillMaxWidth(),
 				)
 				PsyListRow(
-					headline = "Anzeigen",
+					headline = tr("Anzeigen", "Show"),
 					supporting = playedFilterLabel(filter.played),
 					onClick = { onChange(sort, order, filter.copy(played = nextPlayedFilter(filter.played))) },
 					modifier = Modifier.fillMaxWidth(),
 				)
 				PsyListRow(
-					headline = "Nur Favoriten",
-					supporting = if (filter.favoritesOnly) "An" else "Aus",
+					headline = tr("Nur Favoriten", "Favorites only"),
+					supporting = if (filter.favoritesOnly) tr("An", "On") else tr("Aus", "Off"),
 					onClick = { onChange(sort, order, filter.copy(favoritesOnly = !filter.favoritesOnly)) },
 					modifier = Modifier.fillMaxWidth(),
 				)
 			}
 			PsyListRow(
-				headline = "Suche",
+				headline = tr("Suche", "Search"),
 				onClick = onSearch,
 				modifier = Modifier.fillMaxWidth().then(if (options.isEmpty() && onArea == null && onView == null) Modifier.focusRequester(firstFocus) else Modifier),
 			)

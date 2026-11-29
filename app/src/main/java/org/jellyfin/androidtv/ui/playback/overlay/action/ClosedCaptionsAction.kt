@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.playback.overlay.action
 
+import org.jellyfin.androidtv.psy.components.tr
 import android.content.Context
 import android.view.View
 import androidx.activity.ComponentDialog
@@ -43,13 +44,13 @@ class ClosedCaptionsAction(
 
 		// Psy: own dialog with language, tags and format; "Aus" first as upstream.
 		val current = playbackController.subtitleStreamIndex
-		val off = PsyTrackChoice(-1, PsyTrackLine("Aus", emptyList(), ""), current == -1)
+		val off = PsyTrackChoice(-1, PsyTrackLine(tr("Aus", "Off"), emptyList(), ""), current == -1)
 		val subtitles = playbackController.currentMediaSource.mediaStreams.orEmpty()
 			.filter { it.type == MediaStreamType.SUBTITLE }
 			.map { PsyTrackChoice(it.index, trackLine(it), it.index == current) }
 		popup = PsyTrackDialog.show(
 			context = context,
-			title = "Untertitel",
+			title = tr("Untertitel", "Subtitles"),
 			output = null,
 			choices = listOf(off) + subtitles,
 			// The player may have ended meanwhile (dialog over Next Up): then there is nothing to switch.

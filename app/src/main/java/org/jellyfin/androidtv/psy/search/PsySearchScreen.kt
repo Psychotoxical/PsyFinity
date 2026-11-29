@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.psy.search
 
+import org.jellyfin.androidtv.psy.components.tr
 import android.widget.ImageView
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Image
@@ -79,10 +80,10 @@ import java.util.UUID
 
 private val noLibrary = PsyLibraryLevel.Movies(UUID(0, 0))
 
-/** Short line on the right of a hit: year, "Serie", the series of an episode. */
+/** Short line on the right of a hit: year, tr("Serie", "Series"), the series of an episode. */
 private fun hitTrailing(item: BaseItemDto): String? = when (item.type) {
 	BaseItemKind.MOVIE -> item.productionYear?.toString()
-	BaseItemKind.SERIES -> item.productionYear?.toString() ?: "Serie"
+	BaseItemKind.SERIES -> item.productionYear?.toString() ?: tr("Serie", "Series")
 	BaseItemKind.EPISODE -> item.seriesName
 	else -> null
 }
@@ -131,10 +132,10 @@ fun PsySearchScreen(viewModel: PsySearchViewModel) {
 
 	Box(modifier = Modifier.fillMaxSize()) {
 		PsyTopBar(
-			title = "Suche",
+			title = tr("Suche", "Search"),
 			subtitle = when (val s = state) {
-				is PsySearchState.Ready -> "${s.rows.count { it is PsySearchRow.Hit }} Treffer"
-				PsySearchState.Loading -> "Sucht …"
+				is PsySearchState.Ready -> tr("${s.rows.count { it is PsySearchRow.Hit }} Treffer", "${s.rows.count { it is PsySearchRow.Hit }} hits")
+				PsySearchState.Loading -> tr("Sucht …", "Searching …")
 				else -> null
 			},
 		)
@@ -175,10 +176,10 @@ fun PsySearchScreen(viewModel: PsySearchViewModel) {
 							},
 					)
 					when (state) {
-						PsySearchState.Idle -> PsyHint("Mindestens zwei Zeichen eingeben")
+						PsySearchState.Idle -> PsyHint(tr("Mindestens zwei Zeichen eingeben", "Type at least two characters"))
 						PsySearchState.Loading -> Unit
-						PsySearchState.Empty -> PsyHint("Nichts gefunden")
-						PsySearchState.Failed -> PsyHint("Gerade nicht erreichbar")
+						PsySearchState.Empty -> PsyHint(tr("Nichts gefunden", "Nothing found"))
+						PsySearchState.Failed -> PsyHint(tr("Gerade nicht erreichbar", "Not reachable right now"))
 						is PsySearchState.Ready -> LazyColumn(modifier = Modifier.fillMaxSize().padding(top = 4.dp)) {
 							itemsIndexed(rows, key = { index, row -> if (row is PsySearchRow.Hit) "${row.group}-${row.item.id}" else "h$index" }) { index, row ->
 								when (row) {
@@ -250,7 +251,7 @@ private fun PsySearchField(term: String, onChange: (String) -> Unit, modifier: M
 			) {
 				Image(imageVector = PsyIcons.search, contentDescription = null, colorFilter = ColorFilter.tint(PsyColors.mauve), modifier = Modifier.size(16.dp))
 				Box {
-					if (term.isEmpty()) Text("Titel, Serie oder Person", color = PsyColors.overlay0, fontSize = 15.sp)
+					if (term.isEmpty()) Text(tr("Titel, Serie oder Person", "Title, series or person"), color = PsyColors.overlay0, fontSize = 15.sp)
 					inner()
 				}
 			}

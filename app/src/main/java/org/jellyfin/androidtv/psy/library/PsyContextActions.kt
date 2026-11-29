@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.psy.library
 
+import org.jellyfin.androidtv.psy.components.tr
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -59,19 +60,19 @@ fun contextActions(item: BaseItemDto, inContinueList: Boolean, isFile: Boolean =
 }
 
 fun contextLabel(action: PsyContextAction, positionTicks: Long): String = when (action) {
-	PsyContextAction.RESUME -> "Fortsetzen ab ${clock(positionTicks)}"
-	PsyContextAction.PLAY -> "Abspielen"
-	PsyContextAction.FROM_START -> "Von vorn abspielen"
-	PsyContextAction.NEXT_UP -> "Nächste Folge abspielen"
-	PsyContextAction.FIRST_UNWATCHED -> "Erste ungesehene Folge"
-	PsyContextAction.SHUFFLE -> "Zufällig abspielen"
-	PsyContextAction.DETAILS -> "Informationen"
-	PsyContextAction.MARK_PLAYED -> "Als gesehen markieren"
-	PsyContextAction.MARK_UNPLAYED -> "Als ungesehen markieren"
-	PsyContextAction.FAVORITE_ADD -> "Zu Favoriten"
-	PsyContextAction.FAVORITE_REMOVE -> "Aus Favoriten entfernen"
-	PsyContextAction.REMOVE_FROM_CONTINUE -> "Aus Weiterschauen entfernen"
-	PsyContextAction.QUEUE -> "Zur Warteschlange"
+	PsyContextAction.RESUME -> tr("Fortsetzen ab ${clock(positionTicks)}", "Resume from ${clock(positionTicks)}")
+	PsyContextAction.PLAY -> tr("Abspielen", "Play")
+	PsyContextAction.FROM_START -> tr("Von vorn abspielen", "Play from start")
+	PsyContextAction.NEXT_UP -> tr("Nächste Folge abspielen", "Play next episode")
+	PsyContextAction.FIRST_UNWATCHED -> tr("Erste ungesehene Folge", "First unwatched episode")
+	PsyContextAction.SHUFFLE -> tr("Zufällig abspielen", "Shuffle")
+	PsyContextAction.DETAILS -> tr("Informationen", "Information")
+	PsyContextAction.MARK_PLAYED -> tr("Als gesehen markieren", "Mark as watched")
+	PsyContextAction.MARK_UNPLAYED -> tr("Als ungesehen markieren", "Mark as unwatched")
+	PsyContextAction.FAVORITE_ADD -> tr("Zu Favoriten", "Add to favorites")
+	PsyContextAction.FAVORITE_REMOVE -> tr("Aus Favoriten entfernen", "Remove from favorites")
+	PsyContextAction.REMOVE_FROM_CONTINUE -> tr("Aus Weiterschauen entfernen", "Remove from continue watching")
+	PsyContextAction.QUEUE -> tr("Zur Warteschlange", "Add to queue")
 	PsyContextAction.INSTANT_MIX -> "Instant Mix"
 }
 

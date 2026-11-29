@@ -1,5 +1,7 @@
 package org.jellyfin.androidtv.psy.library
 
+import org.jellyfin.androidtv.psy.components.PsyLanguage
+import org.jellyfin.androidtv.psy.components.tr
 import android.widget.ImageView
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -109,7 +111,7 @@ fun PsyLibraryViewContent(
 						PsyViewRow(line, index, actions) { isFocused ->
 							val color = if (isFocused) PsyColors.mantle else PsyColors.subtext0
 							line.item.runTimeTicks?.takeIf { it > 0 }?.let { Text("${Math.round(it.toDouble() / TICKS_PER_MINUTE)} min", color = color, fontSize = 12.sp, modifier = Modifier.width(60.dp), textAlign = TextAlign.End) }
-							line.item.communityRating?.let { Text("★ " + String.format(Locale.GERMAN, "%.1f", it), color = color, fontSize = 12.sp, modifier = Modifier.width(50.dp), textAlign = TextAlign.End) }
+							line.item.communityRating?.let { Text("★ " + String.format(PsyLanguage.locale, "%.1f", it), color = color, fontSize = 12.sp, modifier = Modifier.width(50.dp), textAlign = TextAlign.End) }
 							line.trailing?.let { Text(it, color = color, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp)) }
 						}
 					}
@@ -293,8 +295,8 @@ private fun PsyBanner(line: PsyLibraryLine, focused: Boolean) {
 				horizontalArrangement = Arrangement.spacedBy(12.dp),
 			) {
 				Text(line.title, color = PsyColors.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-				line.item.communityRating?.let { Text("★ " + String.format(Locale.GERMAN, "%.1f", it), color = PsyColors.text, fontSize = 12.sp) }
-				line.trailing?.let { Text("$it gesehen", color = PsyColors.subtext0, fontSize = 12.sp) }
+				line.item.communityRating?.let { Text("★ " + String.format(PsyLanguage.locale, "%.1f", it), color = PsyColors.text, fontSize = 12.sp) }
+				line.trailing?.let { Text(tr("$it gesehen", "$it watched"), color = PsyColors.subtext0, fontSize = 12.sp) }
 			}
 		}
 	}

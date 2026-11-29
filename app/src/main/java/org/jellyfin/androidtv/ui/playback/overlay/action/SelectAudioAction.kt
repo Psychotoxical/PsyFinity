@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.playback.overlay.action
 
+import org.jellyfin.androidtv.psy.components.tr
 import android.content.Context
 import android.view.View
 import androidx.activity.ComponentDialog
@@ -40,7 +41,7 @@ class SelectAudioAction(
 		val output = outputPanel(currentAudioDevice(context), isPassedThrough(context, playbackController.currentAudioMime()))
 		popup = PsyTrackDialog.show(
 			context = context,
-			title = "Tonspur",
+			title = tr("Tonspur", "Audio track"),
 			output = output,
 			choices = audioTracks.map { PsyTrackChoice(it.index, trackLine(it), it.index == currentAudioIndex) },
 			onPick = { index -> if (playbackController.hasFragment()) playbackController.switchAudioStream(index) },

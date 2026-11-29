@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.psy.player
 
+import org.jellyfin.androidtv.psy.components.tr
 import android.widget.ImageView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -87,7 +88,7 @@ import org.koin.compose.koinInject
 
 private const val QUEUE_PEEK = 30
 
-/** "Läuft gerade" (mockup 14): cover and info left, lyrics in the middle, queue right, controls below. */
+/** tr("Läuft gerade", "Now playing") (mockup 14): cover and info left, lyrics in the middle, queue right, controls below. */
 @Composable
 fun PsyNowPlayingScreen() {
 	val playbackManager = koinInject<PlaybackManager>()
@@ -140,9 +141,9 @@ fun PsyNowPlayingScreen() {
 		val info = item?.let(::nowPlayingInfo)
 		PsyTopBar(
 			modifier = Modifier.clearAndSetSemantics { },
-			title = "Läuft gerade",
+			title = tr("Läuft gerade", "Now playing"),
 			subtitle = mediaManager.currentAudioQueueDisplayPosition?.let { pos ->
-				mediaManager.currentAudioQueueDisplaySize?.let { "Titel $pos von $it" }
+				mediaManager.currentAudioQueueDisplaySize?.let { tr("Titel $pos von $it", "Track $pos of $it") }
 			},
 		)
 
@@ -205,7 +206,7 @@ fun PsyNowPlayingScreen() {
 				)
 			} else {
 				Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-					Text("Kein Liedtext", color = PsyColors.subtext0, fontSize = 13.sp)
+					Text(tr("Kein Liedtext", "No lyrics"), color = PsyColors.subtext0, fontSize = 13.sp)
 					item?.overview?.takeIf(String::isNotBlank)?.let {
 						Text(it, color = PsyColors.text, fontSize = 13.5.sp, lineHeight = 18.sp, maxLines = 14, overflow = TextOverflow.Ellipsis)
 					}
@@ -223,9 +224,9 @@ fun PsyNowPlayingScreen() {
 			shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp),
 		) {
 			Column(modifier = Modifier.fillMaxSize().padding(4.dp)) {
-				Text("Als Nächstes", color = PsyColors.mauve, fontSize = 13.sp, fontFamily = PsyType.display, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 4.dp))
+				Text(tr("Als Nächstes", "Up next"), color = PsyColors.mauve, fontSize = 13.sp, fontFamily = PsyType.display, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 4.dp))
 				if (upcoming.isEmpty()) {
-					Text("Warteschlange leer", color = PsyColors.subtext0, fontSize = 13.sp, modifier = Modifier.padding(start = 12.dp))
+					Text(tr("Warteschlange leer", "Queue empty"), color = PsyColors.subtext0, fontSize = 13.sp, modifier = Modifier.padding(start = 12.dp))
 				}
 				LazyColumn(modifier = Modifier.fillMaxSize()) {
 					itemsIndexed(upcoming, key = { index, e -> "$index-${e.baseItem?.id}" }) { _, next ->
@@ -272,20 +273,20 @@ fun PsyNowPlayingScreen() {
 			}
 			Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
 				Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-					PsyRoundButton(PsyIcons.skipBack, "Zurück", enabled = mediaManager.hasPrevAudioItem()) { mediaManager.prevAudioItem() }
-					PsyRoundButton(PsyIcons.rewind, "Zurückspulen") { mediaManager.rewind() }
+					PsyRoundButton(PsyIcons.skipBack, tr("Zurück", "Previous"), enabled = mediaManager.hasPrevAudioItem()) { mediaManager.prevAudioItem() }
+					PsyRoundButton(PsyIcons.rewind, tr("Zurückspulen", "Rewind")) { mediaManager.rewind() }
 					PsyRoundButton(
 						if (playState == PlayState.PLAYING) PsyIcons.pause else PsyIcons.play,
 						"Pause",
 						modifier = Modifier.focusRequester(playFocus),
 					) { mediaManager.togglePlayPause() }
-					PsyRoundButton(PsyIcons.fastForward, "Vorspulen") { mediaManager.fastForward() }
-					PsyRoundButton(PsyIcons.skipForward, "Weiter", enabled = mediaManager.hasNextAudioItem()) { mediaManager.nextAudioItem() }
+					PsyRoundButton(PsyIcons.fastForward, tr("Vorspulen", "Fast forward")) { mediaManager.fastForward() }
+					PsyRoundButton(PsyIcons.skipForward, tr("Weiter", "Next"), enabled = mediaManager.hasNextAudioItem()) { mediaManager.nextAudioItem() }
 					Spacer(Modifier.width(18.dp))
-					PsyRoundButton(PsyIcons.shuffle, "Zufall", active = shuffleOn(order)) { mediaManager.shuffleAudioQueue() }
-					PsyRoundButton(PsyIcons.repeat, "Wiederholen", active = repeatOn(repeat)) { mediaManager.toggleRepeat() }
+					PsyRoundButton(PsyIcons.shuffle, tr("Zufall", "Shuffle"), active = shuffleOn(order)) { mediaManager.shuffleAudioQueue() }
+					PsyRoundButton(PsyIcons.repeat, tr("Wiederholen", "Repeat"), active = repeatOn(repeat)) { mediaManager.toggleRepeat() }
 					// Shows what the middle switches to: the picture while lyrics are on, the text while the picture is.
-					PsyRoundButton(if (showLyrics) PsyIcons.image else PsyIcons.lyrics, if (showLyrics) "Interpretenbild" else "Liedtext") {
+					PsyRoundButton(if (showLyrics) PsyIcons.image else PsyIcons.lyrics, if (showLyrics) tr("Interpretenbild", "Artist image") else tr("Liedtext", "Lyrics")) {
 						showLyrics = !showLyrics
 						userPreferences[UserPreferences.nowPlayingLyrics] = showLyrics
 					}

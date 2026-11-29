@@ -1,5 +1,7 @@
 package org.jellyfin.androidtv.psy.library
 
+import org.jellyfin.androidtv.psy.components.PsyLanguage
+import org.jellyfin.androidtv.psy.components.tr
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaStream
@@ -170,19 +172,19 @@ fun leftPanel(item: BaseItemDto, level: PsyLibraryLevel, libraryRoot: String?): 
 			BaseItemKind.SERIES, BaseItemKind.SEASON -> {
 				item.productionYear?.let { add(it.toString()) }
 				val total = item.recursiveItemCount ?: item.childCount
-				total?.takeIf { it > 0 }?.let { add(if (it == 1) "1 Folge" else "$it Folgen") }
+				total?.takeIf { it > 0 }?.let { add(if (it == 1) tr("1 Folge", "1 episode") else tr("$it Folgen", "$it episodes")) }
 				val unplayed = item.userData?.unplayedItemCount
-				if (total != null && unplayed != null && total - unplayed > 0) add("${total - unplayed} gesehen")
+				if (total != null && unplayed != null && total - unplayed > 0) add(tr("${total - unplayed} gesehen", "${total - unplayed} watched"))
 			}
 			else -> {
 				if (level !is PsyLibraryLevel.Files) item.productionYear?.let { add(it.toString()) }
 				item.runTimeTicks?.takeIf { it > 0 }?.let { add("${Math.round(it.toDouble() / TICKS_PER_MINUTE)} min") }
 				item.officialRating?.substringBefore(" / ")?.takeIf { it.isNotBlank() }?.let(::add)
-				item.communityRating?.let { add("★ " + String.format(Locale.GERMAN, "%.1f", it)) }
+				item.communityRating?.let { add("★ " + String.format(PsyLanguage.locale, "%.1f", it)) }
 			}
 		}
 	}
-	val origin = if (level is PsyLibraryLevel.Files) originFolder(item.path, libraryRoot)?.let { "aus: $it" } else null
+	val origin = if (level is PsyLibraryLevel.Files) originFolder(item.path, libraryRoot)?.let { tr("aus: $it", "from: $it") } else null
 	return PsyLeftPanel(
 		title = item.name.orEmpty(),
 		tagline = item.taglines?.firstOrNull(),
@@ -200,7 +202,7 @@ private fun musicPanel(item: BaseItemDto): PsyLeftPanel? = when (item.type) {
 	BaseItemKind.MUSIC_ARTIST -> PsyLeftPanel(
 		title = item.name.orEmpty(),
 		tagline = item.genres?.take(3)?.takeIf { it.isNotEmpty() }?.joinToString(", "),
-		meta = listOfNotNull(item.albumCount?.takeIf { it > 0 }?.let { if (it == 1) "1 Album" else "$it Alben" }),
+		meta = listOfNotNull(item.albumCount?.takeIf { it > 0 }?.let { if (it == 1) "1 Album" else tr("$it Alben", "$it albums") }),
 		body = item.overview?.takeIf(String::isNotBlank),
 		origin = null,
 	)
@@ -209,7 +211,7 @@ private fun musicPanel(item: BaseItemDto): PsyLeftPanel? = when (item.type) {
 		tagline = albumArtistOf(item),
 		meta = listOfNotNull(
 			item.productionYear?.toString(),
-			(item.childCount ?: item.songCount)?.takeIf { it > 0 }?.let { if (it == 1) "1 Titel" else "$it Titel" },
+			(item.childCount ?: item.songCount)?.takeIf { it > 0 }?.let { if (it == 1) tr("1 Titel", "1 track") else tr("$it Titel", "$it tracks") },
 			item.runTimeTicks?.takeIf { it > 0 }?.let { "${Math.round(it.toDouble() / TICKS_PER_MINUTE)} min" },
 		),
 		body = item.overview?.takeIf(String::isNotBlank),
@@ -220,7 +222,7 @@ private fun musicPanel(item: BaseItemDto): PsyLeftPanel? = when (item.type) {
 		tagline = item.artists?.firstOrNull() ?: albumArtistOf(item),
 		meta = listOfNotNull(item.productionYear?.toString(), item.runTimeTicks?.takeIf { it > 0 }?.let(::clock)),
 		body = item.overview?.takeIf(String::isNotBlank),
-		origin = item.album?.let { "aus: $it" },
+		origin = item.album?.let { tr("aus: $it", "from: $it") },
 	)
 	else -> null
 }
@@ -242,14 +244,14 @@ fun personPanel(person: BaseItemDto, movies: Int, series: Int): PsyLeftPanel {
 	val year = person.premiereDate?.year
 	val place = person.productionLocations?.firstOrNull()?.takeIf(String::isNotBlank)
 	val born = when {
-		year != null && place != null -> "geboren $year in $place"
-		year != null -> "geboren $year"
-		place != null -> "geboren in $place"
+		year != null && place != null -> tr("geboren $year in $place", "born $year in $place")
+		year != null -> tr("geboren $year", "born $year")
+		place != null -> tr("geboren in $place", "born in $place")
 		else -> null
 	}
 	val meta = listOfNotNull(
-		movies.takeIf { it > 0 }?.let { if (it == 1) "1 Film" else "$it Filme" },
-		series.takeIf { it > 0 }?.let { if (it == 1) "1 Serie" else "$it Serien" },
+		movies.takeIf { it > 0 }?.let { if (it == 1) tr("1 Film", "1 movie") else tr("$it Filme", "$it movies") },
+		series.takeIf { it > 0 }?.let { if (it == 1) tr("1 Serie", "1 show") else tr("$it Serien", "$it shows") },
 	)
 	return PsyLeftPanel(title = person.name.orEmpty(), tagline = born, meta = meta, body = person.overview?.takeIf(String::isNotBlank), origin = null)
 }
