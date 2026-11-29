@@ -14,6 +14,12 @@ PsyFinity is a fork of [Jellyfin for Android TV](https://github.com/jellyfin/jel
 server support and replaces the browsing screens with calm vertical lists in Catppuccin Mocha with a mauve focus, made for a remote
 control.
 
+## Why
+
+I have loved Kodi and its Estuary skin for years; to me it is the best media player interface in the world. Jellyfin has the better
+backend: server, metadata, transcoding and apps everywhere. PsyFinity combines the two: Jellyfin underneath, the look and feel of Kodi
+on top.
+
 ## Features
 
 - **Home screen:** main menu on the left (movies, shows, music, other libraries), "Continue watching" and "Recently added" as lists on the right.
