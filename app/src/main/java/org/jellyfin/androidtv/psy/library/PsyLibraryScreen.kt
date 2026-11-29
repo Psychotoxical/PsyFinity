@@ -214,7 +214,7 @@ fun PsyLibraryScreen(
 			// A track plays its album (or the loaded song list) from this line on; the launcher opens "Läuft gerade".
 			line.kind == PsyLineKind.TRACK -> activity?.let {
 				val tracks = lines.filter { l -> l.kind == PsyLineKind.TRACK }
-				playbackLauncher.launch(it, tracks.map { l -> l.item }, itemsPosition = tracks.indexOf(line).coerceAtLeast(0))
+				playbackLauncher.launch(it, tracks.map { l -> l.item }, itemsPosition = tracks.indexOfFirst { l -> l === line }.coerceAtLeast(0))
 			}
 			else -> navigationRepository.navigate(Destinations.psyOpen(line.item))
 		}
@@ -348,7 +348,7 @@ fun PsyLibraryScreen(
 						}
 					}
 					is PsyLibraryState.Ready -> LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(4.dp)) {
-						itemsIndexed(lines, key = { _, line -> line.item.id }) { index, line ->
+						itemsIndexed(lines, key = { _, line -> line.listKey }) { index, line ->
 							PsyListRow(
 								headline = line.title,
 								supporting = line.role,

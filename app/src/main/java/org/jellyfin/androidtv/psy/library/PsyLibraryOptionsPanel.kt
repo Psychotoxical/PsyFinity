@@ -71,6 +71,8 @@ fun PsyLibraryOptionsPanel(
 			runCatching { firstFocus.requestFocus() }
 		}
 		val options = sortOptions(level)
+		val firstRow = firstOptionsRow(hasView = view != null && onView != null, hasArea = onArea != null && areaLabel(level) != null, hasSort = options.isNotEmpty())
+		fun Modifier.firstIf(row: PsyOptionsRow) = if (row == firstRow) focusRequester(firstFocus) else this
 		Column(
 			modifier = Modifier
 				.width(260.dp)
@@ -91,7 +93,7 @@ fun PsyLibraryOptionsPanel(
 					headline = tr("Ansicht", "View"),
 					supporting = view.label,
 					onClick = onView,
-					modifier = Modifier.fillMaxWidth().focusRequester(firstFocus),
+					modifier = Modifier.fillMaxWidth().firstIf(PsyOptionsRow.VIEW),
 				)
 			}
 			val area = areaLabel(level)
@@ -100,7 +102,7 @@ fun PsyLibraryOptionsPanel(
 					headline = tr("Bereich", "Area"),
 					supporting = area,
 					onClick = onArea,
-					modifier = Modifier.fillMaxWidth().then(if (onView == null) Modifier.focusRequester(firstFocus) else Modifier),
+					modifier = Modifier.fillMaxWidth().firstIf(PsyOptionsRow.AREA),
 				)
 			}
 			if (options.isNotEmpty()) {
@@ -111,7 +113,7 @@ fun PsyLibraryOptionsPanel(
 						val next = options[(options.indexOf(sort) + 1).mod(options.size)]
 						onChange(next, next.order, filter)
 					},
-					modifier = Modifier.fillMaxWidth().then(if (onArea == null && onView == null) Modifier.focusRequester(firstFocus) else Modifier),
+					modifier = Modifier.fillMaxWidth().firstIf(PsyOptionsRow.SORT),
 				)
 				PsyListRow(
 					headline = tr("Reihenfolge", "Order"),
@@ -135,8 +137,19 @@ fun PsyLibraryOptionsPanel(
 			PsyListRow(
 				headline = tr("Suche", "Search"),
 				onClick = onSearch,
-				modifier = Modifier.fillMaxWidth().then(if (options.isEmpty() && onArea == null && onView == null) Modifier.focusRequester(firstFocus) else Modifier),
+				modifier = Modifier.fillMaxWidth().firstIf(PsyOptionsRow.SEARCH),
 			)
 		}
 	}
+}
+
+/** Rows of the side menu that can take the focus first, top to bottom. */
+enum class PsyOptionsRow { VIEW, AREA, SORT, SEARCH }
+
+/** The topmost row that is shown gets the focus when the menu opens. */
+fun firstOptionsRow(hasView: Boolean, hasArea: Boolean, hasSort: Boolean): PsyOptionsRow = when {
+	hasView -> PsyOptionsRow.VIEW
+	hasArea -> PsyOptionsRow.AREA
+	hasSort -> PsyOptionsRow.SORT
+	else -> PsyOptionsRow.SEARCH
 }

@@ -107,7 +107,7 @@ fun PsyLibraryViewContent(
 			}
 			PsyPanel(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp)) {
 				LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(4.dp)) {
-					itemsIndexed(lines, key = { _, line -> line.item.id }) { index, line ->
+					itemsIndexed(lines, key = { _, line -> line.listKey }) { index, line ->
 						PsyViewRow(line, index, actions) { isFocused ->
 							val color = if (isFocused) PsyColors.mantle else PsyColors.subtext0
 							line.item.runTimeTicks?.takeIf { it > 0 }?.let { Text("${Math.round(it.toDouble() / TICKS_PER_MINUTE)} min", color = color, fontSize = 12.sp, modifier = Modifier.width(60.dp), textAlign = TextAlign.End) }
@@ -137,7 +137,7 @@ fun PsyLibraryViewContent(
 					horizontalArrangement = Arrangement.spacedBy(13.dp),
 					verticalAlignment = Alignment.CenterVertically,
 				) {
-					itemsIndexed(lines, key = { _, line -> line.item.id }) { index, line ->
+					itemsIndexed(lines, key = { _, line -> line.listKey }) { index, line ->
 						PsyViewCard(line, index, actions, Modifier.width(115.dp).aspectRatio(2f / 3f)) { PsyViewPoster(line.item, Modifier.fillMaxSize(), framed = false) }
 					}
 				}
@@ -161,7 +161,7 @@ fun PsyLibraryViewContent(
 				horizontalArrangement = Arrangement.spacedBy(18.dp),
 				verticalAlignment = Alignment.CenterVertically,
 			) {
-				itemsIndexed(lines, key = { _, line -> line.item.id }) { index, line ->
+				itemsIndexed(lines, key = { _, line -> line.listKey }) { index, line ->
 					PsyShiftItem(line, index, actions)
 				}
 			}
@@ -169,7 +169,7 @@ fun PsyLibraryViewContent(
 		PsyLibraryView.FANART -> Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 			PsyPanel(Modifier.width(300.dp).fillMaxHeight(), RoundedCornerShape(topEnd = 6.dp, bottomEnd = 6.dp)) {
 				LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(4.dp)) {
-					itemsIndexed(lines, key = { _, line -> line.item.id }) { index, line ->
+					itemsIndexed(lines, key = { _, line -> line.listKey }) { index, line ->
 						PsyViewRow(line, index, actions) { isFocused ->
 							line.trailing?.let { Text(it, color = if (isFocused) PsyColors.mantle else PsyColors.subtext0, fontSize = 12.sp, maxLines = 1) }
 						}
@@ -195,7 +195,7 @@ fun PsyLibraryViewContent(
 			horizontalArrangement = Arrangement.spacedBy(18.dp),
 			verticalArrangement = Arrangement.spacedBy(14.dp),
 		) {
-			itemsIndexed(lines, key = { _, line -> line.item.id }) { index, line ->
+			itemsIndexed(lines, key = { _, line -> line.listKey }) { index, line ->
 				PsyViewCard(line, index, actions, Modifier.fillMaxWidth().height(92.dp)) { isFocused -> PsyBanner(line, isFocused) }
 			}
 		}
@@ -212,7 +212,7 @@ private fun PsyViewGrid(view: PsyLibraryView, lines: List<PsyLibraryLine>, state
 		horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
 		verticalArrangement = Arrangement.spacedBy(16.dp),
 	) {
-		itemsIndexed(lines, key = { _, line -> line.item.id }) { index, line ->
+		itemsIndexed(lines, key = { _, line -> line.listKey }) { index, line ->
 			Box(contentAlignment = Alignment.Center) {
 				PsyViewCard(line, index, actions, Modifier.width(cardWidth).aspectRatio(2f / 3f)) { PsyViewPoster(line.item, Modifier.fillMaxSize(), framed = false) }
 			}

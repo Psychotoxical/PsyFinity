@@ -341,3 +341,6 @@ fun appendLines(loaded: List<PsyLibraryLine>, page: List<PsyLibraryLine>): List<
 
 fun shouldLoadMore(focusedIndex: Int, loaded: Int, total: Int): Boolean =
 	loaded < total && focusedIndex >= loaded - LOAD_AHEAD
+
+/** Key of a line in a lazy list: a playlist can hold the same track twice, its entries differ by playlist item id. */
+val PsyLibraryLine.listKey: Any get() = item.playlistItemId ?: item.id
