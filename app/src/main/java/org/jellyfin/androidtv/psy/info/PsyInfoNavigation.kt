@@ -10,12 +10,12 @@ sealed interface PsyInfoTarget {
 	data class Info(val item: UUID) : PsyInfoTarget
 	data class List(val level: PsyLibraryLevel, val label: String, val parentName: String?) : PsyInfoTarget
 
-	/** Kinds PsyFinity has no page for yet (music, live TV, photos): the upstream details page. */
+	/** Kinds PsyFinity has no page for yet (playlists, live TV, photos): the upstream details page. */
 	data class Upstream(val item: UUID) : PsyInfoTarget
 }
 
 private val upstreamKinds = setOf(
-	BaseItemKind.MUSIC_ALBUM, BaseItemKind.MUSIC_ARTIST, BaseItemKind.AUDIO, BaseItemKind.PLAYLIST,
+	BaseItemKind.PLAYLIST,
 	BaseItemKind.PROGRAM, BaseItemKind.TV_CHANNEL, BaseItemKind.TV_PROGRAM, BaseItemKind.LIVE_TV_PROGRAM, BaseItemKind.LIVE_TV_CHANNEL,
 	BaseItemKind.PHOTO, BaseItemKind.PHOTO_ALBUM, BaseItemKind.BOOK, BaseItemKind.AUDIO_BOOK,
 )
@@ -26,6 +26,11 @@ fun infoTarget(item: BaseItemDto): PsyInfoTarget = when (item.type) {
 		?: PsyInfoTarget.Info(item.id)
 	BaseItemKind.BOX_SET -> PsyInfoTarget.List(PsyLibraryLevel.Collection(item.id), "Filme", item.name)
 	BaseItemKind.PERSON -> PsyInfoTarget.List(PsyLibraryLevel.Person(item.id), "Schauspieler", item.name)
+	BaseItemKind.MUSIC_ARTIST -> PsyInfoTarget.List(PsyLibraryLevel.ArtistAlbums(item.id), "Musik", item.name)
+	BaseItemKind.MUSIC_ALBUM -> PsyInfoTarget.List(PsyLibraryLevel.AlbumTracks(item.id), item.albumArtist ?: "Musik", item.name)
+	// A single track has no page of its own: its album, where OK plays it.
+	BaseItemKind.AUDIO -> item.albumId?.let { PsyInfoTarget.List(PsyLibraryLevel.AlbumTracks(it), item.albumArtist ?: "Musik", item.album) }
+		?: PsyInfoTarget.Upstream(item.id)
 	in upstreamKinds -> PsyInfoTarget.Upstream(item.id)
 	else -> PsyInfoTarget.Info(item.id)
 }

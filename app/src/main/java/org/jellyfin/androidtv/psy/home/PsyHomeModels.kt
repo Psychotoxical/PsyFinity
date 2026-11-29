@@ -10,7 +10,7 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 import java.util.UUID
 
-enum class PsyMenuKind { MOVIES, SHOWS, OTHER }
+enum class PsyMenuKind { MOVIES, SHOWS, MUSIC, OTHER }
 
 data class PsyMenuEntry(
 	val view: BaseItemDto,
@@ -47,6 +47,7 @@ data class PsyHomeTexts(
 	val movieSummary: (total: Int, unwatched: Int) -> String,
 	val showSummary: (total: Int) -> String,
 	val fileSummary: (total: Int) -> String,
+	val musicSummary: (artists: Int, albums: Int) -> String,
 ) {
 	companion object {
 		val German = PsyHomeTexts(
@@ -62,6 +63,7 @@ data class PsyHomeTexts(
 			movieSummary = { total, unwatched -> if (unwatched > 0) "$total · $unwatched ungesehen" else "$total · alle gesehen" },
 			showSummary = { if (it == 1) "1 Serie" else "$it Serien" },
 			fileSummary = { if (it == 1) "1 Datei" else "$it Dateien" },
+			musicSummary = { artists, albums -> "${if (artists == 1) "1 Interpret" else "$artists Interpreten"} · ${if (albums == 1) "1 Album" else "$albums Alben"}" },
 		)
 		val English = PsyHomeTexts(
 			movie = "Movie",
@@ -76,6 +78,7 @@ data class PsyHomeTexts(
 			movieSummary = { total, unwatched -> if (unwatched > 0) "$total · $unwatched unwatched" else "$total · all watched" },
 			showSummary = { if (it == 1) "1 show" else "$it shows" },
 			fileSummary = { if (it == 1) "1 file" else "$it files" },
+			musicSummary = { artists, albums -> "${if (artists == 1) "1 artist" else "$artists artists"} · ${if (albums == 1) "1 album" else "$albums albums"}" },
 		)
 
 		fun forLocale(locale: Locale = Locale.getDefault()) = if (locale.language == "de") German else English
@@ -87,7 +90,6 @@ private const val TICKS_PER_MINUTE = 600_000_000L
 private const val SEPARATOR = " · "
 
 private val hiddenCollectionTypes = setOf(
-	CollectionType.MUSIC,
 	CollectionType.LIVETV,
 	CollectionType.PHOTOS,
 	CollectionType.BOOKS,
@@ -99,6 +101,7 @@ private val hiddenCollectionTypes = setOf(
 fun menuKindOf(type: CollectionType?): PsyMenuKind = when (type) {
 	CollectionType.MOVIES -> PsyMenuKind.MOVIES
 	CollectionType.TVSHOWS -> PsyMenuKind.SHOWS
+	CollectionType.MUSIC -> PsyMenuKind.MUSIC
 	else -> PsyMenuKind.OTHER
 }
 

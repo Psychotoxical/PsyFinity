@@ -6,7 +6,9 @@ import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.data.repository.ItemMutationRepository
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
+import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.util.PlaybackHelper
+import org.jellyfin.androidtv.util.apiclient.Response
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.api.client.extensions.tvShowsApi
@@ -15,12 +17,22 @@ import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.UpdateUserItemDataDto
 
-enum class PsyContextAction { RESUME, PLAY, FROM_START, NEXT_UP, FIRST_UNWATCHED, SHUFFLE, DETAILS, MARK_PLAYED, MARK_UNPLAYED, FAVORITE_ADD, FAVORITE_REMOVE, REMOVE_FROM_CONTINUE }
+enum class PsyContextAction { RESUME, PLAY, FROM_START, NEXT_UP, FIRST_UNWATCHED, SHUFFLE, DETAILS, MARK_PLAYED, MARK_UNPLAYED, FAVORITE_ADD, FAVORITE_REMOVE, REMOVE_FROM_CONTINUE, QUEUE, INSTANT_MIX }
 
 private val containerKinds = setOf(BaseItemKind.SERIES, BaseItemKind.SEASON, BaseItemKind.BOX_SET)
+private val musicKinds = setOf(BaseItemKind.MUSIC_ARTIST, BaseItemKind.MUSIC_ALBUM, BaseItemKind.AUDIO)
 
 /** Entries of the context menu (OK long press) for [item]; [inContinueList] adds "remove from continue watching". */
 fun contextActions(item: BaseItemDto, inContinueList: Boolean, isFile: Boolean = false, withDetails: Boolean = true): List<PsyContextAction> = buildList {
+	if (item.type in musicKinds) {
+		// Music: OK already opens the next list, so no "Informationen"; played marks mean nothing for songs.
+		add(PsyContextAction.PLAY)
+		if (item.type != BaseItemKind.AUDIO) add(PsyContextAction.SHUFFLE)
+		add(PsyContextAction.QUEUE)
+		add(PsyContextAction.INSTANT_MIX)
+		add(if (item.userData?.isFavorite == true) PsyContextAction.FAVORITE_REMOVE else PsyContextAction.FAVORITE_ADD)
+		return@buildList
+	}
 	val position = item.userData?.playbackPositionTicks ?: 0
 	val resumable = position > 0 && item.type !in containerKinds
 	if (resumable) {
@@ -53,6 +65,8 @@ fun contextLabel(action: PsyContextAction, positionTicks: Long): String = when (
 	PsyContextAction.FAVORITE_ADD -> "Zu Favoriten"
 	PsyContextAction.FAVORITE_REMOVE -> "Aus Favoriten entfernen"
 	PsyContextAction.REMOVE_FROM_CONTINUE -> "Aus Weiterschauen entfernen"
+	PsyContextAction.QUEUE -> "Zur Warteschlange"
+	PsyContextAction.INSTANT_MIX -> "Instant Mix"
 }
 
 /** Runs a context menu action. Returns true when lists showing [item] should reload. */
@@ -61,7 +75,15 @@ class PsyContextActionRunner(
 	private val itemMutationRepository: ItemMutationRepository,
 	private val playbackHelper: PlaybackHelper,
 	private val navigationRepository: NavigationRepository,
+	private val mediaManager: MediaManager,
 ) {
+	// getItemsToPlay only has the old callback interface.
+	@Suppress("DEPRECATION")
+	private fun queueAll(item: BaseItemDto, context: Context) =
+		playbackHelper.getItemsToPlay(context, item, false, false, object : Response<List<BaseItemDto>>() {
+			override fun onResponse(response: List<BaseItemDto>) = mediaManager.addToAudioQueue(response)
+		})
+
 	suspend fun run(action: PsyContextAction, item: BaseItemDto, context: Context): Boolean = when (action) {
 		PsyContextAction.RESUME -> {
 			// Upstream computes the resume point (minus the preroll setting) itself.
@@ -69,7 +91,7 @@ class PsyContextActionRunner(
 			false
 		}
 		PsyContextAction.PLAY -> {
-			if (item.type in containerKinds) playbackHelper.retrieveAndPlay(item.id, false, context)
+			if (item.type in containerKinds || item.type in musicKinds) playbackHelper.retrieveAndPlay(item.id, false, context)
 			else playbackHelper.retrieveAndPlay(listOf(item.id), false, 0L, null, context)
 			false
 		}
@@ -105,6 +127,16 @@ class PsyContextActionRunner(
 		PsyContextAction.FAVORITE_ADD, PsyContextAction.FAVORITE_REMOVE -> {
 			itemMutationRepository.setFavorite(item.id, action == PsyContextAction.FAVORITE_ADD)
 			true
+		}
+		PsyContextAction.QUEUE -> {
+			// Albums and artists queue all their tracks, as the upstream "add to queue".
+			if (item.type == BaseItemKind.AUDIO) mediaManager.addToAudioQueue(listOf(item))
+			else queueAll(item, context)
+			false
+		}
+		PsyContextAction.INSTANT_MIX -> {
+			playbackHelper.playInstantMix(context, item)
+			false
 		}
 		PsyContextAction.REMOVE_FROM_CONTINUE -> {
 			// Resetting the position is what removes an item from "continue watching" on the server.

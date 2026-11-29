@@ -67,6 +67,18 @@ class PsyContextActionsTests : FunSpec({
 		contextActions(item(BaseItemKind.MOVIE), inContinueList = false, withDetails = false) shouldBe listOf(PLAY, MARK_PLAYED, FAVORITE_ADD)
 	}
 
+	test("music: play, shuffle, queue and instant mix, no watched marks") {
+		contextActions(item(BaseItemKind.MUSIC_ALBUM), inContinueList = false) shouldBe
+			listOf(PsyContextAction.PLAY, SHUFFLE, PsyContextAction.QUEUE, PsyContextAction.INSTANT_MIX, FAVORITE_ADD)
+		contextActions(item(BaseItemKind.MUSIC_ARTIST, favorite = true), inContinueList = false) shouldBe
+			listOf(PsyContextAction.PLAY, SHUFFLE, PsyContextAction.QUEUE, PsyContextAction.INSTANT_MIX, FAVORITE_REMOVE)
+		// A started track still plays from the start: music has no resume point.
+		contextActions(item(BaseItemKind.AUDIO, positionTicks = minute), inContinueList = false) shouldBe
+			listOf(PsyContextAction.PLAY, PsyContextAction.QUEUE, PsyContextAction.INSTANT_MIX, FAVORITE_ADD)
+		contextLabel(PsyContextAction.QUEUE, 0) shouldBe "Zur Warteschlange"
+		contextLabel(PsyContextAction.INSTANT_MIX, 0) shouldBe "Instant Mix"
+	}
+
 	test("labels") {
 		contextLabel(RESUME, 46 * minute + 12 * 10_000_000L) shouldBe "Fortsetzen ab 46:12"
 		contextLabel(RESUME, 62 * minute + 5 * 10_000_000L) shouldBe "Fortsetzen ab 1:02:05"

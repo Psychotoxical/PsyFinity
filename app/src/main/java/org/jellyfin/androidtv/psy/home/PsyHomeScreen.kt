@@ -350,6 +350,7 @@ private fun PsyMenuItem(
 	val icon = when (entry.kind) {
 		PsyMenuKind.MOVIES -> PsyIcons.film
 		PsyMenuKind.SHOWS -> PsyIcons.tv
+		PsyMenuKind.MUSIC -> PsyIcons.music
 		PsyMenuKind.OTHER -> PsyIcons.folder
 	}
 	val textColor = when {

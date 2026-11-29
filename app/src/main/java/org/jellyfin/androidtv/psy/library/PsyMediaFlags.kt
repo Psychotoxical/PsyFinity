@@ -22,6 +22,7 @@ fun mediaFlags(item: BaseItemDto, kind: PsyLineKind): List<PsyMediaFlag> {
 	val video = streams.firstOrNull { it.type == MediaStreamType.VIDEO }
 	val audios = streams.filter { it.type == MediaStreamType.AUDIO }
 	val mainAudio = audios.firstOrNull { it.isDefault } ?: audios.firstOrNull()
+	if (kind == PsyLineKind.TRACK) return listOfNotNull(item.runTimeTicks?.takeIf { it > 0 }?.let { PsyMediaFlag(clock(it), false) }, mainAudio?.let(::musicAudioFlag))
 	return listOfNotNull(
 		runtimeFlag(item, kind),
 		video?.let(::resolutionFlag),
@@ -105,6 +106,33 @@ fun audioFlag(audio: MediaStream): PsyMediaFlag {
 	return PsyMediaFlag(listOfNotNull(name, channelsText(audio.channels)).joinToString(" "), lossless)
 }
 
+private val losslessMusicCodecs = mapOf("flac" to "FLAC", "alac" to "ALAC", "wav" to "WAV", "ape" to "APE", "wavpack" to "WavPack", "dsd" to "DSD")
+
+/** Music: lossless as "FLAC 24/96" (bit depth / kHz, highlighted), lossy as "MP3 320 kbit/s". */
+fun musicAudioFlag(audio: MediaStream): PsyMediaFlag {
+	val codec = audio.codec.orEmpty().lowercase()
+	val lossless = losslessMusicCodecs[codec] ?: if (codec.startsWith("pcm")) "PCM" else null
+	if (lossless != null) {
+		val rate = audio.sampleRate?.takeIf { it > 0 }?.let {
+			val khz = it / 1000.0
+			if (khz % 1.0 == 0.0) khz.toInt().toString() else String.format(Locale.US, "%.1f", khz)
+		}
+		val depth = audio.bitDepth?.takeIf { it > 0 }
+		val detail = if (depth != null && rate != null) " $depth/$rate" else ""
+		return PsyMediaFlag(lossless + detail, true)
+	}
+	val name = when (codec) {
+		"mp3" -> "MP3"
+		"aac" -> "AAC"
+		"vorbis" -> "Vorbis"
+		"opus" -> "Opus"
+		"wmav2", "wma" -> "WMA"
+		else -> codec.uppercase()
+	}
+	val kbit = audio.bitRate?.takeIf { it > 0 }?.let { " ${Math.round(it / 1000.0)} kbit/s" } ?: ""
+	return PsyMediaFlag(name + kbit, false)
+}
+
 /** "DE · EN" from the audio languages (ISO 639-2 like "ger" → "DE"), at most three, no duplicates. */
 fun languagesFlag(audios: List<MediaStream>): PsyMediaFlag? {
 	val codes = audios
@@ -136,6 +164,7 @@ data class PsyLeftPanel(
 )
 
 fun leftPanel(item: BaseItemDto, level: PsyLibraryLevel, libraryRoot: String?): PsyLeftPanel {
+	musicPanel(item)?.let { return it }
 	val meta = buildList {
 		when (item.type) {
 			BaseItemKind.SERIES, BaseItemKind.SEASON -> {
@@ -161,6 +190,39 @@ fun leftPanel(item: BaseItemDto, level: PsyLibraryLevel, libraryRoot: String?): 
 		body = item.overview?.takeIf { it.isNotBlank() },
 		origin = origin,
 	)
+}
+
+private fun albumArtistOf(item: BaseItemDto): String? =
+	item.albumArtist?.takeIf(String::isNotBlank) ?: item.albumArtists?.firstOrNull()?.name ?: item.artists?.firstOrNull()
+
+/** Left panel of an artist (biography), album (artist, year, tracks, length) or track (artist, album, length). */
+private fun musicPanel(item: BaseItemDto): PsyLeftPanel? = when (item.type) {
+	BaseItemKind.MUSIC_ARTIST -> PsyLeftPanel(
+		title = item.name.orEmpty(),
+		tagline = item.genres?.take(3)?.takeIf { it.isNotEmpty() }?.joinToString(", "),
+		meta = listOfNotNull(item.albumCount?.takeIf { it > 0 }?.let { if (it == 1) "1 Album" else "$it Alben" }),
+		body = item.overview?.takeIf(String::isNotBlank),
+		origin = null,
+	)
+	BaseItemKind.MUSIC_ALBUM -> PsyLeftPanel(
+		title = item.name.orEmpty(),
+		tagline = albumArtistOf(item),
+		meta = listOfNotNull(
+			item.productionYear?.toString(),
+			(item.childCount ?: item.songCount)?.takeIf { it > 0 }?.let { if (it == 1) "1 Titel" else "$it Titel" },
+			item.runTimeTicks?.takeIf { it > 0 }?.let { "${Math.round(it.toDouble() / TICKS_PER_MINUTE)} min" },
+		),
+		body = item.overview?.takeIf(String::isNotBlank),
+		origin = null,
+	)
+	BaseItemKind.AUDIO -> PsyLeftPanel(
+		title = item.name.orEmpty(),
+		tagline = item.artists?.firstOrNull() ?: albumArtistOf(item),
+		meta = listOfNotNull(item.productionYear?.toString(), item.runTimeTicks?.takeIf { it > 0 }?.let(::clock)),
+		body = item.overview?.takeIf(String::isNotBlank),
+		origin = item.album?.let { "aus: $it" },
+	)
+	else -> null
 }
 
 /** Series on the actor page: the series themselves plus the series of single guest episodes, each once. */

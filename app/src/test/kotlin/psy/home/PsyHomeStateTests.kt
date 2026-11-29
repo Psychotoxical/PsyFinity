@@ -85,6 +85,12 @@ class PsyHomeStateTests : FunSpec({
 		needsSummaryReload(listOf(withSummary)) shouldBe false
 	}
 
+	test("cached counters count as stale after five minutes") {
+		summariesStale(loadedAtMs = 0L, nowMs = 4 * 60_000L) shouldBe false
+		summariesStale(loadedAtMs = 0L, nowMs = 5 * 60_000L + 1) shouldBe true
+		summariesStale(loadedAtMs = null, nowMs = 0L) shouldBe true
+	}
+
 	test("focus on an icon tile is restored") {
 		val data = PsyHomeData(menu = listOf(movies), continueWatching = emptyList(), latest = emptyList())
 		restoreFocus(PsyHomeFocus.Tile(1), data) shouldBe PsyHomeFocus.Tile(1)
