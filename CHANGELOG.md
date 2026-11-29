@@ -7,6 +7,7 @@ Every version has its own section. The section of a version becomes the text of 
 ### Added
 
 - Media flags as wordmarks in the footer of lists and the info page (4K, Dolby Vision, HDR10+, HEVC, TrueHD, Atmos, DTS-HD MA, DTS:X, 7.1 and more); Settings → Customization switches to symbol and text.
+- The media flag wordmarks are licensed under CC BY 4.0 (tools/flags/LICENSE.md).
 
 ### Changed
 

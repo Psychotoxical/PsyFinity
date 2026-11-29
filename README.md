@@ -87,6 +87,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 PsyFinity is licensed under the [GPL 2.0](LICENSE), like the Jellyfin app it is based on. Jellyfin is a trademark of the Jellyfin
 project; PsyFinity is not affiliated with it.
 
+The media flag wordmarks (`tools/flags/`, `psy_flag_*` drawables) are licensed under
+[CC BY 4.0](tools/flags/LICENSE.md): free to use with credit.
+
 Fonts: Inter, Space Grotesk and JetBrains Mono under the SIL Open Font License. Icons: [Lucide](https://lucide.dev) (ISC).
 Colours: [Catppuccin](https://catppuccin.com) (MIT). The screenshots show the public
 [Jellyfin demo server](https://demo.jellyfin.org) with public domain and Creative Commons titles.

@@ -52,7 +52,7 @@ def convert(src: pathlib.Path, dst_dir: pathlib.Path) -> str:
     vw = round(w + 2 * PAD, 3)
     out = [
         '<?xml version="1.0" encoding="utf-8"?>',
-        f"<!-- PsyFinity flag \"{name}\", drawn in tools/flags/psyfinity-wordmarks.vectorcraft -->",
+        f"<!-- PsyFinity flag \"{name}\", drawn in tools/flags/psyfinity-wordmarks.vectorcraft, © Psychotoxical, CC BY 4.0 -->",
         '<vector xmlns:android="http://schemas.android.com/apk/res/android"',
         f'    android:width="{round(vw / h * 40, 2)}dp"',
         '    android:height="40dp"',
