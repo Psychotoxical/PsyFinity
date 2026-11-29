@@ -50,7 +50,7 @@ class ClosedCaptionsAction(
 		popup = PsyTrackDialog.show(
 			context = context,
 			title = "Untertitel",
-			route = null,
+			output = null,
 			choices = listOf(off) + subtitles,
 			// The player may have ended meanwhile (dialog over Next Up): then there is nothing to switch.
 			onPick = { index -> if (playbackController.hasFragment()) playbackController.setSubtitleIndex(index) },

@@ -6,7 +6,7 @@ import androidx.activity.ComponentDialog
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.psy.player.PsyTrackChoice
 import org.jellyfin.androidtv.psy.player.PsyTrackDialog
-import org.jellyfin.androidtv.psy.player.audioRoute
+import org.jellyfin.androidtv.psy.player.outputPanel
 import org.jellyfin.androidtv.psy.player.currentAudioDevice
 import org.jellyfin.androidtv.psy.player.isPassedThrough
 import org.jellyfin.androidtv.psy.player.trackLine
@@ -37,11 +37,11 @@ class SelectAudioAction(
 
 		// Psy: own dialog with language, tags, codec and the current audio route instead of a plain popup menu.
 		dismissPopup()
-		val route = audioRoute(currentAudioDevice(context), isPassedThrough(context, playbackController.currentAudioMime()))
+		val output = outputPanel(currentAudioDevice(context), isPassedThrough(context, playbackController.currentAudioMime()))
 		popup = PsyTrackDialog.show(
 			context = context,
 			title = "Tonspur",
-			route = route,
+			output = output,
 			choices = audioTracks.map { PsyTrackChoice(it.index, trackLine(it), it.index == currentAudioIndex) },
 			onPick = { index -> if (playbackController.hasFragment()) playbackController.switchAudioStream(index) },
 			onDismiss = {

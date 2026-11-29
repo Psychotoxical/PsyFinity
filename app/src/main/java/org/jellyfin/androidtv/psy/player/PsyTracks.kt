@@ -69,3 +69,26 @@ fun passthroughOn(device: PsyAudioDevice, formatSupported: Boolean): Boolean = f
 
 /** After the output changed: only audio that was passed through and can no longer be needs a new stream. */
 fun needsNewStream(passthroughBefore: Boolean, passthroughNow: Boolean): Boolean = passthroughBefore && !passthroughNow
+
+/** Right column of the audio dialog (design 9): where the sound goes now and what that means. */
+data class PsyOutputPanel(val device: String, val state: String, val explanation: String, val hint: String?)
+
+/** Shown under "Über HDMI / eARC" when the sound does not go out over HDMI now. */
+private const val HDMI_HINT = "DTS-HD und TrueHD gehen unverändert an den Receiver."
+
+fun outputPanel(device: PsyAudioDevice, passthrough: Boolean): PsyOutputPanel {
+	val bitstream = device in bitstreamDevices
+	val explanation = when {
+		device == PsyAudioDevice.BLUETOOTH -> "Bluetooth kann keine Mehrkanal-Formate durchreichen. Die App dekodiert und schickt Stereo."
+		device == PsyAudioDevice.SPEAKER -> "Der eingebaute Lautsprecher spielt Stereo. Die App dekodiert jede Spur."
+		bitstream && passthrough -> "Die Spur geht unverändert an den Receiver, er dekodiert sie."
+		bitstream -> "Das Gerät am ${device.label} nimmt dieses Format nicht an. Die App dekodiert und schickt PCM."
+		else -> "Die App dekodiert die Spur."
+	}
+	return PsyOutputPanel(
+		device = device.label,
+		state = if (passthrough) "durchgereicht" else "dekodiert",
+		explanation = explanation,
+		hint = HDMI_HINT.takeIf { !bitstream },
+	)
+}
