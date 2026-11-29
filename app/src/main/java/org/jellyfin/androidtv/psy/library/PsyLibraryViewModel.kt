@@ -126,6 +126,33 @@ class PsyLibraryViewModel(
 	var order: SortOrder = PsyLibrarySort.TITLE.order
 		private set
 
+	private val _view = MutableStateFlow(PsyLibraryView.LIST)
+
+	/** Estuary view of this library, stored with its other options. */
+	val view: StateFlow<PsyLibraryView> = _view.asStateFlow()
+
+	/** Side menu "Ansicht": switch and store; the focused line stays. */
+	fun setView(view: PsyLibraryView) {
+		val level = level ?: return
+		_view.value = view
+		restoreTarget = focusedIndex
+		_resumeTick.value += 1
+		saveOptions(level)
+	}
+
+	private fun saveOptions(level: PsyLibraryLevel) {
+		val options = PsyLibraryRepository.StoredOptions(sort, order, filter, _view.value)
+		saver.submit {
+			try {
+				repo.saveOptions(level, options)
+			} catch (error: CancellationException) {
+				throw error
+			} catch (error: Exception) {
+				Timber.w(error, "Failed to save library options")
+			}
+		}
+	}
+
 	/** Loads the stored options of the library, then the first page. Runs once per level. */
 	fun start(level: PsyLibraryLevel) {
 		if (this.level == level && _state.value !is PsyLibraryState.Failed) return
@@ -146,6 +173,7 @@ class PsyLibraryViewModel(
 				sort = stored.sort
 				order = stored.order
 				filter = stored.filter
+				_view.value = stored.view
 			} catch (error: CancellationException) {
 				throw error
 			} catch (error: Exception) {
@@ -163,15 +191,7 @@ class PsyLibraryViewModel(
 		this.filter = filter
 		focusedIndex = 0
 		restoreTarget = 0
-		saver.submit {
-			try {
-				repo.saveOptions(level, PsyLibraryRepository.StoredOptions(sort, order, filter))
-			} catch (error: CancellationException) {
-				throw error
-			} catch (error: Exception) {
-				Timber.w(error, "Failed to save library options")
-			}
-		}
+		saveOptions(level)
 		reload()
 	}
 

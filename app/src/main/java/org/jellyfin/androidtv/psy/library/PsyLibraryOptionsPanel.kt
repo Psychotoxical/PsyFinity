@@ -50,6 +50,9 @@ fun PsyLibraryOptionsPanel(
 	onClose: () -> Unit,
 	/** Music libraries: switch to the next area (Interpreten → Alben → Titel); null elsewhere. */
 	onArea: (() -> Unit)? = null,
+	/** Movies and shows: the Estuary view and the step to the next one; null where only the list exists. */
+	view: PsyLibraryView? = null,
+	onView: (() -> Unit)? = null,
 ) {
 	BackHandler(enabled = open, onBack = onClose)
 
@@ -82,13 +85,21 @@ fun PsyLibraryOptionsPanel(
 			verticalArrangement = Arrangement.spacedBy(3.dp),
 		) {
 			Text("Ansicht", color = PsyColors.mauve, fontSize = 13.sp, fontFamily = PsyType.display, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 12.dp, bottom = 4.dp))
+			if (view != null && onView != null) {
+				PsyListRow(
+					headline = "Ansicht",
+					supporting = view.label,
+					onClick = onView,
+					modifier = Modifier.fillMaxWidth().focusRequester(firstFocus),
+				)
+			}
 			val area = areaLabel(level)
 			if (onArea != null && area != null) {
 				PsyListRow(
 					headline = "Bereich",
 					supporting = area,
 					onClick = onArea,
-					modifier = Modifier.fillMaxWidth().focusRequester(firstFocus),
+					modifier = Modifier.fillMaxWidth().then(if (onView == null) Modifier.focusRequester(firstFocus) else Modifier),
 				)
 			}
 			if (options.isNotEmpty()) {
@@ -99,7 +110,7 @@ fun PsyLibraryOptionsPanel(
 						val next = options[(options.indexOf(sort) + 1).mod(options.size)]
 						onChange(next, next.order, filter)
 					},
-					modifier = Modifier.fillMaxWidth().then(if (onArea == null) Modifier.focusRequester(firstFocus) else Modifier),
+					modifier = Modifier.fillMaxWidth().then(if (onArea == null && onView == null) Modifier.focusRequester(firstFocus) else Modifier),
 				)
 				PsyListRow(
 					headline = "Reihenfolge",
@@ -123,7 +134,7 @@ fun PsyLibraryOptionsPanel(
 			PsyListRow(
 				headline = "Suche",
 				onClick = onSearch,
-				modifier = Modifier.fillMaxWidth().then(if (options.isEmpty() && onArea == null) Modifier.focusRequester(firstFocus) else Modifier),
+				modifier = Modifier.fillMaxWidth().then(if (options.isEmpty() && onArea == null && onView == null) Modifier.focusRequester(firstFocus) else Modifier),
 			)
 		}
 	}
