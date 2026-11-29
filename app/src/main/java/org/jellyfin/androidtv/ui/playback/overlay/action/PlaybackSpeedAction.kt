@@ -21,7 +21,7 @@ class PlaybackSpeedAction(
 	private var popup: PopupMenu? = null
 
 	init {
-		initializeWithIcon(R.drawable.ic_playback_speed)
+		initializeWithIcon(R.drawable.psy_ic_speed)
 	}
 
 	override fun handleClickAction(

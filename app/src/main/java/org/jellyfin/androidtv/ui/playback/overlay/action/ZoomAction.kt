@@ -18,7 +18,7 @@ class ZoomAction(
 	private var popup: PopupMenu? = null
 
 	init {
-		initializeWithIcon(R.drawable.ic_aspect_ratio)
+		initializeWithIcon(R.drawable.psy_ic_aspect)
 	}
 
 	override fun handleClickAction(
