@@ -119,6 +119,7 @@ object Routes {
 	const val DEVELOPER = "/developer"
 	const val ABOUT = "/about"
 	const val SEERR = "/seerr"
+	const val LANGUAGE = "/language"
 	const val LICENSES = "/licenses"
 	const val LICENSE = "/license/{artifactId}"
 }
@@ -305,6 +306,9 @@ val routes = mapOf<String, RouteComposable>(
 	},
 	Routes.SEERR to {
 		org.jellyfin.androidtv.psy.seerr.SettingsSeerrScreen()
+	},
+	Routes.LANGUAGE to {
+		org.jellyfin.androidtv.psy.settings.SettingsLanguageScreen()
 	},
 	Routes.ABOUT to { context ->
 		SettingsAboutScreen(context.parameters["fromLogin"] == "true")

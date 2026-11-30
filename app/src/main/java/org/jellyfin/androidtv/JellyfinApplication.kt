@@ -8,17 +8,17 @@ import org.jellyfin.androidtv.telemetry.TelemetryService
 
 class JellyfinApplication : Application() {
 	override fun attachBaseContext(base: Context?) {
-		super.attachBaseContext(base)
+		super.attachBaseContext(base?.let(PsyLanguage::wrap))
 		TelemetryService.init(this)
 	}
 
 	override fun onCreate() {
 		super.onCreate()
-		PsyLanguage.update(resources.configuration)
+		PsyLanguage.apply(this)
 	}
 
 	override fun onConfigurationChanged(newConfig: Configuration) {
 		super.onConfigurationChanged(newConfig)
-		PsyLanguage.update(newConfig)
+		PsyLanguage.apply(this, newConfig)
 	}
 }

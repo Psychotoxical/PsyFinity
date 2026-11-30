@@ -103,7 +103,7 @@ class PsySeerrClient(
 
 	suspend fun me(): SeerrUser = remember(seerrJson.decodeFromString(call("GET", "/api/v1/auth/me")))
 
-	private val language get() = if (PsyLanguage.german) "de" else "en"
+	private val language get() = PsyLanguage.code
 
 	suspend fun search(query: String, page: Int = 1): PsySeerrPage =
 		parseSearch(call("GET", "/api/v1/search?query=${encode(query)}&page=$page&language=$language"))
