@@ -68,6 +68,7 @@ import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.psy.components.PsyContextMenu
 import org.jellyfin.androidtv.psy.components.PsyFlag
 import org.jellyfin.androidtv.psy.components.PsyMarks
+import org.jellyfin.androidtv.psy.components.PsyStudioLogo
 import org.jellyfin.androidtv.psy.components.PsyAutoScrollText
 import org.jellyfin.androidtv.psy.components.PsyIcons
 import org.jellyfin.androidtv.psy.components.PsyListRow
@@ -399,6 +400,7 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto, colle
 			Text(tr("Hoch: Beschreibung und Schauspieler · OK auf Beschreibung: ganzer Text", "Up: plot and cast · OK on plot: full text"), color = PsyColors.subtext0, fontSize = 11.sp)
 			Spacer(Modifier.weight(1f))
 			PsyMarks(flags)
+			PsyStudioLogo(item.studios?.mapNotNull { it.name }.orEmpty())
 		}
 	}
 

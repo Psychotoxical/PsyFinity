@@ -1,0 +1,7 @@
+Studio logos: "Studio Icons - White" (resource.images.studios.white) by Team Kodi
+https://github.com/XBMC-Addons/resource.images.studios.white
+Trimmed and scaled to 48 px height, saved as WebP for PsyFinity; file names reduced to the studio name in lower case.
+
+This work is licensed under the Creative Commons Attribution-Share Alike 3.0 United States License.
+
+To view a copy of this license, visit http://creativecommons.org/licenses/by-sa/3.0/us/ or send a letter to Creative Commons, 171 Second Street, Suite 300, San Francisco, California, 94105, USA.

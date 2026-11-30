@@ -88,7 +88,9 @@ PsyFinity is licensed under the [GPL 2.0](LICENSE), like the Jellyfin app it is 
 project; PsyFinity is not affiliated with it.
 
 The media flag wordmarks (`tools/flags/`, `psy_flag_*` drawables) are licensed under
-[CC BY 4.0](tools/flags/LICENSE.md): free to use with credit.
+[CC BY 4.0](tools/flags/LICENSE.md): free to use with credit. The studio logos are
+[Studio Icons - White](https://github.com/XBMC-Addons/resource.images.studios.white) by Team Kodi (CC BY-SA 3.0),
+scaled for PsyFinity (`app/src/main/assets/studios`).
 
 Fonts: Inter, Space Grotesk and JetBrains Mono under the SIL Open Font License. Icons: [Lucide](https://lucide.dev) (ISC).
 Colours: [Catppuccin](https://catppuccin.com) (MIT). The screenshots show the public

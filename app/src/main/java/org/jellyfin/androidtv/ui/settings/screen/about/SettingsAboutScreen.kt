@@ -94,6 +94,19 @@ fun SettingsAboutScreen(launchedFromLogin: Boolean = false) {
 			)
 		}
 
+		// PsyFinity: the studio logos come from Kodi and need their credit (CC BY-SA 3.0).
+		item {
+			val heading = tr("Studio-Logos", "Studio logos")
+			val caption = tr("„Studio Icons - White“ von Team Kodi, CC BY-SA 3.0", "\"Studio Icons - White\" by Team Kodi, CC BY-SA 3.0")
+			ListButton(
+				leadingContent = { Icon(painterResource(R.drawable.ic_movie), contentDescription = null) },
+				headingContent = { Text(heading) },
+				captionContent = { Text(caption) },
+				onClick = copyAction(ClipData.newPlainText(heading, "https://github.com/XBMC-Addons/resource.images.studios.white")),
+				modifier = Modifier.focusKey("psy_studio_logos")
+			)
+		}
+
 		// PsyFinity is a fork: the original app and its license are named here.
 		item {
 			val heading = stringResource(R.string.pref_about_based_on)

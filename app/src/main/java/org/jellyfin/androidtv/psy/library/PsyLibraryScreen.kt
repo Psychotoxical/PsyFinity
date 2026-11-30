@@ -58,6 +58,7 @@ import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.psy.components.PsyAutoScrollText
 import org.jellyfin.androidtv.psy.components.PsyFlag
 import org.jellyfin.androidtv.psy.components.PsyMarks
+import org.jellyfin.androidtv.psy.components.PsyStudioLogo
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.psy.components.PsyIcons
 import org.jellyfin.androidtv.psy.components.PsyListRow
@@ -461,7 +462,11 @@ fun PsyLibraryScreen(
 			} else if (flagSource != null && focusedLine != null) {
 				// Music keeps its text flags ("FLAC 24/96"); films, episodes and files get the marks in the chosen style.
 				if (focusedLine.kind in musicKinds) mediaFlags(flagSource, focusedLine.kind).forEach { PsyFlag(it.text, it.highlighted) }
-				else PsyMarks(mediaMarks(flagSource))
+				else {
+					PsyMarks(mediaMarks(flagSource))
+					// The studio as in Estuary, when Kodi's studio icons have it.
+					PsyStudioLogo(flagSource.studios?.mapNotNull { it.name }.orEmpty())
+				}
 			}
 		}
 	}
