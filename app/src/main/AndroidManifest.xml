@@ -132,15 +132,11 @@
             android:windowSoftInputMode="adjustNothing" />
 
         <activity android:name=".ui.playback.ExternalPlayerActivity" />
-        <receiver
-            android:name=".psy.update.PsyUpdateReceiver"
-            android:exported="false" />
-        <receiver
-            android:name=".psy.update.PsyUpdatedReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-        </receiver>
+        <activity
+            android:name=".psy.update.PsyInstallStatusActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     </application>
 </manifest>

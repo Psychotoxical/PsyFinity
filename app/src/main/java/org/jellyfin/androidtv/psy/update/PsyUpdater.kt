@@ -1,12 +1,14 @@
 package org.jellyfin.androidtv.psy.update
 
+import android.app.Activity
+import android.app.ActivityOptions
 import android.app.PendingIntent
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -98,7 +100,6 @@ class PsyUpdater(private val context: Context) {
 
 	/** The installer answered: done, cancelled by the user (back to the offer) or failed (say so, offer again). */
 	internal fun onInstallFinished(status: Int) {
-		if (status != PackageInstaller.STATUS_SUCCESS) markRestartAfterUpdate(context, false)
 		val release = (state.value as? PsyUpdateState.Installing)?.release
 		_state.value = when {
 			status == PackageInstaller.STATUS_SUCCESS || release == null -> PsyUpdateState.Idle
@@ -166,55 +167,50 @@ class PsyUpdater(private val context: Context) {
 				apk.inputStream().use { it.copyTo(out) }
 				session.fsync(out)
 			}
-			// The installer stops this app; the new version starts it again (PsyUpdatedReceiver).
-			markRestartAfterUpdate(context, true)
-			val intent = Intent(context, PsyUpdateReceiver::class.java)
+			// An activity, not a broadcast: Android stops this app for the install, and only a start that the
+			// system itself sends may open the new version again (a receiver is blocked as a background start).
+			val intent = Intent(context, PsyInstallStatusActivity::class.java)
 			val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
-			session.commit(PendingIntent.getBroadcast(context, id, intent, flags).intentSender)
+			val options = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+				ActivityOptions.makeBasic()
+					.setPendingIntentCreatorBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+					.toBundle()
+			} else {
+				null
+			}
+			session.commit(PendingIntent.getActivity(context, id, intent, flags, options).intentSender)
 		}
 	}
-}
-
-/** Answers from the system installer: it asks the user to confirm, or reports success or failure. */
-class PsyUpdateReceiver : BroadcastReceiver() {
-	override fun onReceive(context: Context, intent: Intent) {
-		val updater = org.koin.java.KoinJavaComponent.get<PsyUpdater>(PsyUpdater::class.java)
-		when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
-			PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-				@Suppress("DEPRECATION")
-				val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
-				context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-			}
-			else -> {
-				val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
-				if (status != PackageInstaller.STATUS_SUCCESS) Timber.w("Update install ended: %s", intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE))
-				updater.onInstallFinished(status)
-			}
-		}
-	}
-}
-
-private const val UPDATE_PREFS = "psy_update"
-private const val KEY_RESTART = "restart_after_update"
-
-private fun markRestartAfterUpdate(context: Context, restart: Boolean) {
-	context.getSharedPreferences(UPDATE_PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_RESTART, restart).commit()
 }
 
 /**
- * Android stops PsyFinity while it installs the new version over itself. The new version gets
- * MY_PACKAGE_REPLACED and opens the app again, but only after an update PsyFinity started itself.
+ * Answers from the system installer, as an invisible activity: it asks the user to confirm,
+ * opens PsyFinity again after a successful update, or reports a failure.
  */
-class PsyUpdatedReceiver : BroadcastReceiver() {
-	override fun onReceive(context: Context, intent: Intent) {
-		if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
-		val prefs = context.getSharedPreferences(UPDATE_PREFS, Context.MODE_PRIVATE)
-		if (!prefs.getBoolean(KEY_RESTART, false)) return
-		markRestartAfterUpdate(context, false)
-		Timber.i("Updated, starting again")
-		context.startActivity(
-			Intent(context, org.jellyfin.androidtv.ui.startup.StartupActivity::class.java)
-				.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-		)
+class PsyInstallStatusActivity : Activity() {
+	override fun onCreate(savedInstanceState: Bundle?) {
+		super.onCreate(savedInstanceState)
+		handle(intent)
+		finish()
+	}
+
+	private fun handle(intent: Intent) {
+		val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+		Timber.i("Update install status %d", status)
+		when (status) {
+			PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+				@Suppress("DEPRECATION")
+				val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
+				startActivity(confirm)
+			}
+			PackageInstaller.STATUS_SUCCESS -> startActivity(
+				Intent(this, org.jellyfin.androidtv.ui.startup.StartupActivity::class.java)
+					.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+			)
+			else -> {
+				Timber.w("Update install ended: %s", intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE))
+				org.koin.java.KoinJavaComponent.get<PsyUpdater>(PsyUpdater::class.java).onInstallFinished(status)
+			}
+		}
 	}
 }

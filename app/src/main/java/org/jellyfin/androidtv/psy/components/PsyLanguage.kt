@@ -37,7 +37,7 @@ object PsyLanguage {
 	fun choice(context: Context): String = prefs(context).getString(KEY_CHOICE, "").orEmpty()
 
 	fun setChoice(context: Context, choice: String) {
-		prefs(context).edit().putString(KEY_CHOICE, choice).apply()
+		prefs(context).edit().putString(KEY_CHOICE, choice).commit()
 	}
 
 	/** German, English and every language with a file in assets/psy-i18n. */
@@ -57,7 +57,9 @@ object PsyLanguage {
 	fun wrap(base: Context): Context {
 		val choice = choice(base)
 		if (choice.isEmpty()) return base
-		val locale = Locale.forLanguageTag(choice)
+		// Keep the region of the device: English on a German device still has the 24-hour clock.
+		val region = android.content.res.Resources.getSystem().configuration.locales[0]?.country.orEmpty()
+		val locale = runCatching { Locale.Builder().setLanguage(choice).setRegion(region).build() }.getOrDefault(Locale.forLanguageTag(choice))
 		Locale.setDefault(locale)
 		val configuration = Configuration(base.resources.configuration).apply { setLocale(locale) }
 		return base.createConfigurationContext(configuration)
