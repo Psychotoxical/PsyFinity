@@ -4,6 +4,10 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+### Added
+
+- Fullscreen music player, opened from "Now playing": the artist backdrop over the whole screen, cover, title and what comes next at the bottom; the buttons fade after a few seconds.
+
 ### Changed
 
 - Studio logos only in the info page header, all about the same size; logos that come as a picture on their own background are left out.
