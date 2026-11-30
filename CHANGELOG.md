@@ -4,6 +4,8 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-11-30
+
 ### Added
 
 - Wishes over Seerr (formerly Jellyseerr): search movies and series, wish them (series season by season), see your wishes and their state; admins can approve or decline the open wishes of everybody. Off until switched on under Settings → Wishes (Seerr); the sign-in runs over Quick Connect with the Jellyfin account.
