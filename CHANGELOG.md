@@ -4,6 +4,8 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-11-30
+
 ### Added
 
 - YouTube trailers play inside PsyFinity instead of opening the YouTube app: OK pauses, left and right jump 10 seconds, Back closes. Videos YouTube does not allow to embed still open in the YouTube app.
