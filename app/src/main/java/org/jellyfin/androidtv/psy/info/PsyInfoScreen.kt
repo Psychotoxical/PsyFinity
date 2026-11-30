@@ -80,6 +80,8 @@ import org.jellyfin.androidtv.psy.library.PsyLineKind
 import org.jellyfin.androidtv.psy.library.clock
 import org.jellyfin.androidtv.psy.library.mediaMarks
 import org.jellyfin.androidtv.psy.theme.PsyColors
+import org.jellyfin.androidtv.psy.trailer.PsyTrailerDialog
+import org.jellyfin.androidtv.psy.trailer.youtubeTrailerId
 import org.jellyfin.androidtv.psy.theme.PsyType
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.composable.AsyncImage
@@ -177,13 +179,15 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto, colle
 	val interactionTracker = koinInject<org.jellyfin.androidtv.ui.InteractionTrackerViewModel>()
 	val lifecycle = LocalLifecycleOwner.current.lifecycle
 
-	val hasTrailer = remember(item) { TrailerUtils.hasPlayableTrailers(context, item) }
+	val youtubeTrailer = remember(item) { youtubeTrailerId(item) }
+	val hasTrailer = remember(item) { youtubeTrailer != null || TrailerUtils.hasPlayableTrailers(context, item) }
 	val buttons = remember(item, hasTrailer, collection) { infoButtons(item, hasTrailer, hasCollection = collection != null) }
 	val castList = remember(item) { cast(item) }
 	val rows = remember(item) { infoRows(item, LocalDateTime.now()) }
 	val flags = remember(item) { mediaMarks(item) }
 
 	var dialog by remember { mutableStateOf<PsyInfoDialog?>(null) }
+	var playingTrailer by remember { mutableStateOf<String?>(null) }
 	var extras by remember { mutableStateOf<List<BaseItemDto>>(emptyList()) }
 
 	val buttonFocus = remember(buttons.size) { List(buttons.size) { FocusRequester() } }
@@ -233,6 +237,9 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto, colle
 			} catch (error: Exception) {
 				Timber.w(error, "Failed to load trailers")
 			}
+		} else if (youtubeTrailer != null) {
+			// YouTube trailers play inside the app; the YouTube app stays the fallback.
+			playingTrailer = youtubeTrailer
 		} else {
 			try {
 				TrailerUtils.getExternalTrailerIntent(context, item)?.let(context::startActivity)
@@ -294,7 +301,7 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto, colle
 			)
 		}
 		Box(modifier = Modifier.fillMaxWidth().padding(top = 12.dp, end = 30.dp).height(50.dp), contentAlignment = Alignment.CenterEnd) {
-			PsyStudioLogo(item.studios?.mapNotNull { it.name }.orEmpty(), height = 34.dp, maxWidth = 200.dp)
+			PsyStudioLogo(item.studios?.mapNotNull { it.name }.orEmpty())
 		}
 		Column(
 			modifier = Modifier.fillMaxWidth().padding(top = 13.dp, start = 245.dp, end = 245.dp),
@@ -414,6 +421,22 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto, colle
 			Spacer(Modifier.weight(1f))
 			PsyMarks(flags)
 		}
+	}
+
+	playingTrailer?.let { id ->
+		PsyTrailerDialog(
+			videoId = id,
+			title = "${tr("Trailer", "Trailer")} · ${item.name.orEmpty()}",
+			onDismiss = { playingTrailer = null },
+			onFailed = {
+				playingTrailer = null
+				try {
+					TrailerUtils.getExternalTrailerIntent(context, item)?.let(context::startActivity)
+				} catch (error: ActivityNotFoundException) {
+					Timber.w(error, "No app for the external trailer")
+				}
+			},
+		)
 	}
 
 	when (dialog) {

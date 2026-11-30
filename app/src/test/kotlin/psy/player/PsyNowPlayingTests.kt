@@ -26,6 +26,13 @@ class PsyNowPlayingTests : FunSpec({
 		nowPlayingInfo(track().copy(artists = null, albumArtist = "Band B", productionYear = null)) shouldBe PsyNowPlayingInfo("Lied A", "Band B", "Album A")
 	}
 
+	test("the fullscreen player shows year and genre below the artist, and who comes next") {
+		fullscreenMeta(track().copy(genres = listOf("Rock", "Pop"))) shouldBe "1994 · Rock"
+		fullscreenMeta(track().copy(productionYear = null)) shouldBe null
+		nextText(PsyQueueLine("Lied B", "Band A", "4:05")) shouldBe "Band A – Lied B"
+		nextText(PsyQueueLine("Lied B", null, null)) shouldBe "Lied B"
+	}
+
 	test("queue lines: title, artist and length") {
 		queueLine(track("Lied B")) shouldBe PsyQueueLine("Lied B", "Band A", "4:05")
 	}

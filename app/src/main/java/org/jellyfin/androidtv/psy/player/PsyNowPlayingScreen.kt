@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jellyfin.androidtv.data.service.BackgroundService
@@ -124,21 +125,49 @@ fun PsyNowPlayingScreen() {
 	var showLyrics by remember { mutableStateOf(userPreferences[UserPreferences.nowPlayingLyrics]) }
 	val artistId = item?.let(::artistIdOf)
 	var artistImage by remember { mutableStateOf<JellyfinImage?>(null) }
+	var artistBackdrop by remember { mutableStateOf<JellyfinImage?>(null) }
 	LaunchedEffect(artistId) {
 		artistImage = null
+		artistBackdrop = null
 		val id = artistId ?: return@LaunchedEffect
-		artistImage = runCatching {
-			val artist = withContext(Dispatchers.IO) { api.userLibraryApi.getItem(itemId = id).content }
-			artist.itemBackdropImages.firstOrNull() ?: artist.itemImages[ImageType.PRIMARY]
-		}.getOrNull()
+		val artist = runCatching { withContext(Dispatchers.IO) { api.userLibraryApi.getItem(itemId = id).content } }.getOrNull() ?: return@LaunchedEffect
+		artistBackdrop = artist.itemBackdropImages.firstOrNull()
+		artistImage = artistBackdrop ?: artist.itemImages[ImageType.PRIMARY]
+	}
+	var fullscreen by remember { mutableStateOf(false) }
+	val fullscreenFocus = remember { FocusRequester() }
+	val queuePosition = mediaManager.currentAudioQueueDisplayPosition?.let { pos ->
+		mediaManager.currentAudioQueueDisplaySize?.let { tr("Titel $pos von $it", "Track $pos of $it") }
 	}
 
 	val playFocus = remember { FocusRequester() }
 	val windowFocused = LocalWindowInfo.current.isWindowFocused
-	LaunchedEffect(windowFocused) {
-		if (!windowFocused) return@LaunchedEffect
+	var closedFullscreen by remember { mutableStateOf(false) }
+	LaunchedEffect(windowFocused, fullscreen) {
+		if (!windowFocused || fullscreen) return@LaunchedEffect
 		withFrameNanos { }
-		runCatching { playFocus.requestFocus() }
+		// Back from the fullscreen player lands on its button again.
+		runCatching { if (closedFullscreen) fullscreenFocus.requestFocus() else playFocus.requestFocus() }
+	}
+
+	if (fullscreen) {
+		PsyFullscreenPlayer(
+			item = item,
+			backdrop = artistBackdrop,
+			queuePosition = queuePosition,
+			next = upcoming.firstOrNull()?.baseItem?.let(::queueLine),
+			active = position.active,
+			duration = position.duration,
+			progress = progress,
+			playState = playState,
+			order = order,
+			repeat = repeat,
+			onClose = {
+				closedFullscreen = true
+				fullscreen = false
+			},
+		)
+		return
 	}
 
 	Box(modifier = Modifier.fillMaxSize()) {
@@ -146,9 +175,7 @@ fun PsyNowPlayingScreen() {
 		PsyTopBar(
 			modifier = Modifier.clearAndSetSemantics { },
 			title = tr("Läuft gerade", "Now playing"),
-			subtitle = mediaManager.currentAudioQueueDisplayPosition?.let { pos ->
-				mediaManager.currentAudioQueueDisplaySize?.let { tr("Titel $pos von $it", "Track $pos of $it") }
-			},
+			subtitle = queuePosition,
 		)
 
 		// Left: cover and what is playing
@@ -294,6 +321,7 @@ fun PsyNowPlayingScreen() {
 						showLyrics = !showLyrics
 						userPreferences[UserPreferences.nowPlayingLyrics] = showLyrics
 					}
+					PsyRoundButton(PsyIcons.maximize, tr("Vollbild", "Fullscreen"), modifier = Modifier.focusRequester(fullscreenFocus)) { fullscreen = true }
 				}
 			}
 		}
@@ -302,12 +330,13 @@ fun PsyNowPlayingScreen() {
 
 /** Round player button; [active] tints the icon mauve (shuffle, repeat on), focus fills it mauve. */
 @Composable
-private fun PsyRoundButton(
+internal fun PsyRoundButton(
 	icon: ImageVector,
 	label: String,
 	modifier: Modifier = Modifier,
 	enabled: Boolean = true,
 	active: Boolean = false,
+	size: Dp = 44.dp,
 	onClick: () -> Unit,
 ) {
 	val interaction = remember { MutableInteractionSource() }
@@ -320,13 +349,13 @@ private fun PsyRoundButton(
 	}
 	Box(
 		modifier = modifier
-			.size(44.dp)
+			.size(size)
 			.clip(CircleShape)
 			.background(if (focused) PsyColors.mauve else PsyColors.surface0.copy(alpha = 0.85f))
 			.clickable(interactionSource = interaction, indication = null, enabled = enabled, onClickLabel = label, onClick = onClick),
 		contentAlignment = Alignment.Center,
 	) {
-		Image(imageVector = icon, contentDescription = label, colorFilter = ColorFilter.tint(tint), modifier = Modifier.size(20.dp))
-		if (active && !focused) Box(Modifier.offset(y = 17.dp).size(4.dp).clip(CircleShape).background(PsyColors.mauve))
+		Image(imageVector = icon, contentDescription = label, colorFilter = ColorFilter.tint(tint), modifier = Modifier.size(size * 0.45f))
+		if (active && !focused) Box(Modifier.offset(y = size * 0.39f).size(4.dp).clip(CircleShape).background(PsyColors.mauve))
 	}
 }
