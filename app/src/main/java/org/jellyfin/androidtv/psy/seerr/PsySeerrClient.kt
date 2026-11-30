@@ -17,7 +17,6 @@ import org.jellyfin.sdk.api.client.extensions.quickConnectApi
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
 
 private const val TIMEOUT_MS = 15_000
 private const val QUICK_CONNECT_POLL_MS = 1_000L
@@ -73,6 +72,9 @@ class PsySeerrClient(
 
 	/** Approving is offered when the user may manage requests and switched it on. */
 	val approving: Boolean get() = userPreferences[UserPreferences.seerrApprove] && canManageRequests(permissions)
+
+	/** Admins and request managers, who may also take back their approved wishes. */
+	val manager: Boolean get() = canManageRequests(permissions)
 
 	private fun remember(user: SeerrUser): SeerrUser {
 		session.edit { putString(KEY_USER, user.name).putInt(KEY_PERMISSIONS, user.permissions).putInt(KEY_USER_ID, user.id) }
@@ -141,6 +143,11 @@ class PsySeerrClient(
 		call("POST", "/api/v1/request/$requestId/decline")
 	}
 
+	/** Takes a wish back; Seerr allows it for the own waiting wishes, managers for any. */
+	suspend fun withdraw(requestId: Int) {
+		call("DELETE", "/api/v1/request/$requestId")
+	}
+
 	/** One call with the session; when Seerr refuses it (expired, other server), signs in again once. */
 	private suspend fun call(method: String, path: String, body: String? = null, auth: Boolean = true): String {
 		if (!auth) return request(method, path, body, sendCookie = false).first
@@ -180,5 +187,5 @@ class PsySeerrClient(
 			}
 		}
 
-	private fun encode(value: String) = URLEncoder.encode(value, "UTF-8")
+	private fun encode(value: String) = seerrQueryValue(value)
 }
