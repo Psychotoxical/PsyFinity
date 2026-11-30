@@ -19,7 +19,7 @@ Every version has its own section. The section of a version becomes the text of 
 
 - Trailers that YouTube refuses no longer switch to the YouTube app on their own: the next trailer of the film plays, after the last one a note offers "Open in YouTube".
 - Long lists load the next lines earlier, so holding a key no longer stops at line 100.
-- After an update from within the app, PsyFinity opens again on its own instead of staying closed.
+- After an update from within the app, PsyFinity opens again on its own instead of staying closed. The update dialog asks once for "Display over other apps", which Android requires for this.
 - Coming back to a list no longer flicks the focus to the top line and back, and the focus no longer jumps while scrolling.
 
 ## [1.0.2] - 2026-11-30

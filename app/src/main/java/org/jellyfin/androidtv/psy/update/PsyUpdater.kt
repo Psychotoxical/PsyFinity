@@ -83,6 +83,20 @@ class PsyUpdater(private val context: Context) {
 		)
 	}
 
+	/**
+	 * True when the new version may open PsyFinity again after the update. Since Android 10 that needs
+	 * "Display over other apps"; without it the update still works, the app just stays closed.
+	 */
+	fun canRestart(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || Settings.canDrawOverlays(context)
+
+	/** The system page "Display over other apps" for PsyFinity. */
+	fun openRestartPermission() {
+		context.startActivity(
+			Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
+				.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+		)
+	}
+
 	fun update(release: PsyRelease) {
 		if (job?.isActive == true) return
 		job = scope.launch {

@@ -56,6 +56,7 @@ fun PsyUpdateDialog(updater: PsyUpdater, state: PsyUpdateState, onDismiss: () ->
 		onPauseOrDispose { }
 	}
 	val canInstall = remember(resumes) { updater.canInstall() }
+	val canRestart = remember(resumes) { updater.canRestart() }
 
 	Dialog(onDismissRequest = onDismiss) {
 		Column(
@@ -91,10 +92,20 @@ fun PsyUpdateDialog(updater: PsyUpdater, state: PsyUpdateState, onDismiss: () ->
 				is PsyUpdateState.Installing -> Text(tr("Android installiert die neue Version. Bestätige dort mit OK.", "Android installs the new version. Confirm there with OK."), color = PsyColors.subtext0, fontSize = 13.sp)
 				else -> {
 					if (state is PsyUpdateState.Failed) Text(tr("Das hat nicht geklappt. Nochmal versuchen?", "That did not work. Try again?"), color = PsyColors.red, fontSize = 13.sp)
-					if (!canInstall) Text(tr("Einmalig: Erlaube PsyFinity, Apps zu installieren. In der Liste PsyFinity einschalten, dann mit Zurück hierher.", "Once: allow PsyFinity to install apps. Switch PsyFinity on in the list, then press Back."), color = PsyColors.subtext0, fontSize = 13.sp, lineHeight = 18.sp)
+					// One step at a time: first installing, then opening again after the update.
+					when {
+						!canInstall -> Text(tr("Einmalig: Erlaube PsyFinity, Apps zu installieren. In der Liste PsyFinity einschalten, dann mit Zurück hierher.", "Once: allow PsyFinity to install apps. Switch PsyFinity on in the list, then press Back."), color = PsyColors.subtext0, fontSize = 13.sp, lineHeight = 18.sp)
+						!canRestart -> Text(tr("Einmalig: Damit PsyFinity nach dem Update von selbst wieder aufgeht, „Über anderen Apps einblenden“ für PsyFinity einschalten, dann mit Zurück hierher.", "Once: so PsyFinity opens again on its own after the update, switch on \"Display over other apps\" for PsyFinity, then press Back."), color = PsyColors.subtext0, fontSize = 13.sp, lineHeight = 18.sp)
+					}
 					Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
-						if (canInstall) PsyButton(tr("Jetzt aktualisieren", "Update now"), onClick = { updater.update(release) }, primary = true, modifier = Modifier.focusRequester(mainFocus))
-						else PsyButton(tr("Erlauben", "Allow"), onClick = { updater.openInstallPermission() }, primary = true, modifier = Modifier.focusRequester(mainFocus))
+						when {
+							!canInstall -> PsyButton(tr("Erlauben", "Allow"), onClick = { updater.openInstallPermission() }, primary = true, modifier = Modifier.focusRequester(mainFocus))
+							!canRestart -> {
+								PsyButton(tr("Erlauben", "Allow"), onClick = { updater.openRestartPermission() }, primary = true, modifier = Modifier.focusRequester(mainFocus))
+								PsyButton(tr("Nur aktualisieren", "Just update"), onClick = { updater.update(release) })
+							}
+							else -> PsyButton(tr("Jetzt aktualisieren", "Update now"), onClick = { updater.update(release) }, primary = true, modifier = Modifier.focusRequester(mainFocus))
+						}
 						PsyButton(tr("Später", "Later"), onClick = onDismiss)
 					}
 				}
@@ -102,5 +113,5 @@ fun PsyUpdateDialog(updater: PsyUpdater, state: PsyUpdateState, onDismiss: () ->
 		}
 	}
 
-	LaunchedEffect(state is PsyUpdateState.Available || state is PsyUpdateState.Failed, canInstall) { runCatching { mainFocus.requestFocus() } }
+	LaunchedEffect(state is PsyUpdateState.Available || state is PsyUpdateState.Failed, canInstall, canRestart) { runCatching { mainFocus.requestFocus() } }
 }
