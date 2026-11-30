@@ -60,6 +60,9 @@ object Destinations {
 		is PsyInfoTarget.Upstream -> upstreamItemDetails(target.item)
 	}
 
+	/** Wishes over Seerr. */
+	fun psyWishes() = fragmentDestination<org.jellyfin.androidtv.psy.seerr.PsyWishesFragment>()
+
 	/** Psy search in the list layout. */
 	fun psySearch(query: String? = null) = fragmentDestination<PsySearchFragment> {
 		putString(PsySearchFragment.ARG_QUERY, query)

@@ -66,6 +66,15 @@ fun SettingsMainScreen() {
 
 		item {
 			ListButton(
+				leadingContent = { Icon(painterResource(R.drawable.ic_heart), contentDescription = null) },
+				headingContent = { Text(org.jellyfin.androidtv.psy.components.tr("Wünsche (Seerr)", "Wishes (Seerr)")) },
+				onClick = { router.push(Routes.SEERR) },
+				modifier = Modifier.focusKey(Routes.SEERR),
+			)
+		}
+
+		item {
+			ListButton(
 				leadingContent = { Icon(painterResource(R.drawable.ic_error), contentDescription = null) },
 				headingContent = { Text(stringResource(R.string.pref_telemetry_category)) },
 				onClick = { router.push(Routes.TELEMETRY) },

@@ -20,6 +20,8 @@ object PsyColors {
 	val green = Color(0xFFA6E3A1)
 	val red = Color(0xFFF38BA8)
 	val yellow = Color(0xFFF9E2AF)
+	val blue = Color(0xFF89B4FA)
+	val teal = Color(0xFF94E2D5)
 
 	/** Panel background laid over the dimmed fanart. */
 	val panel = mantle.copy(alpha = 0.88f)

@@ -160,6 +160,7 @@ val appModule = module {
 	factory { PsyLibraryRepository(get(), get()) }
 	single { org.jellyfin.androidtv.psy.info.PsyCollectionIndex(get()) }
 	single { org.jellyfin.androidtv.psy.update.PsyUpdater(androidContext()) }
+	single { org.jellyfin.androidtv.psy.seerr.PsySeerrClient(androidContext(), get(), get()) }
 	factory { PsyInfoRepository(get(), get()) }
 	factory { PsyContextActionRunner(get(), get(), get(), get(), get()) }
 	single<MediaSegmentRepository> { MediaSegmentRepositoryImpl(get(), get()) }
@@ -180,6 +181,7 @@ val appModule = module {
 	viewModel { PsyLibraryViewModel(get()) }
 	viewModel { PsyInfoViewModel(get()) }
 	viewModel { PsySearchViewModel(get()) }
+	viewModel { org.jellyfin.androidtv.psy.seerr.PsyWishesViewModel(get()) }
 	viewModel { StillWatchingViewModel(get(), get(), get(), get()) }
 	viewModel { PhotoPlayerViewModel(get(), get()) }
 	viewModel { SearchViewModel(get()) }

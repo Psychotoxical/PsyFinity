@@ -46,6 +46,7 @@ independently.
 - **Player:** a bar like Estuary with audio, subtitles, chapters, speed, quality and aspect ratio. The audio dialog shows how the
   sound leaves the device: passed through to the receiver (Dolby TrueHD, DTS-HD, Atmos) or decoded in the app.
 - **Context menu** on every item: long press OK or the menu key.
+- **Wishes** over [Seerr](https://github.com/seerr-team/seerr) (formerly Jellyseerr): search, wish movies and series, follow your wishes; admins can approve. Off until switched on in the settings; sign-in with your Jellyfin account, no password.
 - **Sign-in** with Quick Connect or password, several users and servers.
 - German and English, following the device language.
 
