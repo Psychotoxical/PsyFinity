@@ -170,7 +170,9 @@ fun PsyLibraryScreen(
 	LaunchedEffect(lines.isNotEmpty(), windowFocused, resumeTick) {
 		// While the side menu is open the focus stays there, even when a changed sort reloads the list.
 		if (lines.isEmpty() || !windowFocused || optionsOpen) return@LaunchedEffect
-		val index = viewModel.restoreIndex().coerceIn(0, lines.size - 1)
+		// Only when a line waits for its focus: a window focus change or a quiet reload while scrolling must not
+		// pull the focus back to an index that lags behind the real one.
+		val index = viewModel.pendingRestore()?.coerceIn(0, lines.size - 1) ?: return@LaunchedEffect
 		if (currentView.columns > 1) {
 			val shown = gridState.layoutInfo.visibleItemsInfo.let { if (it.isEmpty()) IntRange.EMPTY else it.first().index..it.last().index }
 			if (index !in shown) gridState.scrollToItem(index)

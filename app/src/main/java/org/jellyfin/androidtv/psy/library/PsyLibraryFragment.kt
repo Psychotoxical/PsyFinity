@@ -32,8 +32,7 @@ class PsyLibraryFragment : Fragment() {
 	override fun onResume() {
 		super.onResume()
 		// Back from details, playback or a deeper level: put the focus back and reload quietly.
+		// The screen puts the focus straight on that line; a general request here first landed on the top line.
 		viewModel.onReturned()
-		// Give the Compose view the Android focus, so the first key press moves inside the list.
-		view?.takeIf { !it.hasFocus() }?.requestFocus()
 	}
 }

@@ -89,7 +89,7 @@ data class PsyLibraryFilter(val played: Boolean? = null, val favoritesOnly: Bool
 data class PsyLibraryPage(val lines: List<PsyLibraryLine>, val total: Int)
 
 const val PSY_LIBRARY_PAGE_SIZE = 100
-private const val LOAD_AHEAD = 20
+private const val LOAD_AHEAD = 60
 private const val TICKS_PER_SECOND = 10_000_000L
 
 val psyLibraryFields: Set<ItemFields> = ItemRepository.itemFields + setOf(

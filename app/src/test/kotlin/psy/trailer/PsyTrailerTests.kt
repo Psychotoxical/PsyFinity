@@ -2,6 +2,10 @@ package org.jellyfin.androidtv.psy.trailer
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.MediaUrl
+import java.util.UUID
 
 class PsyTrailerTests : FunSpec({
 	test("the video id comes from every usual YouTube link") {
@@ -16,5 +20,27 @@ class PsyTrailerTests : FunSpec({
 		youtubeId("https://vimeo.com/123456") shouldBe null
 		youtubeId("https://www.youtube.com/watch?v=short") shouldBe null
 		youtubeId("not a link") shouldBe null
+	}
+
+	test("all YouTube trailers of an item in order, without doubles, so a refused one can give way to the next") {
+		val item = BaseItemDto(
+			id = UUID.randomUUID(),
+			type = BaseItemKind.MOVIE,
+			remoteTrailers = listOf(
+				MediaUrl(url = "https://www.youtube.com/watch?v=aaaaaaaaaaa"),
+				MediaUrl(url = "https://vimeo.com/1"),
+				MediaUrl(url = "https://youtu.be/bbbbbbbbbbb"),
+				MediaUrl(url = "https://youtu.be/aaaaaaaaaaa"),
+			),
+		)
+		youtubeTrailerIds(item) shouldBe listOf("aaaaaaaaaaa", "bbbbbbbbbbb")
+	}
+
+	test("YouTube's error codes become a short reason") {
+		trailerRefusal(150) shouldBe PsyTrailerRefusal.EMBEDDING
+		trailerRefusal(101) shouldBe PsyTrailerRefusal.EMBEDDING
+		trailerRefusal(153) shouldBe PsyTrailerRefusal.EMBEDDING
+		trailerRefusal(100) shouldBe PsyTrailerRefusal.GONE
+		trailerRefusal(5) shouldBe PsyTrailerRefusal.OTHER
 	}
 })
