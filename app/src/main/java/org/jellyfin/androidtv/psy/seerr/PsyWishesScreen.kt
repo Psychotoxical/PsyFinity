@@ -79,8 +79,9 @@ private fun areaLabel(area: PsyWishArea) = when (area) {
 
 fun stateLabel(state: PsyWishState) = when (state) {
 	PsyWishState.WISHABLE -> tr("Wünschen", "Wish")
-	PsyWishState.REQUESTED -> tr("Angefragt", "Requested")
-	PsyWishState.APPROVED -> tr("Genehmigt", "Approved")
+	// Same words as Seerr: waiting for approval is "Ausstehend", approved and waiting for the file "Angefragt".
+	PsyWishState.REQUESTED -> tr("Ausstehend", "Pending")
+	PsyWishState.APPROVED -> tr("Angefragt", "Requested")
 	PsyWishState.PARTLY -> tr("Teilweise", "Partly")
 	PsyWishState.AVAILABLE -> tr("Vorhanden", "Available")
 	PsyWishState.DECLINED -> tr("Abgelehnt", "Declined")
@@ -354,7 +355,7 @@ private fun PsyWishDialog(
 					failed -> Text(tr("Staffeln ließen sich nicht laden.", "Could not load the seasons."), color = PsyColors.red, fontSize = 13.sp)
 					known == null -> Text(tr("Lädt Staffeln …", "Loading seasons …"), color = PsyColors.subtext0, fontSize = 13.sp)
 					else -> {
-						Text(tr("Welche Staffeln? Grün ist schon da, gelb schon gewünscht.", "Which seasons? Green is there already, yellow wished already."), color = PsyColors.subtext0, fontSize = 13.sp)
+						Text(tr("Welche Staffeln? Grün ist schon da, gelb steht noch aus.", "Which seasons? Green is there already, yellow is pending."), color = PsyColors.subtext0, fontSize = 13.sp)
 						FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
 							known.forEach { (number, seasonState) ->
 								PsySeasonChip(
