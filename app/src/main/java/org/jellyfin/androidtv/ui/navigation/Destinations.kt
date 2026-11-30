@@ -24,13 +24,11 @@ import org.jellyfin.androidtv.ui.itemdetail.FullDetailsFragment
 import org.jellyfin.androidtv.ui.itemdetail.ItemListFragment
 import org.jellyfin.androidtv.ui.itemdetail.MusicFavoritesListFragment
 import org.jellyfin.androidtv.ui.livetv.LiveTvGuideFragment
-import org.jellyfin.androidtv.ui.playback.AudioNowPlayingFragment
 import org.jellyfin.androidtv.ui.playback.CustomPlaybackOverlayFragment
 import org.jellyfin.androidtv.ui.playback.nextup.NextUpFragment
 import org.jellyfin.androidtv.ui.playback.stillwatching.StillWatchingFragment
 import org.jellyfin.androidtv.ui.player.photo.PhotoPlayerFragment
 import org.jellyfin.androidtv.ui.player.video.VideoPlayerFragment
-import org.jellyfin.androidtv.ui.search.SearchFragment
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SeriesTimerInfoDto
@@ -70,10 +68,6 @@ object Destinations {
 
 	/** PsyFinity: all searches (toolbar, Google TV search intent) use the Psy search. */
 	fun search(query: String? = null) = psySearch(query)
-
-	fun upstreamSearch(query: String? = null) = fragmentDestination<SearchFragment> {
-		putString(SearchFragment.EXTRA_QUERY, query)
-	}
 
 	// Browsing
 	// TODO only pass item id instead of complete JSON to browsing destinations
@@ -162,7 +156,6 @@ object Destinations {
 	// Playback
 	// PsyFinity: every way into the music player (launcher, mini player, home row) lands on the Psy page.
 	val nowPlaying = fragmentDestination<PsyNowPlayingFragment>()
-	val upstreamNowPlaying = fragmentDestination<AudioNowPlayingFragment>()
 
 	fun photoPlayer(
 		item: UUID,

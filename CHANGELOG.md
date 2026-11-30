@@ -13,6 +13,7 @@ Every version has its own section. The section of a version becomes the text of 
 
 - A long title in a list runs slowly to the left while its line has the focus, instead of ending in dots.
 - The tagline on the info page uses up to two lines instead of being cut after one.
+- Old screens that nothing led to any more (the previous home page, search and music player) are removed.
 - CI: detekt and Android lint results stay in the build log instead of the repository's security tab.
 
 ### Fixed
