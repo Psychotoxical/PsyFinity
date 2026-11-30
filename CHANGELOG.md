@@ -4,6 +4,10 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+### Changed
+
+- CI: detekt and Android lint results stay in the build log instead of the repository's security tab.
+
 ### Added
 
 - YouTube trailers play inside PsyFinity instead of opening the YouTube app: OK pauses, left and right jump 10 seconds, Back closes. Videos YouTube does not allow to embed still open in the YouTube app.
