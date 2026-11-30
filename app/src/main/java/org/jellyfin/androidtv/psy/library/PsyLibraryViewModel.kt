@@ -81,6 +81,9 @@ class PsyLibraryViewModel(
 
 	fun restoreIndex(): Int = restoreTarget ?: focusedIndex
 
+	/** The line still waiting to get the focus back, or null when the live focus counts. */
+	fun pendingRestore(): Int? = restoreTarget
+
 	fun restoreHandled() {
 		restoreTarget = null
 	}

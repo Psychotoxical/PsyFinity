@@ -129,9 +129,9 @@ class PsyLibraryModelsTests : FunSpec({
 		libraryQuery(PsyLibraryLevel.Episodes(UUID.randomUUID(), UUID.randomUUID()), PsyLibrarySort.TITLE, PsyLibraryFilter(), 0) shouldBe null
 	}
 
-	test("next page loads twenty lines before the end") {
-		shouldLoadMore(79, 100, 439) shouldBe false
-		shouldLoadMore(80, 100, 439) shouldBe true
+	test("next page loads sixty lines before the end, so a held key does not run into the gap") {
+		shouldLoadMore(39, 100, 439) shouldBe false
+		shouldLoadMore(40, 100, 439) shouldBe true
 		shouldLoadMore(430, 439, 439) shouldBe false
 	}
 })
