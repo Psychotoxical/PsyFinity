@@ -68,6 +68,7 @@ import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.psy.components.PsyContextMenu
 import org.jellyfin.androidtv.psy.components.PsyFlag
 import org.jellyfin.androidtv.psy.components.PsyMarks
+import org.jellyfin.androidtv.psy.components.PsyStudioLogo
 import org.jellyfin.androidtv.psy.components.PsyAutoScrollText
 import org.jellyfin.androidtv.psy.components.PsyIcons
 import org.jellyfin.androidtv.psy.components.PsyListRow
@@ -93,6 +94,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import org.jellyfin.androidtv.util.PlaybackHelper
 import org.jellyfin.androidtv.util.apiclient.getUrl
 import org.jellyfin.androidtv.util.apiclient.itemImages
+import org.jellyfin.androidtv.util.apiclient.parentImages
 import org.jellyfin.androidtv.util.sdk.TrailerUtils
 import org.jellyfin.sdk.model.serializer.toUUID
 import org.jellyfin.sdk.api.client.ApiClient
@@ -281,9 +283,21 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto, colle
 				}
 			},
 	) {
-		// Title and genre line
+		// Header: clear logo left, title and genres centered, studio logo right
+		val logo = item.itemImages[ImageType.LOGO] ?: item.parentImages[ImageType.LOGO]
+		if (logo != null) {
+			AsyncImage(
+				url = logo.getUrl(api, maxHeight = 120),
+				aspectRatio = 4f,
+				scaleType = ImageView.ScaleType.FIT_START,
+				modifier = Modifier.offset(x = 30.dp, y = 12.dp).width(200.dp).height(50.dp),
+			)
+		}
+		Box(modifier = Modifier.fillMaxWidth().padding(top = 12.dp, end = 30.dp).height(50.dp), contentAlignment = Alignment.CenterEnd) {
+			PsyStudioLogo(item.studios?.mapNotNull { it.name }.orEmpty(), height = 34.dp, maxWidth = 200.dp)
+		}
 		Column(
-			modifier = Modifier.fillMaxWidth().padding(top = 13.dp, start = 40.dp, end = 40.dp),
+			modifier = Modifier.fillMaxWidth().padding(top = 13.dp, start = 245.dp, end = 245.dp),
 			horizontalAlignment = Alignment.CenterHorizontally,
 		) {
 			val year = item.productionYear?.takeIf { item.type != BaseItemKind.EPISODE }?.let { " ($it)" }.orEmpty()
