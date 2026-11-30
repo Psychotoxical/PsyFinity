@@ -4,6 +4,8 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-11-30
+
 ### Added
 
 - Wishes: pick the quality when wishing, with the quality profiles of Radarr or Sonarr in Seerr and "4K" where Seerr has a 4K server; the rights in Seerr decide who may pick. Without Radarr or Sonarr in Seerr the dialog stays as before. 4K wishes carry a "4K" mark in the lists.
