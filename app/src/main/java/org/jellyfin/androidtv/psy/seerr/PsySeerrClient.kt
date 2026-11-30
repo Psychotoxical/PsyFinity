@@ -6,8 +6,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.jellyfin.androidtv.preference.UserPreferences
@@ -122,17 +120,33 @@ class PsySeerrClient(
 
 	suspend fun tv(tmdbId: Int): SeerrTvDetails = seerrJson.decodeFromString(call("GET", "/api/v1/tv/$tmdbId?language=$language"))
 
-	suspend fun requestMovie(tmdbId: Int) {
-		call("POST", "/api/v1/request", buildJsonObject { put("mediaType", "movie"); put("mediaId", tmdbId) }.toString())
+	suspend fun requestMovie(tmdbId: Int, quality: PsyWishQuality = PsyWishQuality()) {
+		call("POST", "/api/v1/request", requestBody("movie", tmdbId, seasons = null, quality = quality))
 	}
 
-	suspend fun requestTv(tmdbId: Int, seasons: List<Int>) {
-		val body = buildJsonObject {
-			put("mediaType", "tv")
-			put("mediaId", tmdbId)
-			put("seasons", JsonArray(seasons.map(::JsonPrimitive)))
+	suspend fun requestTv(tmdbId: Int, seasons: List<Int>, quality: PsyWishQuality = PsyWishQuality()) {
+		call("POST", "/api/v1/request", requestBody("tv", tmdbId, seasons = seasons, quality = quality))
+	}
+
+	/**
+	 * The quality choices for a wish of this kind: normal, and 4K where Seerr has a 4K server and the user may wish it.
+	 * Profiles only for users whose choice Seerr takes; empty lists mean Seerr decides.
+	 */
+	suspend fun qualityVariants(isTv: Boolean): List<PsyQualityVariant> {
+		val kind = if (isTv) "sonarr" else "radarr"
+		val servers = runCatching { seerrJson.decodeFromString<List<SeerrService>>(call("GET", "/api/v1/service/$kind")) }.getOrDefault(emptyList())
+		val settings = parsePublicSettings(call("GET", "/api/v1/settings/public", auth = false))
+		val with4k = canRequest4k(permissions, isTv) && (if (isTv) settings.series4kEnabled else settings.movie4kEnabled)
+		val advanced = canRequestAdvanced(permissions)
+		return listOfNotNull(false, true.takeIf { with4k }).map { is4k ->
+			val server = pickServer(servers, is4k)
+			val profiles = if (advanced && server != null) {
+				runCatching { parseServiceDetails(call("GET", "/api/v1/service/$kind/${server.id}")).profiles }.getOrDefault(emptyList())
+			} else {
+				emptyList()
+			}
+			PsyQualityVariant(is4k, server, profiles)
 		}
-		call("POST", "/api/v1/request", body.toString())
 	}
 
 	suspend fun approve(requestId: Int) {

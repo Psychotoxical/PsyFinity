@@ -277,6 +277,7 @@ fun PsyWishesScreen(viewModel: PsyWishesViewModel) {
 									trailing = { isFocused ->
 										Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
 											if (line.requestId != null && line.requestId in fresh) PsyNewDot()
+											if (line.is4k) Text("4K", color = if (isFocused) PsyColors.crust else PsyColors.mauve, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
 											PsyStateChip(line.state, isFocused)
 											Text(line.year ?: if (line.isTv) tr("Serie", "Series") else "", color = if (isFocused) PsyColors.mantle else PsyColors.subtext0, fontSize = 12.sp, maxLines = 1)
 										}
@@ -304,9 +305,10 @@ fun PsyWishesScreen(viewModel: PsyWishesViewModel) {
 		PsyWishDialog(
 			line = line,
 			loadSeasons = { viewModel.seasonsOf(line) },
-			onWish = { seasons ->
+			loadQuality = { viewModel.qualityOf(line) },
+			onWish = { seasons, quality ->
 				wishing = null
-				viewModel.wish(line, seasons)
+				viewModel.wish(line, seasons, quality)
 			},
 			onDismiss = { wishing = null },
 		)
@@ -377,9 +379,25 @@ private fun PsyStateChip(state: PsyWishState, focused: Boolean) {
 private fun PsyWishDialog(
 	line: PsyWishLine,
 	loadSeasons: suspend () -> Map<Int, PsyWishState>,
-	onWish: (List<Int>) -> Unit,
+	loadQuality: suspend () -> List<PsyQualityVariant>,
+	onWish: (List<Int>, PsyWishQuality) -> Unit,
 	onDismiss: () -> Unit,
 ) {
+	// Quality: only what Seerr offers this user (servers, 4K, profiles); nothing shown when there is nothing to pick.
+	var variants by remember { mutableStateOf<List<PsyQualityVariant>>(emptyList()) }
+	var variantIndex by remember { mutableIntStateOf(0) }
+	var profileId by remember { mutableStateOf<Int?>(null) }
+	LaunchedEffect(line) {
+		try {
+			variants = loadQuality()
+			profileId = variants.firstOrNull()?.let(::defaultProfile)
+		} catch (error: CancellationException) {
+			throw error
+		} catch (error: Exception) {
+			Timber.w(error, "Quality choices failed")
+		}
+	}
+	val variant = variants.getOrNull(variantIndex)
 	var seasons by remember { mutableStateOf<Map<Int, PsyWishState>?>(null) }
 	var picked by remember { mutableStateOf(setOf<Int>()) }
 	var failed by remember { mutableStateOf(false) }
@@ -426,14 +444,57 @@ private fun PsyWishDialog(
 			} else {
 				Text(tr("Der Wunsch geht an Seerr, der Admin genehmigt ihn.", "The wish goes to Seerr, the admin approves it."), color = PsyColors.subtext0, fontSize = 13.sp)
 			}
+			if (variants.size > 1 || variant?.profiles?.isNotEmpty() == true) {
+				Text(tr("Qualität", "Quality"), color = PsyColors.subtext0, fontSize = 13.sp)
+				FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+					if (variants.size > 1) {
+						variants.forEachIndexed { index, choice ->
+							PsyChoiceChip(
+								label = if (choice.is4k) "4K" else tr("Normal", "Normal"),
+								picked = index == variantIndex,
+								onClick = {
+									variantIndex = index
+									profileId = defaultProfile(choice)
+								},
+							)
+						}
+					}
+					variant?.profiles?.forEach { profile ->
+						PsyChoiceChip(label = profile.name, picked = profile.id == profileId, onClick = { profileId = profile.id })
+					}
+				}
+			}
 			Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
 				val ready = !line.isTv || picked.isNotEmpty()
-				PsyButton(tr("Wünschen", "Wish"), onClick = { if (ready) onWish(picked.sorted()) }, primary = true, enabled = ready, modifier = Modifier.focusRequester(mainFocus))
+				PsyButton(
+					tr("Wünschen", "Wish"),
+					onClick = { if (ready) onWish(picked.sorted(), variant?.let { qualityFor(it, profileId) } ?: PsyWishQuality()) },
+					primary = true,
+					enabled = ready,
+					modifier = Modifier.focusRequester(mainFocus),
+				)
 				PsyButton(tr("Abbrechen", "Cancel"), onClick = onDismiss)
 			}
 		}
 	}
 	LaunchedEffect(seasons != null || !line.isTv) { runCatching { mainFocus.requestFocus() } }
+}
+
+@Composable
+private fun PsyChoiceChip(label: String, picked: Boolean, onClick: () -> Unit) {
+	val interactionSource = remember { MutableInteractionSource() }
+	val focused by interactionSource.collectIsFocusedAsState()
+	Box(
+		contentAlignment = Alignment.Center,
+		modifier = Modifier
+			.height(34.dp)
+			.clip(RoundedCornerShape(5.dp))
+			.background(if (focused) PsyColors.mauve else if (picked) PsyColors.surface1 else PsyColors.surface0)
+			.clickable(interactionSource = interactionSource, indication = null, role = Role.RadioButton, onClick = onClick)
+			.padding(horizontal = 12.dp),
+	) {
+		Text(label + if (picked) " •" else "", color = if (focused) PsyColors.crust else if (picked) PsyColors.mauve else PsyColors.subtext0, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+	}
 }
 
 @Composable
