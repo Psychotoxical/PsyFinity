@@ -2,6 +2,8 @@ package org.jellyfin.androidtv.psy.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.MarqueeSpacing
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -48,6 +50,9 @@ fun PsyPanel(
 		content = content,
 	)
 }
+
+/** Pause before and between the runs of a long focused title. */
+private const val MARQUEE_DELAY_MS = 1_500
 
 /**
  * One line in a Psy list: focused = mauve surface with crust text.
@@ -96,7 +101,13 @@ fun PsyListRow(
 				fontFamily = PsyType.body,
 				fontWeight = FontWeight.Medium,
 				maxLines = 1,
-				overflow = TextOverflow.Ellipsis,
+				// The focused line shows its whole title: a long one runs slowly to the left, the others keep the dots.
+				overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis,
+				modifier = if (focused) {
+					Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = MARQUEE_DELAY_MS, repeatDelayMillis = MARQUEE_DELAY_MS, spacing = MarqueeSpacing(48.dp), velocity = 30.dp)
+				} else {
+					Modifier
+				},
 			)
 			if (supporting != null) {
 				Text(

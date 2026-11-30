@@ -361,7 +361,7 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto, colle
 			onLongClick = { dialog = PsyInfoDialog.CONTEXT },
 		) { focused ->
 			Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-				item.taglines?.firstOrNull()?.let { Text(it, color = if (focused) PsyColors.crust else PsyColors.mauve, fontSize = 12.sp, fontStyle = FontStyle.Italic, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+				item.taglines?.firstOrNull()?.let { Text(it, color = if (focused) PsyColors.crust else PsyColors.mauve, fontSize = 12.sp, fontStyle = FontStyle.Italic, maxLines = 2, overflow = TextOverflow.Ellipsis) }
 				PsyAutoScrollText(
 					text = item.overview.orEmpty(),
 					color = if (focused) PsyColors.crust else PsyColors.text,

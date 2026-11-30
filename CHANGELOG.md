@@ -4,6 +4,11 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+### Changed
+
+- A long title in a list runs slowly to the left while its line has the focus, instead of ending in dots.
+- The tagline on the info page uses up to two lines instead of being cut after one.
+
 ### Fixed
 
 - Trailers that YouTube refuses no longer switch to the YouTube app on their own: the next trailer of the film plays, after the last one a note offers "Open in YouTube".
