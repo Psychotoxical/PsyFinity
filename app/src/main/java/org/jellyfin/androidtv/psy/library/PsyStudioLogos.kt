@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.psy.library
 
 import android.content.Context
 import java.text.Normalizer
+import kotlin.math.sqrt
 
 /**
  * Studio logos from Kodi's "Studio Icons - White" (Team Kodi, CC BY-SA 3.0), in assets/studios as <key>.webp.
@@ -24,6 +25,24 @@ fun studioLogoKey(studios: List<String>, logos: Set<String>): String? {
 	}
 	return null
 }
+
+/**
+ * Width and height for a logo of this [aspect] (width / height) so that all logos cover about the same [area]:
+ * a long wordmark gets flatter, a square symbol taller, both within [maxWidth] × [maxHeight].
+ */
+fun studioLogoSize(aspect: Float, area: Float, maxWidth: Float, maxHeight: Float): Pair<Float, Float> {
+	var height = sqrt(area / aspect)
+	if (height > maxHeight) height = maxHeight
+	var width = aspect * height
+	if (width > maxWidth) {
+		width = maxWidth
+		height = width / aspect
+	}
+	return width to height
+}
+
+/** A logo that is mostly opaque is a picture on its own background, not a white cut-out like the rest of the pack. */
+fun isBlockLogo(opaqueShare: Float): Boolean = opaqueShare > 0.6f
 
 /** The logo files in the APK, read once. */
 object PsyStudioLogos {
