@@ -8,16 +8,13 @@ Every version has its own section. The section of a version becomes the text of 
 
 - A long title in a list runs slowly to the left while its line has the focus, instead of ending in dots.
 - The tagline on the info page uses up to two lines instead of being cut after one.
+- CI: detekt and Android lint results stay in the build log instead of the repository's security tab.
 
 ### Fixed
 
 - Trailers that YouTube refuses no longer switch to the YouTube app on their own: the next trailer of the film plays, after the last one a note offers "Open in YouTube".
 - Long lists load the next lines earlier, so holding a key no longer stops at line 100.
 - Coming back to a list no longer flicks the focus to the top line and back, and the focus no longer jumps while scrolling.
-
-### Changed
-
-- CI: detekt and Android lint results stay in the build log instead of the repository's security tab.
 
 ## [1.0.2] - 2026-11-30
 
