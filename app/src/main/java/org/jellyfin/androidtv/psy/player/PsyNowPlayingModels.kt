@@ -29,6 +29,14 @@ fun queueLine(item: BaseItemDto): PsyQueueLine = PsyQueueLine(
 	length = item.runTimeTicks?.takeIf { it > 0 }?.let(::clock),
 )
 
+/** Line below the artist in the fullscreen player: year and first genre ("1994 · Rock"). */
+fun fullscreenMeta(item: BaseItemDto): String? =
+	listOfNotNull(item.productionYear?.toString(), item.genres?.firstOrNull()?.takeIf(String::isNotBlank))
+		.joinToString(" · ").takeIf(String::isNotEmpty)
+
+/** "Band – Song" for the next track in the fullscreen player. */
+fun nextText(line: PsyQueueLine): String = listOfNotNull(line.artist, line.title).joinToString(" – ")
+
 fun shuffleOn(order: PlaybackOrder): Boolean = order != PlaybackOrder.DEFAULT
 
 fun repeatOn(mode: RepeatMode): Boolean = mode != RepeatMode.NONE
