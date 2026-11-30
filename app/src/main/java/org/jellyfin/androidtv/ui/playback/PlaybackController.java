@@ -549,6 +549,15 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         if (!isLiveTv && currentMediaSource != null) {
             internalOptions.setMediaSourceId(currentMediaSource.getId());
         }
+        // PsyFinity: no track chosen by hand and the default does not go through the current output (TrueHD on
+        // plain ARC): take the best track of the same language that does, e.g. Atmos in Dolby Digital Plus.
+        if (!isLiveTv && internalOptions.getAudioStreamIndex() == null && forcedAudioLanguage == null && mFragment != null) {
+            Integer preferred = org.jellyfin.androidtv.psy.player.PsyAudioChoiceKt.preferredAudioIndex(mFragment.requireContext(), currentMediaSource);
+            if (preferred != null) {
+                Timber.i("Audio track %s instead of the default: the output does not take the default", preferred);
+                internalOptions.setAudioStreamIndex(preferred);
+            }
+        }
         DeviceProfile internalProfile = DeviceProfileKt.createDeviceProfile(
                 mFragment.getContext(),
                 userPreferences.getValue(),
