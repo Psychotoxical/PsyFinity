@@ -26,6 +26,9 @@ sealed interface PsyHomeFocus {
 
 	/** One of the icon tiles above the menu: 0 = Aus, 1 = Einstellungen, 2 = Suche. */
 	data class Tile(val index: Int) : PsyHomeFocus
+
+	/** The entry "Wünsche" below the libraries (Seerr). */
+	data object Wishes : PsyHomeFocus
 }
 
 const val PSY_HOME_TILE_COUNT = 3
@@ -59,6 +62,8 @@ fun restoreFocus(focus: PsyHomeFocus?, data: PsyHomeData, previous: PsyHomeData?
 		}
 		is PsyHomeFocus.Menu -> if (focus.index in data.menu.indices) return focus
 		is PsyHomeFocus.Tile -> if (focus.index in 0 until PSY_HOME_TILE_COUNT) return focus
+		// The screen falls back to the menu when the entry is not shown.
+		PsyHomeFocus.Wishes -> return focus
 		null -> Unit
 	}
 	return PsyHomeFocus.Menu(0)

@@ -61,6 +61,8 @@ import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.psy.components.PsyClock
 import org.jellyfin.androidtv.psy.components.PsyContextMenu
 import org.jellyfin.androidtv.psy.components.PsyIcons
+import org.jellyfin.androidtv.psy.seerr.PsySeerrClient
+import org.jellyfin.androidtv.psy.seerr.PsyWishState
 import org.jellyfin.androidtv.psy.components.PsyListRow
 import org.jellyfin.androidtv.psy.components.PsyPanel
 import org.jellyfin.androidtv.psy.components.PsyWordmark
@@ -124,6 +126,15 @@ fun PsyHomeScreen(viewModel: PsyHomeViewModel) {
 	var powerMenuOpen by remember { mutableStateOf(false) }
 	var contextLine by remember { mutableStateOf<Pair<PsyHomeList, BaseItemDto>?>(null) }
 	val menuFocus = remember { FocusRequester() }
+	// Wishes (Seerr) below the libraries, once switched on in the settings.
+	val seerr = koinInject<PsySeerrClient>()
+	val wishesFocus = remember { FocusRequester() }
+	val wishesTick by viewModel.resumeTick.collectAsState()
+	val wishesShown = remember(state, wishesTick) { seerr.enabled }
+	var wishesSummary by remember { mutableStateOf<String?>(null) }
+	LaunchedEffect(wishesShown, wishesTick) {
+		wishesSummary = if (!wishesShown) null else runCatching { wishesCount(seerr) }.getOrNull()
+	}
 	val continueFocus = remember { FocusRequester() }
 	val latestFocus = remember { FocusRequester() }
 	val rightTarget = when {
@@ -167,6 +178,7 @@ fun PsyHomeScreen(viewModel: PsyHomeViewModel) {
 				is PsyHomeFocus.Menu -> menuFocus.requestFocus()
 				is PsyHomeFocus.Line -> lineFocus[target.list to target.itemId]?.requestFocus() ?: menuFocus.requestFocus()
 				is PsyHomeFocus.Tile -> tileFocus[target.index].requestFocus()
+				PsyHomeFocus.Wishes -> if (wishesShown) wishesFocus.requestFocus() else menuFocus.requestFocus()
 			}
 		}
 		viewModel.restoreHandled()
@@ -233,6 +245,25 @@ fun PsyHomeScreen(viewModel: PsyHomeViewModel) {
 						onClick = {
 							navigationRepository.navigate(Destinations.psyLibrary(menuDestinationLevel(entry), entry.label))
 						},
+					)
+				}
+				if (wishesShown && menu.isNotEmpty()) {
+					PsyMenuLine(
+						icon = PsyIcons.heart,
+						label = tr("Wünsche", "Wishes"),
+						summary = wishesSummary,
+						selected = false,
+						modifier = Modifier
+							.focusRequester(wishesFocus)
+							.focusProperties {
+								right = when (rightTarget) {
+									PsyHomeTarget.CONTINUE -> continueFocus
+									PsyHomeTarget.LATEST -> latestFocus
+									PsyHomeTarget.NONE -> FocusRequester.Cancel
+								}
+							},
+						onFocus = { viewModel.focus = PsyHomeFocus.Wishes },
+						onClick = { navigationRepository.navigate(Destinations.psyWishes()) },
 					)
 				}
 				// Music keeps playing after leaving the album: pause and stop from here (design 27).
@@ -355,6 +386,13 @@ private fun PsyIconTile(icon: ImageVector, label: String, focusRequester: FocusR
 	}
 }
 
+/** "3 offen": the open wishes of everybody for approvers, the own open ones otherwise. */
+private suspend fun wishesCount(seerr: PsySeerrClient): String? {
+	val open = if (seerr.approving) seerr.requests(all = true, userId = null)
+	else seerr.requests(all = false, userId = seerr.userId ?: seerr.me().id).filter { it.state == PsyWishState.REQUESTED }
+	return open.size.takeIf { it > 0 }?.let { tr("$it offen", "$it open") }
+}
+
 @Composable
 private fun PsyMenuItem(
 	entry: PsyMenuEntry,
@@ -363,16 +401,28 @@ private fun PsyMenuItem(
 	onClick: () -> Unit,
 	modifier: Modifier = Modifier,
 ) {
-	val interactionSource = remember { MutableInteractionSource() }
-	val focused by interactionSource.collectIsFocusedAsState()
-	LaunchedEffect(focused) { if (focused) onFocus() }
-
 	val icon = when (entry.kind) {
 		PsyMenuKind.MOVIES -> PsyIcons.film
 		PsyMenuKind.SHOWS -> PsyIcons.tv
 		PsyMenuKind.MUSIC -> PsyIcons.music
 		PsyMenuKind.OTHER -> PsyIcons.folder
 	}
+	PsyMenuLine(icon, entry.label, entry.summary, selected, onFocus, onClick, modifier)
+}
+
+@Composable
+private fun PsyMenuLine(
+	icon: ImageVector,
+	label: String,
+	summary: String?,
+	selected: Boolean,
+	onFocus: () -> Unit,
+	onClick: () -> Unit,
+	modifier: Modifier = Modifier,
+) {
+	val interactionSource = remember { MutableInteractionSource() }
+	val focused by interactionSource.collectIsFocusedAsState()
+	LaunchedEffect(focused) { if (focused) onFocus() }
 	val textColor = when {
 		focused -> PsyColors.crust
 		selected -> PsyColors.text
@@ -396,9 +446,9 @@ private fun PsyMenuItem(
 	) {
 		Image(imageVector = icon, contentDescription = null, colorFilter = ColorFilter.tint(iconColor), modifier = Modifier.size(21.dp))
 		Column {
-			Text(entry.label, color = textColor, fontSize = 19.sp, fontFamily = PsyType.display, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-			if (focused && entry.summary != null) {
-				Text(entry.summary, color = PsyColors.mantle, fontSize = 11.sp, fontFamily = PsyType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+			Text(label, color = textColor, fontSize = 19.sp, fontFamily = PsyType.display, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+			if (focused && summary != null) {
+				Text(summary, color = PsyColors.mantle, fontSize = 11.sp, fontFamily = PsyType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
 			}
 		}
 	}
