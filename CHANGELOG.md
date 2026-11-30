@@ -6,6 +6,7 @@ Every version has its own section. The section of a version becomes the text of 
 
 ### Added
 
+- YouTube trailers play inside PsyFinity instead of opening the YouTube app: OK pauses, left and right jump 10 seconds, Back closes. Videos YouTube does not allow to embed still open in the YouTube app.
 - Fullscreen music player, opened from "Now playing": the artist backdrop over the whole screen, cover, title and what comes next at the bottom; the buttons fade after a few seconds.
 
 ### Changed
