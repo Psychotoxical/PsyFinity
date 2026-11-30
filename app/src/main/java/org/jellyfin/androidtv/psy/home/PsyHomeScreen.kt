@@ -66,6 +66,8 @@ import org.jellyfin.androidtv.psy.components.PsyPanel
 import org.jellyfin.androidtv.psy.components.PsyWordmark
 import org.jellyfin.androidtv.psy.player.PsyMiniPlayer
 import org.jellyfin.androidtv.psy.theme.PsyColors
+import org.jellyfin.androidtv.psy.update.PsyUpdateDialog
+import org.jellyfin.androidtv.psy.update.PsyUpdater
 import org.jellyfin.androidtv.psy.theme.PsyType
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.composable.AsyncImage
@@ -297,6 +299,16 @@ fun PsyHomeScreen(viewModel: PsyHomeViewModel) {
 				modifier = Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 10.dp),
 			)
 		}
+
+		// A newer PsyFinity on GitHub: offered once per start, "Later" hides it until the next one.
+		val updater = koinInject<PsyUpdater>()
+		val updateState by updater.state.collectAsState()
+		var updateHidden by remember { mutableStateOf(updater.dismissed) }
+		LaunchedEffect(Unit) { updater.check() }
+		if (!updateHidden) PsyUpdateDialog(updater, updateState, onDismiss = {
+			updater.dismissed = true
+			updateHidden = true
+		})
 
 		if (powerMenuOpen) {
 			PsyPowerMenu(onDismiss = { powerMenuOpen = false })

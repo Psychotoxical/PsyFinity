@@ -58,8 +58,8 @@ You need an Android TV or Google TV device with Android 7.0 or newer and a [Jell
 1. On the TV, install **Downloader** by AFTVnews from the Play Store.
 2. Allow Downloader to install apps: *Settings → Apps → Security & restrictions → Unknown sources → Downloader*
    (the exact path differs a little between devices).
-3. Open Downloader and enter the code **DOWNLOADER_CODE**, or the address
-   `https://github.com/Psychotoxical/PsyFinity/releases/latest/download/PsyFinity.apk`.
+3. Open Downloader and enter the code **3321187** (or [aftv.news/3321187](https://aftv.news/3321187), or the address
+   `https://github.com/Psychotoxical/PsyFinity/releases/latest/download/PsyFinity.apk`).
 4. Install when asked, then open PsyFinity and add your server.
 
 The code always loads the newest release. To update, run it again; your servers and settings stay.
@@ -86,6 +86,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
 PsyFinity is licensed under the [GPL 2.0](LICENSE), like the Jellyfin app it is based on. Jellyfin is a trademark of the Jellyfin
 project; PsyFinity is not affiliated with it.
+
+The media flag wordmarks (`tools/flags/`, `psy_flag_*` drawables) are licensed under
+[CC BY 4.0](tools/flags/LICENSE.md): free to use with credit. The studio logos are
+[Studio Icons - White](https://github.com/XBMC-Addons/resource.images.studios.white) by Team Kodi (CC BY-SA 3.0),
+scaled for PsyFinity (`app/src/main/assets/studios`).
 
 Fonts: Inter, Space Grotesk and JetBrains Mono under the SIL Open Font License. Icons: [Lucide](https://lucide.dev) (ISC).
 Colours: [Catppuccin](https://catppuccin.com) (MIT). The screenshots show the public

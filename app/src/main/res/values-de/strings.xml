@@ -166,6 +166,8 @@
     <string name="pref_plot_autoscroll">Lange Beschreibungen scrollen</string>
     <string name="pref_plot_autoscroll_description">Lange Handlungen auf der Info-Seite scrollen langsam von selbst</string>
     <string name="pref_mirror_lists">Seiten spiegeln</string>
+    <string name="pref_flag_wordmarks">Medienflags als Logos</string>
+    <string name="pref_flag_wordmarks_description">Auflösung, HDR, Codec und Ton als Wortmarken; aus: Symbol und Text</string>
     <string name="pref_about_version">PsyFinity-Version</string>
     <string name="pref_about_based_on">Basiert auf Jellyfin für Android TV</string>
     <string name="pref_about_based_on_caption">PsyFinity ist ein Fork der offiziellen Jellyfin-App (github.com/jellyfin/jellyfin-androidtv) und steht wie sie unter der GPL 2.0</string>

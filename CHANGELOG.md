@@ -4,6 +4,21 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-11-30
+
+### Added
+
+- Info page header with the clear logo on the left and the studio logo on the right; studio logos also in the footer of lists, from Kodi's Studio Icons (Team Kodi, CC BY-SA 3.0, credited under Settings → About).
+- Update check: PsyFinity looks for a newer release on GitHub at start, shows what is new and updates itself after one confirmation; Settings → About has "Check for updates".
+- Media flags as wordmarks in the footer of lists and the info page (4K, Dolby Vision, HDR10+, HEVC, TrueHD, Atmos, DTS-HD MA, DTS:X, 7.1 and more); Settings → Customization switches to symbol and text.
+- The media flag wordmarks are licensed under CC BY 4.0 (tools/flags/LICENSE.md).
+
+### Changed
+
+- The footer no longer repeats the runtime; it stays in the info block on the left.
+
+- README: Downloader code 3321187 for installing on the TV.
+
 ## [1.0.0] - 2026-11-29
 
 ### Added
