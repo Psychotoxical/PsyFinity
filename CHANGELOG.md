@@ -4,6 +4,27 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-11-30
+
+### Added
+
+- Wishes: pick the quality when wishing, with the quality profiles of Radarr or Sonarr in Seerr and "4K" where Seerr has a 4K server; the rights in Seerr decide who may pick. Without Radarr or Sonarr in Seerr the dialog stays as before. 4K wishes carry a "4K" mark in the lists.
+
+### Added
+
+- Wishes: a green dot behind "Wishes" in the menu shows new open wishes (for approvers) and own wishes that arrived; the tab and the line with the news carry the dot too. Checked every five minutes.
+- Wishes: an own wish can be taken back while it waits; admins can also take back approved ones.
+
+### Changed
+
+- Wishes: an own wish that arrived opens its info page, also when Seerr does not know its Jellyfin id.
+- Wishes: moving along the tabs shows each area right away, and Up lands on the tab of the area shown.
+
+### Fixed
+
+- Wishes: searching for more than one word ("top gun") no longer says Seerr is not reachable.
+- Wishes: the menu entry appears right after connecting, without restarting the app.
+
 ## [1.0.3] - 2026-11-30
 
 ### Added

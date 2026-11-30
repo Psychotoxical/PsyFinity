@@ -6,8 +6,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.jellyfin.androidtv.preference.UserPreferences
@@ -17,7 +15,6 @@ import org.jellyfin.sdk.api.client.extensions.quickConnectApi
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
 
 private const val TIMEOUT_MS = 15_000
 private const val QUICK_CONNECT_POLL_MS = 1_000L
@@ -74,6 +71,9 @@ class PsySeerrClient(
 	/** Approving is offered when the user may manage requests and switched it on. */
 	val approving: Boolean get() = userPreferences[UserPreferences.seerrApprove] && canManageRequests(permissions)
 
+	/** Admins and request managers, who may also take back their approved wishes. */
+	val manager: Boolean get() = canManageRequests(permissions)
+
 	private fun remember(user: SeerrUser): SeerrUser {
 		session.edit { putString(KEY_USER, user.name).putInt(KEY_PERMISSIONS, user.permissions).putInt(KEY_USER_ID, user.id) }
 		return user
@@ -120,17 +120,33 @@ class PsySeerrClient(
 
 	suspend fun tv(tmdbId: Int): SeerrTvDetails = seerrJson.decodeFromString(call("GET", "/api/v1/tv/$tmdbId?language=$language"))
 
-	suspend fun requestMovie(tmdbId: Int) {
-		call("POST", "/api/v1/request", buildJsonObject { put("mediaType", "movie"); put("mediaId", tmdbId) }.toString())
+	suspend fun requestMovie(tmdbId: Int, quality: PsyWishQuality = PsyWishQuality()) {
+		call("POST", "/api/v1/request", requestBody("movie", tmdbId, seasons = null, quality = quality))
 	}
 
-	suspend fun requestTv(tmdbId: Int, seasons: List<Int>) {
-		val body = buildJsonObject {
-			put("mediaType", "tv")
-			put("mediaId", tmdbId)
-			put("seasons", JsonArray(seasons.map(::JsonPrimitive)))
+	suspend fun requestTv(tmdbId: Int, seasons: List<Int>, quality: PsyWishQuality = PsyWishQuality()) {
+		call("POST", "/api/v1/request", requestBody("tv", tmdbId, seasons = seasons, quality = quality))
+	}
+
+	/**
+	 * The quality choices for a wish of this kind: normal, and 4K where Seerr has a 4K server and the user may wish it.
+	 * Profiles only for users whose choice Seerr takes; empty lists mean Seerr decides.
+	 */
+	suspend fun qualityVariants(isTv: Boolean): List<PsyQualityVariant> {
+		val kind = if (isTv) "sonarr" else "radarr"
+		val servers = runCatching { seerrJson.decodeFromString<List<SeerrService>>(call("GET", "/api/v1/service/$kind")) }.getOrDefault(emptyList())
+		val settings = parsePublicSettings(call("GET", "/api/v1/settings/public", auth = false))
+		val with4k = canRequest4k(permissions, isTv) && (if (isTv) settings.series4kEnabled else settings.movie4kEnabled)
+		val advanced = canRequestAdvanced(permissions)
+		return listOfNotNull(false, true.takeIf { with4k }).map { is4k ->
+			val server = pickServer(servers, is4k)
+			val profiles = if (advanced && server != null) {
+				runCatching { parseServiceDetails(call("GET", "/api/v1/service/$kind/${server.id}")).profiles }.getOrDefault(emptyList())
+			} else {
+				emptyList()
+			}
+			PsyQualityVariant(is4k, server, profiles)
 		}
-		call("POST", "/api/v1/request", body.toString())
 	}
 
 	suspend fun approve(requestId: Int) {
@@ -139,6 +155,11 @@ class PsySeerrClient(
 
 	suspend fun decline(requestId: Int) {
 		call("POST", "/api/v1/request/$requestId/decline")
+	}
+
+	/** Takes a wish back; Seerr allows it for the own waiting wishes, managers for any. */
+	suspend fun withdraw(requestId: Int) {
+		call("DELETE", "/api/v1/request/$requestId")
 	}
 
 	/** One call with the session; when Seerr refuses it (expired, other server), signs in again once. */
@@ -180,5 +201,5 @@ class PsySeerrClient(
 			}
 		}
 
-	private fun encode(value: String) = URLEncoder.encode(value, "UTF-8")
+	private fun encode(value: String) = seerrQueryValue(value)
 }

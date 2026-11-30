@@ -34,7 +34,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -53,6 +56,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.psy.components.PsyListRow
+import org.jellyfin.androidtv.psy.components.PsyNewDot
 import org.jellyfin.androidtv.psy.components.PsyPanel
 import org.jellyfin.androidtv.psy.components.PsyTopBar
 import org.jellyfin.androidtv.psy.components.tr
@@ -65,7 +69,11 @@ import org.jellyfin.androidtv.ui.composable.AsyncImage
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.ItemFields
+import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import org.koin.compose.koinInject
 import timber.log.Timber
 import java.util.Locale
@@ -107,6 +115,8 @@ fun PsyWishesScreen(viewModel: PsyWishesViewModel) {
 	val term by viewModel.term.collectAsState()
 	val state by viewModel.state.collectAsState()
 	val note by viewModel.note.collectAsState()
+	val news by viewModel.news.collectAsState()
+	val fresh by viewModel.fresh.collectAsState()
 	val navigationRepository = koinInject<NavigationRepository>()
 	val api = koinInject<ApiClient>()
 	val scope = rememberCoroutineScope()
@@ -118,6 +128,7 @@ fun PsyWishesScreen(viewModel: PsyWishesViewModel) {
 
 	var wishing by remember { mutableStateOf<PsyWishLine?>(null) }
 	var deciding by remember { mutableStateOf<PsyWishLine?>(null) }
+	var withdrawing by remember { mutableStateOf<PsyWishLine?>(null) }
 
 	val areas = remember { viewModel.areas() }
 	val areaFocus = remember { areas.associateWith { FocusRequester() } }
@@ -139,25 +150,40 @@ fun PsyWishesScreen(viewModel: PsyWishesViewModel) {
 		}
 	}
 
+	// Seerr does not always know the Jellyfin id of a title: then it is found by title and TMDB id.
 	fun open(line: PsyWishLine) {
-		val id = jellyfinUuid(line.jellyfinId) ?: return
+		val missing = tr("Nicht in der Bibliothek gefunden: ${line.title}", "Not found in the library: ${line.title}")
 		scope.launch {
 			try {
-				val item = withContext(Dispatchers.IO) { api.userLibraryApi.getItem(itemId = id).content }
-				navigationRepository.navigate(Destinations.psyOpen(item))
+				val item = withContext(Dispatchers.IO) {
+					jellyfinUuid(line.jellyfinId)?.let { api.userLibraryApi.getItem(itemId = it).content }
+						?: api.itemsApi.getItems(
+							GetItemsRequest(
+								searchTerm = line.title,
+								includeItemTypes = listOf(if (line.isTv) BaseItemKind.SERIES else BaseItemKind.MOVIE),
+								recursive = true,
+								fields = listOf(ItemFields.PROVIDER_IDS),
+								enableImages = false,
+								limit = 50,
+							),
+						).content.items.firstOrNull { matchesTmdb(it.providerIds, line.tmdbId) }
+				}
+				if (item != null) navigationRepository.navigate(Destinations.psyOpen(item)) else viewModel.say(missing)
 			} catch (error: CancellationException) {
 				throw error
 			} catch (error: Exception) {
 				Timber.w(error, "Item from Seerr not found in Jellyfin")
+				viewModel.say(missing)
 			}
 		}
 	}
 
 	fun press(line: PsyWishLine) {
-		when (lineAction(line.state, line.jellyfinId != null, viewModel.approving, line.requestId != null && area == PsyWishArea.OPEN)) {
+		when (lineAction(line.state, viewModel.approving, area, viewModel.manager)) {
 			PsyWishAction.OPEN -> open(line)
 			PsyWishAction.WISH -> wishing = line
 			PsyWishAction.DECIDE -> deciding = line
+			PsyWishAction.WITHDRAW -> withdrawing = line
 			PsyWishAction.NONE -> Unit
 		}
 	}
@@ -197,13 +223,24 @@ fun PsyWishesScreen(viewModel: PsyWishesViewModel) {
 			// Middle: areas, the field while searching, the list
 			PsyPanel(modifier = Modifier.width(345.dp).fillMaxHeight()) {
 				Column(modifier = Modifier.fillMaxSize().padding(4.dp)) {
-					Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 4.dp)) {
+					// Up from the field or the list lands on the tab of the area shown; moving along the tabs shows each area.
+					Row(
+						horizontalArrangement = Arrangement.spacedBy(4.dp),
+						modifier = Modifier.padding(bottom = 4.dp).focusRestorer(areaFocus.getValue(area)),
+					) {
 						areas.forEach { a ->
 							PsyAreaTab(
 								label = areaLabel(a),
 								selected = a == area,
+								news = when (a) {
+									PsyWishArea.OPEN -> news.open.isNotEmpty()
+									PsyWishArea.MINE -> news.mine.isNotEmpty()
+									else -> false
+								},
 								onClick = { viewModel.setArea(a) },
-								modifier = Modifier.focusRequester(areaFocus.getValue(a)),
+								modifier = Modifier
+									.focusRequester(areaFocus.getValue(a))
+									.onFocusChanged { if (it.isFocused) viewModel.setArea(a) },
 							)
 						}
 					}
@@ -215,6 +252,7 @@ fun PsyWishesScreen(viewModel: PsyWishesViewModel) {
 							onValueChange = viewModel::setTerm,
 							imeAction = ImeAction.Search,
 							downTarget = if (lines.isNotEmpty()) requester(0) else null,
+							upTarget = areaFocus[area],
 							modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp).focusRequester(fieldFocus),
 						)
 					}
@@ -232,9 +270,14 @@ fun PsyWishesScreen(viewModel: PsyWishesViewModel) {
 										focused = index
 										viewModel.focusedRow = index
 									},
-									modifier = Modifier.fillMaxWidth().focusRequester(requester(index)),
+									modifier = Modifier
+										.fillMaxWidth()
+										.focusRequester(requester(index))
+										.then(if (index == 0 && area != PsyWishArea.SEARCH) Modifier.focusProperties { up = areaFocus.getValue(area) } else Modifier),
 									trailing = { isFocused ->
 										Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+											if (line.requestId != null && line.requestId in fresh) PsyNewDot()
+											if (line.is4k) Text("4K", color = if (isFocused) PsyColors.crust else PsyColors.mauve, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
 											PsyStateChip(line.state, isFocused)
 											Text(line.year ?: if (line.isTv) tr("Serie", "Series") else "", color = if (isFocused) PsyColors.mantle else PsyColors.subtext0, fontSize = 12.sp, maxLines = 1)
 										}
@@ -262,11 +305,22 @@ fun PsyWishesScreen(viewModel: PsyWishesViewModel) {
 		PsyWishDialog(
 			line = line,
 			loadSeasons = { viewModel.seasonsOf(line) },
-			onWish = { seasons ->
+			loadQuality = { viewModel.qualityOf(line) },
+			onWish = { seasons, quality ->
 				wishing = null
-				viewModel.wish(line, seasons)
+				viewModel.wish(line, seasons, quality)
 			},
 			onDismiss = { wishing = null },
+		)
+	}
+	withdrawing?.let { line ->
+		PsyWithdrawDialog(
+			line = line,
+			onWithdraw = {
+				withdrawing = null
+				viewModel.withdraw(line)
+			},
+			onDismiss = { withdrawing = null },
 		)
 	}
 	deciding?.let { line ->
@@ -287,7 +341,7 @@ private fun PsyHint(text: String) {
 }
 
 @Composable
-private fun PsyAreaTab(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun PsyAreaTab(label: String, selected: Boolean, news: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
 	val interactionSource = remember { MutableInteractionSource() }
 	val focused by interactionSource.collectIsFocusedAsState()
 	Box(
@@ -299,7 +353,10 @@ private fun PsyAreaTab(label: String, selected: Boolean, onClick: () -> Unit, mo
 			.clickable(interactionSource = interactionSource, indication = null, role = Role.Tab, onClick = onClick)
 			.padding(horizontal = 10.dp),
 	) {
-		Text(label, color = if (focused) PsyColors.crust else if (selected) PsyColors.mauve else PsyColors.subtext0, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+		Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+			Text(label, color = if (focused) PsyColors.crust else if (selected) PsyColors.mauve else PsyColors.subtext0, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+			if (news) PsyNewDot(size = 7.dp)
+		}
 	}
 }
 
@@ -322,9 +379,25 @@ private fun PsyStateChip(state: PsyWishState, focused: Boolean) {
 private fun PsyWishDialog(
 	line: PsyWishLine,
 	loadSeasons: suspend () -> Map<Int, PsyWishState>,
-	onWish: (List<Int>) -> Unit,
+	loadQuality: suspend () -> List<PsyQualityVariant>,
+	onWish: (List<Int>, PsyWishQuality) -> Unit,
 	onDismiss: () -> Unit,
 ) {
+	// Quality: only what Seerr offers this user (servers, 4K, profiles); nothing shown when there is nothing to pick.
+	var variants by remember { mutableStateOf<List<PsyQualityVariant>>(emptyList()) }
+	var variantIndex by remember { mutableIntStateOf(0) }
+	var profileId by remember { mutableStateOf<Int?>(null) }
+	LaunchedEffect(line) {
+		try {
+			variants = loadQuality()
+			profileId = variants.firstOrNull()?.let(::defaultProfile)
+		} catch (error: CancellationException) {
+			throw error
+		} catch (error: Exception) {
+			Timber.w(error, "Quality choices failed")
+		}
+	}
+	val variant = variants.getOrNull(variantIndex)
 	var seasons by remember { mutableStateOf<Map<Int, PsyWishState>?>(null) }
 	var picked by remember { mutableStateOf(setOf<Int>()) }
 	var failed by remember { mutableStateOf(false) }
@@ -371,14 +444,57 @@ private fun PsyWishDialog(
 			} else {
 				Text(tr("Der Wunsch geht an Seerr, der Admin genehmigt ihn.", "The wish goes to Seerr, the admin approves it."), color = PsyColors.subtext0, fontSize = 13.sp)
 			}
+			if (variants.size > 1 || variant?.profiles?.isNotEmpty() == true) {
+				Text(tr("Qualität", "Quality"), color = PsyColors.subtext0, fontSize = 13.sp)
+				FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+					if (variants.size > 1) {
+						variants.forEachIndexed { index, choice ->
+							PsyChoiceChip(
+								label = if (choice.is4k) "4K" else tr("Normal", "Normal"),
+								picked = index == variantIndex,
+								onClick = {
+									variantIndex = index
+									profileId = defaultProfile(choice)
+								},
+							)
+						}
+					}
+					variant?.profiles?.forEach { profile ->
+						PsyChoiceChip(label = profile.name, picked = profile.id == profileId, onClick = { profileId = profile.id })
+					}
+				}
+			}
 			Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
 				val ready = !line.isTv || picked.isNotEmpty()
-				PsyButton(tr("Wünschen", "Wish"), onClick = { if (ready) onWish(picked.sorted()) }, primary = true, enabled = ready, modifier = Modifier.focusRequester(mainFocus))
+				PsyButton(
+					tr("Wünschen", "Wish"),
+					onClick = { if (ready) onWish(picked.sorted(), variant?.let { qualityFor(it, profileId) } ?: PsyWishQuality()) },
+					primary = true,
+					enabled = ready,
+					modifier = Modifier.focusRequester(mainFocus),
+				)
 				PsyButton(tr("Abbrechen", "Cancel"), onClick = onDismiss)
 			}
 		}
 	}
 	LaunchedEffect(seasons != null || !line.isTv) { runCatching { mainFocus.requestFocus() } }
+}
+
+@Composable
+private fun PsyChoiceChip(label: String, picked: Boolean, onClick: () -> Unit) {
+	val interactionSource = remember { MutableInteractionSource() }
+	val focused by interactionSource.collectIsFocusedAsState()
+	Box(
+		contentAlignment = Alignment.Center,
+		modifier = Modifier
+			.height(34.dp)
+			.clip(RoundedCornerShape(5.dp))
+			.background(if (focused) PsyColors.mauve else if (picked) PsyColors.surface1 else PsyColors.surface0)
+			.clickable(interactionSource = interactionSource, indication = null, role = Role.RadioButton, onClick = onClick)
+			.padding(horizontal = 12.dp),
+	) {
+		Text(label + if (picked) " •" else "", color = if (focused) PsyColors.crust else if (picked) PsyColors.mauve else PsyColors.subtext0, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+	}
 }
 
 @Composable
@@ -426,6 +542,25 @@ private fun PsyDecideDialog(line: PsyWishLine, onDecide: (Boolean) -> Unit, onDi
 				PsyButton(tr("Genehmigen", "Approve"), onClick = { onDecide(true) }, primary = true, modifier = Modifier.focusRequester(mainFocus))
 				PsyButton(tr("Ablehnen", "Decline"), onClick = { onDecide(false) })
 				PsyButton(tr("Zurück", "Back"), onClick = onDismiss)
+			}
+		}
+	}
+	LaunchedEffect(Unit) { runCatching { mainFocus.requestFocus() } }
+}
+
+@Composable
+private fun PsyWithdrawDialog(line: PsyWishLine, onWithdraw: () -> Unit, onDismiss: () -> Unit) {
+	val mainFocus = remember { FocusRequester() }
+	Dialog(onDismissRequest = onDismiss) {
+		Column(
+			verticalArrangement = Arrangement.spacedBy(12.dp),
+			modifier = Modifier.width(460.dp).clip(RoundedCornerShape(8.dp)).background(PsyColors.mantle).padding(horizontal = 24.dp, vertical = 20.dp),
+		) {
+			Text(line.title, color = PsyColors.text, fontSize = 20.sp, fontFamily = PsyType.display, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+			Text(tr("Wunsch zurückziehen?", "Take this wish back?"), color = PsyColors.subtext0, fontSize = 13.sp)
+			Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
+				PsyButton(tr("Zurückziehen", "Take back"), onClick = onWithdraw, primary = true, modifier = Modifier.focusRequester(mainFocus))
+				PsyButton(tr("Abbrechen", "Cancel"), onClick = onDismiss)
 			}
 		}
 	}

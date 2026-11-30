@@ -82,11 +82,46 @@ class PsySeerrTests : FunSpec({
 	}
 
 	test("OK on a line: open what is there, wish what is missing, ask a manager about open wishes") {
-		lineAction(PsyWishState.AVAILABLE, hasJellyfinItem = true, approving = false, isRequestLine = false) shouldBe PsyWishAction.OPEN
-		lineAction(PsyWishState.AVAILABLE, hasJellyfinItem = false, approving = false, isRequestLine = false) shouldBe PsyWishAction.NONE
-		lineAction(PsyWishState.WISHABLE, hasJellyfinItem = false, approving = false, isRequestLine = false) shouldBe PsyWishAction.WISH
-		lineAction(PsyWishState.PARTLY, hasJellyfinItem = true, approving = false, isRequestLine = false) shouldBe PsyWishAction.WISH
-		lineAction(PsyWishState.REQUESTED, hasJellyfinItem = false, approving = true, isRequestLine = true) shouldBe PsyWishAction.DECIDE
-		lineAction(PsyWishState.REQUESTED, hasJellyfinItem = false, approving = false, isRequestLine = false) shouldBe PsyWishAction.NONE
+		lineAction(PsyWishState.AVAILABLE, approving = false, area = PsyWishArea.SEARCH) shouldBe PsyWishAction.OPEN
+		lineAction(PsyWishState.WISHABLE, approving = false, area = PsyWishArea.SEARCH) shouldBe PsyWishAction.WISH
+		lineAction(PsyWishState.PARTLY, approving = false, area = PsyWishArea.POPULAR) shouldBe PsyWishAction.WISH
+		lineAction(PsyWishState.REQUESTED, approving = true, area = PsyWishArea.OPEN) shouldBe PsyWishAction.DECIDE
+		lineAction(PsyWishState.REQUESTED, approving = false, area = PsyWishArea.SEARCH) shouldBe PsyWishAction.NONE
+	}
+
+	test("an own wish can be taken back while it waits; an approved one only by a manager, as Seerr allows") {
+		lineAction(PsyWishState.REQUESTED, approving = false, area = PsyWishArea.MINE) shouldBe PsyWishAction.WITHDRAW
+		lineAction(PsyWishState.APPROVED, approving = false, area = PsyWishArea.MINE) shouldBe PsyWishAction.NONE
+		lineAction(PsyWishState.APPROVED, approving = false, area = PsyWishArea.MINE, manager = true) shouldBe PsyWishAction.WITHDRAW
+		lineAction(PsyWishState.DECLINED, approving = false, area = PsyWishArea.MINE, manager = true) shouldBe PsyWishAction.WITHDRAW
+		lineAction(PsyWishState.AVAILABLE, approving = false, area = PsyWishArea.MINE, manager = true) shouldBe PsyWishAction.OPEN
+	}
+
+	test("an own wish that arrived opens like any title of the library, also when only some seasons are there") {
+		lineAction(PsyWishState.AVAILABLE, approving = false, area = PsyWishArea.MINE) shouldBe PsyWishAction.OPEN
+		lineAction(PsyWishState.PARTLY, approving = false, area = PsyWishArea.MINE) shouldBe PsyWishAction.OPEN
+	}
+
+	test("search words keep their spaces as %20, which Seerr accepts") {
+		seerrQueryValue("top gun") shouldBe "top%20gun"
+		seerrQueryValue("Ä&b+c") shouldBe "%C3%84%26b%2Bc"
+	}
+
+	test("a Jellyfin title belongs to a wish when its TMDB id matches") {
+		matchesTmdb(mapOf("Tmdb" to "744", "Imdb" to "tt1"), 744) shouldBe true
+		matchesTmdb(mapOf("tmdb" to "744"), 744) shouldBe true
+		matchesTmdb(mapOf("Tmdb" to "745"), 744) shouldBe false
+		matchesTmdb(null, 744) shouldBe false
+	}
+
+	test("new open wishes count until the approver looked at them") {
+		freshWishes(current = setOf(1, 2), seen = null, newWhenUnseen = true) shouldBe setOf(1, 2)
+		freshWishes(current = setOf(1, 2, 3), seen = setOf(1, 2), newWhenUnseen = true) shouldBe setOf(3)
+		freshWishes(current = setOf(1), seen = setOf(1, 2), newWhenUnseen = true) shouldBe emptySet()
+	}
+
+	test("arrived wishes count from the first check on, older ones do not light up") {
+		freshWishes(current = setOf(4, 5), seen = null, newWhenUnseen = false) shouldBe emptySet()
+		freshWishes(current = setOf(4, 5, 6), seen = setOf(4, 5), newWhenUnseen = false) shouldBe setOf(6)
 	}
 })
