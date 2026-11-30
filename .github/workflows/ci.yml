@@ -93,7 +93,6 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-      security-events: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -101,20 +100,9 @@ jobs:
           distribution: temurin
           java-version-file: .tools-versions
       - uses: gradle/actions/setup-gradle@v6
+      # detekt and lint findings stay in the job log; they are style hints, not security alerts.
       - name: Build, unit tests, detekt and lint
         run: ./gradlew assembleDebug testDebugUnitTest detekt lint
-      - name: Upload Detekt SARIF
-        uses: github/codeql-action/upload-sarif@v4
-        if: ${{ always() && !github.event.repository.private }}
-        with:
-          sarif_file: build/reports/detekt/detekt.sarif
-          category: detekt
-      - name: Upload Android SARIF
-        uses: github/codeql-action/upload-sarif@v4
-        if: ${{ always() && !github.event.repository.private }}
-        with:
-          sarif_file: app/build/reports/lint-results-debug.sarif
-          category: android
 
   ci-ok:
     name: ci-ok

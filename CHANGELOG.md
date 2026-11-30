@@ -4,6 +4,10 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+### Changed
+
+- CI: detekt and Android lint results stay in the build log instead of the repository's security tab.
+
 ## [1.0.2] - 2026-11-30
 
 ### Added
