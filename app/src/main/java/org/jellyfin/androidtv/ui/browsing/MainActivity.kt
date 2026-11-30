@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.browsing
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
@@ -40,6 +41,10 @@ class MainActivity : FragmentActivity() {
 	private val userRepository by inject<UserRepository>()
 	private val interactionTrackerViewModel by viewModel<InteractionTrackerViewModel>()
 	private val workManager by inject<WorkManager>()
+
+	override fun attachBaseContext(newBase: Context) {
+		super.attachBaseContext(org.jellyfin.androidtv.psy.components.PsyLanguage.wrap(newBase))
+	}
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		applyTheme()

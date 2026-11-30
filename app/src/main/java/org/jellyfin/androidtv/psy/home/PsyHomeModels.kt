@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.psy.home
 
 import org.jellyfin.androidtv.psy.components.PsyLanguage
+import org.jellyfin.androidtv.psy.components.tr
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
@@ -82,7 +83,28 @@ data class PsyHomeTexts(
 			musicSummary = { artists, albums -> "${if (artists == 1) "1 artist" else "$artists artists"} · ${if (albums == 1) "1 album" else "$albums albums"}" },
 		)
 
-		fun forLocale(german: Boolean = PsyLanguage.german) = if (german) German else English
+		/** German, English, or English run through the texts of a further language. */
+		fun forLocale(): PsyHomeTexts = when (PsyLanguage.code) {
+			"de" -> German
+			"en" -> English
+			else -> English.translated { tr(it, it) }
+		}
+
+		private fun PsyHomeTexts.translated(t: (String) -> String) = PsyHomeTexts(
+			movie = t(movie),
+			musicVideo = t(musicVideo),
+			video = t(video),
+			remaining = { t(remaining(it)) },
+			newEpisodes = { t(newEpisodes(it)) },
+			today = t(today),
+			yesterday = t(yesterday),
+			daysAgo = { t(daysAgo(it)) },
+			datePattern = datePattern,
+			movieSummary = { total, unwatched -> t(movieSummary(total, unwatched)) },
+			showSummary = { t(showSummary(it)) },
+			fileSummary = { t(fileSummary(it)) },
+			musicSummary = { artists, albums -> t(musicSummary(artists, albums)) },
+		)
 	}
 }
 

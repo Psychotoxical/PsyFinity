@@ -135,5 +135,12 @@
         <receiver
             android:name=".psy.update.PsyUpdateReceiver"
             android:exported="false" />
+        <receiver
+            android:name=".psy.update.PsyUpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

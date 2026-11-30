@@ -98,6 +98,7 @@ class PsyUpdater(private val context: Context) {
 
 	/** The installer answered: done, cancelled by the user (back to the offer) or failed (say so, offer again). */
 	internal fun onInstallFinished(status: Int) {
+		if (status != PackageInstaller.STATUS_SUCCESS) markRestartAfterUpdate(context, false)
 		val release = (state.value as? PsyUpdateState.Installing)?.release
 		_state.value = when {
 			status == PackageInstaller.STATUS_SUCCESS || release == null -> PsyUpdateState.Idle
@@ -165,6 +166,8 @@ class PsyUpdater(private val context: Context) {
 				apk.inputStream().use { it.copyTo(out) }
 				session.fsync(out)
 			}
+			// The installer stops this app; the new version starts it again (PsyUpdatedReceiver).
+			markRestartAfterUpdate(context, true)
 			val intent = Intent(context, PsyUpdateReceiver::class.java)
 			val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
 			session.commit(PendingIntent.getBroadcast(context, id, intent, flags).intentSender)
@@ -188,5 +191,30 @@ class PsyUpdateReceiver : BroadcastReceiver() {
 				updater.onInstallFinished(status)
 			}
 		}
+	}
+}
+
+private const val UPDATE_PREFS = "psy_update"
+private const val KEY_RESTART = "restart_after_update"
+
+private fun markRestartAfterUpdate(context: Context, restart: Boolean) {
+	context.getSharedPreferences(UPDATE_PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_RESTART, restart).commit()
+}
+
+/**
+ * Android stops PsyFinity while it installs the new version over itself. The new version gets
+ * MY_PACKAGE_REPLACED and opens the app again, but only after an update PsyFinity started itself.
+ */
+class PsyUpdatedReceiver : BroadcastReceiver() {
+	override fun onReceive(context: Context, intent: Intent) {
+		if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+		val prefs = context.getSharedPreferences(UPDATE_PREFS, Context.MODE_PRIVATE)
+		if (!prefs.getBoolean(KEY_RESTART, false)) return
+		markRestartAfterUpdate(context, false)
+		Timber.i("Updated, starting again")
+		context.startActivity(
+			Intent(context, org.jellyfin.androidtv.ui.startup.StartupActivity::class.java)
+				.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+		)
 	}
 }

@@ -7,6 +7,7 @@ Every version has its own section. The section of a version becomes the text of 
 ### Added
 
 - Wishes over Seerr (formerly Jellyseerr): search movies and series, wish them (series season by season), see your wishes and their state; admins can approve or decline the open wishes of everybody. Off until switched on under Settings → Wishes (Seerr); the sign-in runs over Quick Connect with the Jellyfin account.
+- Settings → Language: like the device, German or English. Further languages can be added as one text file each (docs/translations.md).
 
 ### Changed
 
@@ -18,6 +19,7 @@ Every version has its own section. The section of a version becomes the text of 
 
 - Trailers that YouTube refuses no longer switch to the YouTube app on their own: the next trailer of the film plays, after the last one a note offers "Open in YouTube".
 - Long lists load the next lines earlier, so holding a key no longer stops at line 100.
+- After an update from within the app, PsyFinity opens again on its own instead of staying closed.
 - Coming back to a list no longer flicks the focus to the top line and back, and the focus no longer jumps while scrolling.
 
 ## [1.0.2] - 2026-11-30

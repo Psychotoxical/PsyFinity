@@ -48,7 +48,7 @@ independently.
 - **Context menu** on every item: long press OK or the menu key.
 - **Wishes** over [Seerr](https://github.com/seerr-team/seerr) (formerly Jellyseerr): search, wish movies and series, follow your wishes; admins can approve. Off until switched on in the settings; sign-in with your Jellyfin account, no password.
 - **Sign-in** with Quick Connect or password, several users and servers.
-- German and English, following the device language.
+- German and English, following the device language or chosen in Settings. [Adding a language](docs/translations.md)
 
 ## Installation
 
