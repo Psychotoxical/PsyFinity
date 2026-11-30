@@ -1,0 +1,57 @@
+package org.jellyfin.androidtv.psy.trailer
+
+import org.jellyfin.sdk.model.api.BaseItemDto
+import java.net.URI
+
+private val idPattern = Regex("^[A-Za-z0-9_-]{11}$")
+
+/** The video id of a YouTube link (watch, youtu.be, embed, shorts), or null for anything else. */
+fun youtubeId(url: String): String? {
+	val uri = runCatching { URI(url.trim()) }.getOrNull() ?: return null
+	val host = uri.host?.lowercase() ?: return null
+	val path = uri.path.orEmpty().trim('/').split('/')
+	val id = when {
+		host == "youtu.be" -> path.firstOrNull()
+		!host.endsWith("youtube.com") && !host.endsWith("youtube-nocookie.com") -> null
+		path.firstOrNull() == "watch" -> uri.rawQuery?.split('&')?.firstNotNullOfOrNull { it.split('=', limit = 2).takeIf { p -> p[0] == "v" }?.getOrNull(1) }
+		path.firstOrNull() in setOf("embed", "shorts", "live", "v") -> path.getOrNull(1)
+		else -> null
+	}
+	return id?.takeIf(idPattern::matches)
+}
+
+/** The first trailer of [item] that the in-app YouTube player can show. */
+fun youtubeTrailerId(item: BaseItemDto): String? = item.remoteTrailers.orEmpty().firstNotNullOfOrNull { it.url?.let(::youtubeId) }
+
+/**
+ * Page around YouTube's official IFrame player: fullscreen, autoplay, no YouTube controls (the remote drives it
+ * through [PsyTrailerBridge]). Ending or an error calls back into the app.
+ */
+fun trailerPage(videoId: String, origin: String): String = """
+	<!doctype html>
+	<html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+	<style>html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden} #player{position:fixed;left:0;top:0;width:100vw;height:100vh;border:0}</style></head>
+	<body><div id="player"></div>
+	<script>
+	var player;
+	function onYouTubeIframeAPIReady() {
+		player = new YT.Player('player', {
+			videoId: '$videoId',
+			width: '100%',
+			height: '100%',
+			playerVars: { autoplay: 1, controls: 0, rel: 0, playsinline: 1, iv_load_policy: 3, origin: '$origin' },
+			events: {
+				onReady: function (e) { e.target.playVideo(); },
+				onStateChange: function (e) { PsyTrailer.state(e.data); },
+				onError: function (e) { PsyTrailer.error(e.data); }
+			}
+		});
+	}
+	function psyToggle() { if (!player) return; if (player.getPlayerState() == 1) player.pauseVideo(); else player.playVideo(); }
+	function psySeek(s) { if (!player) return; player.seekTo(Math.max(0, player.getCurrentTime() + s), true); }
+	function psyProgress() { if (!player || !player.getDuration) return; PsyTrailer.progress(player.getCurrentTime(), player.getDuration()); }
+	setInterval(psyProgress, 500);
+	</script>
+	<script src="https://www.youtube.com/iframe_api"></script>
+	</body></html>
+""".trimIndent()
