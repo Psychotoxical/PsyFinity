@@ -4,6 +4,8 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-11-30
+
 ### Added
 
 - Info page header with the clear logo on the left and the studio logo on the right; studio logos also in the footer of lists, from Kodi's Studio Icons (Team Kodi, CC BY-SA 3.0, credited under Settings → About).
