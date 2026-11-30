@@ -242,12 +242,37 @@ fun jellyfinUuid(id: String?): java.util.UUID? {
 	return java.util.UUID.fromString("${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}")
 }
 
-enum class PsyWishAction { OPEN, WISH, DECIDE, NONE }
+enum class PsyWishAction { OPEN, WISH, DECIDE, WITHDRAW, NONE }
 
-/** What OK does on a line. */
-fun lineAction(state: PsyWishState, hasJellyfinItem: Boolean, approving: Boolean, isRequestLine: Boolean): PsyWishAction = when {
-	isRequestLine && approving && state == PsyWishState.REQUESTED -> PsyWishAction.DECIDE
+/**
+ * What OK does on a line. Titles on the server open their info page (found in Jellyfin by the TMDB id when Seerr has no
+ * Jellyfin id). An own wish can be taken back while it waits; managers may take back any of their own, as Seerr allows.
+ */
+fun lineAction(state: PsyWishState, approving: Boolean, area: PsyWishArea, manager: Boolean = false): PsyWishAction = when {
+	area == PsyWishArea.OPEN && approving && state == PsyWishState.REQUESTED -> PsyWishAction.DECIDE
+	area == PsyWishArea.MINE -> when (state) {
+		PsyWishState.AVAILABLE, PsyWishState.PARTLY -> PsyWishAction.OPEN
+		PsyWishState.REQUESTED -> PsyWishAction.WITHDRAW
+		else -> if (manager) PsyWishAction.WITHDRAW else PsyWishAction.NONE
+	}
 	state == PsyWishState.WISHABLE || state == PsyWishState.PARTLY -> PsyWishAction.WISH
-	state == PsyWishState.AVAILABLE && hasJellyfinItem -> PsyWishAction.OPEN
+	state == PsyWishState.AVAILABLE -> PsyWishAction.OPEN
 	else -> PsyWishAction.NONE
+}
+
+/** Query values with %20 for spaces: Seerr refuses a search with "+" between the words. */
+fun seerrQueryValue(value: String): String = java.net.URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+
+/** Whether a Jellyfin title carries this TMDB id (provider keys come as "Tmdb"). */
+fun matchesTmdb(providerIds: Map<String, String?>?, tmdbId: Int): Boolean =
+	providerIds.orEmpty().any { (key, value) -> key.equals("tmdb", ignoreCase = true) && value?.trim() == tmdbId.toString() }
+
+/**
+ * Wishes that are new to the viewer: everything in [current] not [seen] yet. With no record yet, open wishes all count
+ * as new ([newWhenUnseen]), arrived ones do not, so the first check does not light up for old titles.
+ */
+fun freshWishes(current: Set<Int>, seen: Set<Int>?, newWhenUnseen: Boolean): Set<Int> = when {
+	seen != null -> current - seen
+	newWhenUnseen -> current
+	else -> emptySet()
 }

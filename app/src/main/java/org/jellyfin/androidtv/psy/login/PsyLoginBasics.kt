@@ -184,6 +184,8 @@ fun PsyField(
 	editTrigger: Int = 0,
 	/** Where Down goes; the nearest control is not always the right one (Sign in, not Quick Connect). */
 	downTarget: FocusRequester? = null,
+	/** Where Up goes, e.g. the tab of the page shown. */
+	upTarget: FocusRequester? = null,
 ) {
 	val boxInteraction = remember { MutableInteractionSource() }
 	val fieldInteraction = remember { MutableInteractionSource() }
@@ -224,7 +226,7 @@ fun PsyField(
 
 						event.type != KeyEventType.KeyDown -> false
 						event.key == Key.DirectionDown -> downTarget?.let { runCatching { it.requestFocus() }.isSuccess } ?: focusManager.moveFocus(FocusDirection.Down)
-						event.key == Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
+						event.key == Key.DirectionUp -> upTarget?.let { runCatching { it.requestFocus() }.isSuccess } ?: focusManager.moveFocus(FocusDirection.Up)
 						else -> false
 					}
 				}

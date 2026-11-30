@@ -56,13 +56,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.psy.components.PsyClock
 import org.jellyfin.androidtv.psy.components.PsyContextMenu
 import org.jellyfin.androidtv.psy.components.PsyIcons
 import org.jellyfin.androidtv.psy.seerr.PsySeerrClient
-import org.jellyfin.androidtv.psy.seerr.PsyWishState
+import org.jellyfin.androidtv.psy.seerr.PSY_WISH_CHECK_MS
+import org.jellyfin.androidtv.psy.seerr.PsyWishWatch
+import org.jellyfin.androidtv.psy.components.PsyNewDot
 import org.jellyfin.androidtv.psy.components.PsyListRow
 import org.jellyfin.androidtv.psy.components.PsyPanel
 import org.jellyfin.androidtv.psy.components.PsyWordmark
@@ -129,11 +132,18 @@ fun PsyHomeScreen(viewModel: PsyHomeViewModel) {
 	// Wishes (Seerr) below the libraries, once switched on in the settings.
 	val seerr = koinInject<PsySeerrClient>()
 	val wishesFocus = remember { FocusRequester() }
+	val wishWatch = koinInject<PsyWishWatch>()
 	val wishesTick by viewModel.resumeTick.collectAsState()
-	val wishesShown = remember(state, wishesTick) { seerr.enabled }
-	var wishesSummary by remember { mutableStateOf<String?>(null) }
-	LaunchedEffect(wishesShown, wishesTick) {
-		wishesSummary = if (!wishesShown) null else runCatching { wishesCount(seerr) }.getOrNull()
+	// The settings lie over the home screen without leaving it: closing them re-reads the switch.
+	val settingsShown by settingsViewModel.visible.collectAsState()
+	val wishesShown = remember(state, wishesTick, settingsShown) { seerr.enabled }
+	val wishNews by wishWatch.news.collectAsState()
+	LaunchedEffect(wishesShown, wishesTick, settingsShown) {
+		while (true) {
+			wishWatch.check()
+			if (!wishesShown) break
+			delay(PSY_WISH_CHECK_MS)
+		}
 	}
 	val continueFocus = remember { FocusRequester() }
 	val latestFocus = remember { FocusRequester() }
@@ -251,7 +261,8 @@ fun PsyHomeScreen(viewModel: PsyHomeViewModel) {
 					PsyMenuLine(
 						icon = PsyIcons.heart,
 						label = tr("Wünsche", "Wishes"),
-						summary = wishesSummary,
+						summary = null,
+						news = wishNews.any,
 						selected = false,
 						modifier = Modifier
 							.focusRequester(wishesFocus)
@@ -386,13 +397,6 @@ private fun PsyIconTile(icon: ImageVector, label: String, focusRequester: FocusR
 	}
 }
 
-/** "3 offen": the open wishes of everybody for approvers, the own open ones otherwise. */
-private suspend fun wishesCount(seerr: PsySeerrClient): String? {
-	val open = if (seerr.approving) seerr.requests(all = true, userId = null)
-	else seerr.requests(all = false, userId = seerr.userId ?: seerr.me().id).filter { it.state == PsyWishState.REQUESTED }
-	return open.size.takeIf { it > 0 }?.let { tr("$it offen", "$it open") }
-}
-
 @Composable
 private fun PsyMenuItem(
 	entry: PsyMenuEntry,
@@ -419,6 +423,7 @@ private fun PsyMenuLine(
 	onFocus: () -> Unit,
 	onClick: () -> Unit,
 	modifier: Modifier = Modifier,
+	news: Boolean = false,
 ) {
 	val interactionSource = remember { MutableInteractionSource() }
 	val focused by interactionSource.collectIsFocusedAsState()
@@ -446,7 +451,10 @@ private fun PsyMenuLine(
 	) {
 		Image(imageVector = icon, contentDescription = null, colorFilter = ColorFilter.tint(iconColor), modifier = Modifier.size(21.dp))
 		Column {
-			Text(label, color = textColor, fontSize = 19.sp, fontFamily = PsyType.display, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+			Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+				Text(label, color = textColor, fontSize = 19.sp, fontFamily = PsyType.display, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+				if (news) PsyNewDot()
+			}
 			if (focused && summary != null) {
 				Text(summary, color = PsyColors.mantle, fontSize = 11.sp, fontFamily = PsyType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
 			}

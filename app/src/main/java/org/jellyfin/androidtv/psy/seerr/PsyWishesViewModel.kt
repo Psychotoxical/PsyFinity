@@ -54,7 +54,7 @@ private fun lineOf(hit: PsySeerrHit) = PsyWishLine(
 	jellyfinId = hit.mediaInfo?.jellyfinMediaId,
 )
 
-class PsyWishesViewModel(private val client: PsySeerrClient) : ViewModel() {
+class PsyWishesViewModel(private val client: PsySeerrClient, private val watch: PsyWishWatch) : ViewModel() {
 	private val _area = MutableStateFlow(PsyWishArea.SEARCH)
 	val area: StateFlow<PsyWishArea> = _area.asStateFlow()
 
@@ -74,6 +74,14 @@ class PsyWishesViewModel(private val client: PsySeerrClient) : ViewModel() {
 	val resumeTick: StateFlow<Int> = _resumeTick.asStateFlow()
 
 	val approving: Boolean get() = client.approving
+	val manager: Boolean get() = client.manager
+
+	/** New open wishes and arrived own wishes, for the dots on the area tabs. */
+	val news: StateFlow<PsyWishNews> = watch.news
+
+	/** Request ids of the lines new to the viewer in the current area (they sparkle). */
+	private val _fresh = MutableStateFlow<Set<Int>>(emptySet())
+	val fresh: StateFlow<Set<Int>> = _fresh.asStateFlow()
 
 	private val latest = PsyLatest(viewModelScope)
 
@@ -89,6 +97,7 @@ class PsyWishesViewModel(private val client: PsySeerrClient) : ViewModel() {
 		if (area == _area.value) return
 		_area.value = area
 		focusedRow = -1
+		_fresh.value = emptySet()
 		load()
 	}
 
@@ -114,8 +123,16 @@ class PsyWishesViewModel(private val client: PsySeerrClient) : ViewModel() {
 					PsyWishArea.SEARCH -> client.search(term).results.map(::lineOf)
 					PsyWishArea.POPULAR -> client.trending().results.map(::lineOf)
 					// Own wishes need no "by …".
-					PsyWishArea.MINE -> wishLines(client.requests(all = false, userId = client.userId ?: client.me().id)).map { it.copy(requestedBy = null) }
-					PsyWishArea.OPEN -> wishLines(client.requests(all = true, userId = null))
+					PsyWishArea.MINE -> {
+						val wishes = client.requests(all = false, userId = client.userId ?: client.me().id)
+						_fresh.value += watch.look(area, wishes)
+						wishLines(wishes).map { it.copy(requestedBy = null) }
+					}
+					PsyWishArea.OPEN -> {
+						val wishes = client.requests(all = true, userId = null)
+						_fresh.value += watch.look(area, wishes)
+						wishLines(wishes)
+					}
 				}
 				if (lines.isEmpty()) PsyWishesState.Empty else PsyWishesState.Ready(lines)
 			} catch (error: CancellationException) {
@@ -156,6 +173,26 @@ class PsyWishesViewModel(private val client: PsySeerrClient) : ViewModel() {
 			} catch (error: Exception) {
 				Timber.w(error, "Seerr request failed")
 				tr("Wunsch ging nicht durch: ${line.title}", "Wish did not go through: ${line.title}")
+			}
+			load(quiet = true)
+		}
+	}
+
+	fun say(text: String) {
+		_note.value = text
+	}
+
+	fun withdraw(line: PsyWishLine) {
+		val id = line.requestId ?: return
+		viewModelScope.launch {
+			_note.value = try {
+				client.withdraw(id)
+				tr("Zurückgezogen: ${line.title}", "Taken back: ${line.title}")
+			} catch (error: CancellationException) {
+				throw error
+			} catch (error: Exception) {
+				Timber.w(error, "Seerr withdraw failed")
+				tr("Ging nicht durch: ${line.title}", "Did not go through: ${line.title}")
 			}
 			load(quiet = true)
 		}
