@@ -105,7 +105,9 @@ data class SeerrRequestMediaFull(
 	val tmdbId: Int? = null,
 	val mediaType: String? = null,
 	val status: Int = 1,
+	val status4k: Int = 1,
 	val jellyfinMediaId: String? = null,
+	val jellyfinMediaId4k: String? = null,
 )
 
 @Serializable
@@ -113,6 +115,7 @@ internal data class SeerrRequestRaw(
 	val id: Int,
 	val status: Int,
 	val type: String? = null,
+	val is4k: Boolean = false,
 	val media: SeerrRequestMediaFull? = null,
 	val requestedBy: SeerrUser? = null,
 	val createdAt: String? = null,
@@ -131,12 +134,16 @@ data class PsySeerrWish(
 	val requestedBy: String?,
 	val seasons: List<Int>,
 	val jellyfinMediaId: String?,
+	val is4k: Boolean = false,
 )
 
 internal fun wishOf(raw: SeerrRequestRaw): PsySeerrWish? {
 	val media = raw.media ?: return null
 	val tmdb = media.tmdbId ?: return null
-	val request = SeerrRequest(raw.id, raw.status, raw.type, SeerrMediaInfo(status = media.status, jellyfinMediaId = media.jellyfinMediaId))
+	// A 4K wish follows the 4K copy of the title.
+	val status = if (raw.is4k) media.status4k else media.status
+	val jellyfinId = if (raw.is4k) media.jellyfinMediaId4k ?: media.jellyfinMediaId else media.jellyfinMediaId
+	val request = SeerrRequest(raw.id, raw.status, raw.type, SeerrMediaInfo(status = status, jellyfinMediaId = jellyfinId))
 	return PsySeerrWish(
 		requestId = raw.id,
 		tmdbId = tmdb,
@@ -144,7 +151,8 @@ internal fun wishOf(raw: SeerrRequestRaw): PsySeerrWish? {
 		state = requestState(request),
 		requestedBy = raw.requestedBy?.name?.takeIf(String::isNotBlank),
 		seasons = raw.seasons.map { it.seasonNumber }.sorted(),
-		jellyfinMediaId = media.jellyfinMediaId,
+		jellyfinMediaId = jellyfinId,
+		is4k = raw.is4k,
 	)
 }
 

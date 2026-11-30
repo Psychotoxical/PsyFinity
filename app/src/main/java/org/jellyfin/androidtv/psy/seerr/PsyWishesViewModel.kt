@@ -32,6 +32,7 @@ data class PsyWishLine(
 	val requestId: Int? = null,
 	val requestedBy: String? = null,
 	val seasons: List<Int> = emptyList(),
+	val is4k: Boolean = false,
 )
 
 sealed interface PsyWishesState {
@@ -151,10 +152,10 @@ class PsyWishesViewModel(private val client: PsySeerrClient, private val watch: 
 				runCatching {
 					if (wish.isTv) {
 						val tv = client.tv(wish.tmdbId)
-						PsyWishLine(wish.tmdbId, true, tv.name.orEmpty(), tv.firstAirDate?.take(4), tv.overview, tv.posterPath, tv.voteAverage, wish.state, wish.jellyfinMediaId ?: tv.mediaInfo?.jellyfinMediaId, wish.requestId, wish.requestedBy, wish.seasons)
+						PsyWishLine(wish.tmdbId, true, tv.name.orEmpty(), tv.firstAirDate?.take(4), tv.overview, tv.posterPath, tv.voteAverage, wish.state, wish.jellyfinMediaId ?: tv.mediaInfo?.jellyfinMediaId, wish.requestId, wish.requestedBy, wish.seasons, wish.is4k)
 					} else {
 						val movie = client.movie(wish.tmdbId)
-						PsyWishLine(wish.tmdbId, false, movie.title.orEmpty(), movie.releaseDate?.take(4), movie.overview, movie.posterPath, movie.voteAverage, wish.state, wish.jellyfinMediaId ?: movie.mediaInfo?.jellyfinMediaId, wish.requestId, wish.requestedBy)
+						PsyWishLine(wish.tmdbId, false, movie.title.orEmpty(), movie.releaseDate?.take(4), movie.overview, movie.posterPath, movie.voteAverage, wish.state, wish.jellyfinMediaId ?: movie.mediaInfo?.jellyfinMediaId, wish.requestId, wish.requestedBy, is4k = wish.is4k)
 					}
 				}.getOrNull()
 			}
@@ -163,10 +164,12 @@ class PsyWishesViewModel(private val client: PsySeerrClient, private val watch: 
 
 	suspend fun seasonsOf(line: PsyWishLine): Map<Int, PsyWishState> = seasonStates(client.tv(line.tmdbId))
 
-	fun wish(line: PsyWishLine, seasons: List<Int>) {
+	suspend fun qualityOf(line: PsyWishLine): List<PsyQualityVariant> = client.qualityVariants(line.isTv)
+
+	fun wish(line: PsyWishLine, seasons: List<Int>, quality: PsyWishQuality = PsyWishQuality()) {
 		viewModelScope.launch {
 			_note.value = try {
-				if (line.isTv) client.requestTv(line.tmdbId, seasons) else client.requestMovie(line.tmdbId)
+				if (line.isTv) client.requestTv(line.tmdbId, seasons, quality) else client.requestMovie(line.tmdbId, quality)
 				tr("Gewünscht: ${line.title}", "Wished: ${line.title}")
 			} catch (error: CancellationException) {
 				throw error
