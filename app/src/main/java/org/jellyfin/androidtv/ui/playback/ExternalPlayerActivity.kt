@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.ui.playback
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -76,6 +77,10 @@ class ExternalPlayerActivity : FragmentActivity() {
 	}
 
 	private var currentItem: Pair<BaseItemDto, MediaSourceInfo>? = null
+
+	override fun attachBaseContext(newBase: Context) {
+		super.attachBaseContext(org.jellyfin.androidtv.psy.components.PsyLanguage.wrap(newBase))
+	}
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)

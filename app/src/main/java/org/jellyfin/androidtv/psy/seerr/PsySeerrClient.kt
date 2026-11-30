@@ -1,0 +1,184 @@
+package org.jellyfin.androidtv.psy.seerr
+
+import android.content.Context
+import androidx.core.content.edit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.jellyfin.androidtv.preference.UserPreferences
+import org.jellyfin.androidtv.psy.components.PsyLanguage
+import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.extensions.quickConnectApi
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+private const val TIMEOUT_MS = 15_000
+private const val QUICK_CONNECT_POLL_MS = 1_000L
+private const val QUICK_CONNECT_TRIES = 20
+private const val SESSION_FILE = "psy_seerr"
+private const val KEY_COOKIE = "cookie"
+private const val KEY_SERVER = "server"
+private const val KEY_USER = "user"
+private const val KEY_PERMISSIONS = "permissions"
+private const val KEY_USER_ID = "user_id"
+
+class PsySeerrException(val code: Int, message: String) : IOException(message)
+
+@Serializable
+private data class SeerrQuickConnect(val code: String, val secret: String)
+
+@Serializable
+private data class SeerrQuickConnectState(val authenticated: Boolean = false)
+
+/**
+ * Talks to Seerr as the signed-in Jellyfin user. The login runs over Jellyfin Quick Connect: Seerr hands out a code,
+ * PsyFinity confirms it with its own Jellyfin session, so nobody types a password. The session cookie (30 days at Seerr)
+ * stays in its own file, which is not backed up; when Seerr no longer accepts it, the login simply runs again.
+ */
+class PsySeerrClient(
+	private val context: Context,
+	private val userPreferences: UserPreferences,
+	private val jellyfin: ApiClient,
+) {
+	private val session get() = context.getSharedPreferences(SESSION_FILE, Context.MODE_PRIVATE)
+
+	val enabled: Boolean get() = userPreferences[UserPreferences.seerrEnabled] && baseUrl != null
+
+	val baseUrl: String? get() = seerrBaseUrl(userPreferences[UserPreferences.seerrUrl])
+
+	private var cookie: String?
+		get() = session.getString(KEY_COOKIE, null)?.takeIf { session.getString(KEY_SERVER, null) == baseUrl }
+		set(value) = session.edit {
+			if (value == null) remove(KEY_COOKIE) else putString(KEY_COOKIE, value).putString(KEY_SERVER, baseUrl)
+		}
+
+	val signedIn: Boolean get() = cookie != null
+
+	fun signOut() {
+		cookie = null
+		session.edit { remove(KEY_USER).remove(KEY_PERMISSIONS).remove(KEY_USER_ID) }
+	}
+
+	/** Name, id and permissions of the Seerr user from the last sign-in, for the settings and the menu without a network call. */
+	val userName: String? get() = session.getString(KEY_USER, null)?.takeIf { signedIn }
+	val userId: Int? get() = session.getInt(KEY_USER_ID, -1).takeIf { it >= 0 && signedIn }
+	val permissions: Int get() = if (signedIn) session.getInt(KEY_PERMISSIONS, 0) else 0
+
+	/** Approving is offered when the user may manage requests and switched it on. */
+	val approving: Boolean get() = userPreferences[UserPreferences.seerrApprove] && canManageRequests(permissions)
+
+	private fun remember(user: SeerrUser): SeerrUser {
+		session.edit { putString(KEY_USER, user.name).putInt(KEY_PERMISSIONS, user.permissions).putInt(KEY_USER_ID, user.id) }
+		return user
+	}
+
+	/** Seerr's public status: reachable and set up. */
+	suspend fun reachable(): Boolean = runCatching { call("GET", "/api/v1/settings/public", auth = false).contains("\"initialized\":true") }.getOrDefault(false)
+
+	/** Signs in over Quick Connect with the current Jellyfin user and returns the Seerr user. */
+	suspend fun signIn(): SeerrUser {
+		val start = seerrJson.decodeFromString<SeerrQuickConnect>(call("POST", "/api/v1/auth/jellyfin/quickconnect/initiate", auth = false))
+		withContext(Dispatchers.IO) { jellyfin.quickConnectApi.authorizeQuickConnect(code = start.code) }
+		repeat(QUICK_CONNECT_TRIES) {
+			val state = seerrJson.decodeFromString<SeerrQuickConnectState>(
+				call("GET", "/api/v1/auth/jellyfin/quickconnect/check?secret=${encode(start.secret)}", auth = false),
+			)
+			if (state.authenticated) {
+				val body = buildJsonObject { put("secret", start.secret) }.toString()
+				val (text, setCookie) = request("POST", "/api/v1/auth/jellyfin/quickconnect/authenticate", body, sendCookie = false)
+				cookie = sessionCookie(setCookie) ?: throw PsySeerrException(0, "Seerr sent no session")
+				return remember(seerrJson.decodeFromString(text))
+			}
+			delay(QUICK_CONNECT_POLL_MS)
+		}
+		throw PsySeerrException(0, "Quick Connect was not confirmed")
+	}
+
+	suspend fun me(): SeerrUser = remember(seerrJson.decodeFromString(call("GET", "/api/v1/auth/me")))
+
+	private val language get() = PsyLanguage.code
+
+	suspend fun search(query: String, page: Int = 1): PsySeerrPage =
+		parseSearch(call("GET", "/api/v1/search?query=${encode(query)}&page=$page&language=$language"))
+
+	suspend fun trending(page: Int = 1): PsySeerrPage = parseSearch(call("GET", "/api/v1/discover/trending?page=$page&language=$language"))
+
+	/** The user's own requests, newest first; with [all] (managers only) everybody's open ones. */
+	suspend fun requests(all: Boolean, userId: Int?): List<PsySeerrWish> {
+		val filter = if (all) "filter=pending" else "filter=all&requestedBy=${userId ?: 0}"
+		return parseRequests(call("GET", "/api/v1/request?take=100&sort=added&$filter"))
+	}
+
+	suspend fun movie(tmdbId: Int): SeerrMovieDetails = seerrJson.decodeFromString(call("GET", "/api/v1/movie/$tmdbId?language=$language"))
+
+	suspend fun tv(tmdbId: Int): SeerrTvDetails = seerrJson.decodeFromString(call("GET", "/api/v1/tv/$tmdbId?language=$language"))
+
+	suspend fun requestMovie(tmdbId: Int) {
+		call("POST", "/api/v1/request", buildJsonObject { put("mediaType", "movie"); put("mediaId", tmdbId) }.toString())
+	}
+
+	suspend fun requestTv(tmdbId: Int, seasons: List<Int>) {
+		val body = buildJsonObject {
+			put("mediaType", "tv")
+			put("mediaId", tmdbId)
+			put("seasons", JsonArray(seasons.map(::JsonPrimitive)))
+		}
+		call("POST", "/api/v1/request", body.toString())
+	}
+
+	suspend fun approve(requestId: Int) {
+		call("POST", "/api/v1/request/$requestId/approve")
+	}
+
+	suspend fun decline(requestId: Int) {
+		call("POST", "/api/v1/request/$requestId/decline")
+	}
+
+	/** One call with the session; when Seerr refuses it (expired, other server), signs in again once. */
+	private suspend fun call(method: String, path: String, body: String? = null, auth: Boolean = true): String {
+		if (!auth) return request(method, path, body, sendCookie = false).first
+		if (cookie == null) signIn()
+		return try {
+			request(method, path, body, sendCookie = true).first
+		} catch (error: PsySeerrException) {
+			if (error.code != HttpURLConnection.HTTP_UNAUTHORIZED && error.code != HttpURLConnection.HTTP_FORBIDDEN) throw error
+			cookie = null
+			signIn()
+			request(method, path, body, sendCookie = true).first
+		}
+	}
+
+	private suspend fun request(method: String, path: String, body: String?, sendCookie: Boolean): Pair<String, List<String>> =
+		withContext(Dispatchers.IO) {
+			val base = baseUrl ?: throw PsySeerrException(0, "No Seerr address")
+			val connection = URL(base + path).openConnection() as HttpURLConnection
+			try {
+				connection.requestMethod = method
+				connection.connectTimeout = TIMEOUT_MS
+				connection.readTimeout = TIMEOUT_MS
+				connection.instanceFollowRedirects = false
+				connection.setRequestProperty("Accept", "application/json")
+				if (sendCookie) cookie?.let { connection.setRequestProperty("Cookie", it) }
+				if (body != null || method == "POST") {
+					connection.doOutput = true
+					connection.setRequestProperty("Content-Type", "application/json")
+					connection.outputStream.use { it.write((body ?: "{}").toByteArray()) }
+				}
+				val code = connection.responseCode
+				val text = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+				if (code !in 200..299) throw PsySeerrException(code, "Seerr $method $path: $code")
+				text to connection.headerFields.entries.filter { it.key.equals("Set-Cookie", ignoreCase = true) }.flatMap { it.value }
+			} finally {
+				connection.disconnect()
+			}
+		}
+
+	private fun encode(value: String) = URLEncoder.encode(value, "UTF-8")
+}

@@ -64,6 +64,15 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		/** PsyFinity: media flags in the footer as wordmarks (true) or as symbol and text (false). */
 		var flagWordmarks = booleanPreference("psy_flag_wordmarks", true)
 
+		/** PsyFinity: wishes over Seerr (Jellyseerr); off until switched on. */
+		var seerrEnabled = booleanPreference("psy_seerr_enabled", false)
+
+		/** PsyFinity: address of the Seerr server, e.g. http://192.168.1.5:5055. */
+		var seerrUrl = stringPreference("psy_seerr_url", "")
+
+		/** PsyFinity: Seerr admins approve or decline other people's wishes in the app; off until switched on. */
+		var seerrApprove = booleanPreference("psy_seerr_approve", false)
+
 		/* Playback - General*/
 		/**
 		 * Maximum bitrate in megabit for playback.

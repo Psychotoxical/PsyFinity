@@ -20,8 +20,18 @@ fun youtubeId(url: String): String? {
 	return id?.takeIf(idPattern::matches)
 }
 
-/** The first trailer of [item] that the in-app YouTube player can show. */
-fun youtubeTrailerId(item: BaseItemDto): String? = item.remoteTrailers.orEmpty().firstNotNullOfOrNull { it.url?.let(::youtubeId) }
+/** The YouTube trailers of [item] in order, each once: when YouTube refuses one, the next gets its turn. */
+fun youtubeTrailerIds(item: BaseItemDto): List<String> = item.remoteTrailers.orEmpty().mapNotNull { it.url?.let(::youtubeId) }.distinct()
+
+/** Why YouTube did not play a trailer, from the error code of the IFrame player. */
+enum class PsyTrailerRefusal { EMBEDDING, GONE, OTHER }
+
+fun trailerRefusal(code: Int): PsyTrailerRefusal = when (code) {
+	// 101 and 150: the owner allows the video only on YouTube; 152 and 153: YouTube refused the embedding itself.
+	101, 150, 152, 153 -> PsyTrailerRefusal.EMBEDDING
+	100 -> PsyTrailerRefusal.GONE
+	else -> PsyTrailerRefusal.OTHER
+}
 
 /**
  * Page around YouTube's official IFrame player: fullscreen, autoplay, no YouTube controls (the remote drives it

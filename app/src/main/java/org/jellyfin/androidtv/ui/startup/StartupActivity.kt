@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.ui.startup
 
 import android.Manifest
 import android.app.SearchManager
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -83,6 +84,10 @@ class StartupActivity : FragmentActivity() {
 		} else {
 			onPermissionsGranted()
 		}
+	}
+
+	override fun attachBaseContext(newBase: Context) {
+		super.attachBaseContext(org.jellyfin.androidtv.psy.components.PsyLanguage.wrap(newBase))
 	}
 
 	override fun onCreate(savedInstanceState: Bundle?) {

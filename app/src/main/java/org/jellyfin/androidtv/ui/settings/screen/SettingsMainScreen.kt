@@ -38,6 +38,16 @@ fun SettingsMainScreen() {
 
 		item {
 			ListButton(
+				leadingContent = { Icon(painterResource(R.drawable.ic_language), contentDescription = null) },
+				headingContent = { Text(org.jellyfin.androidtv.psy.components.tr("Sprache", "Language")) },
+				captionContent = { Text(org.jellyfin.androidtv.psy.components.languageName(org.jellyfin.androidtv.psy.components.PsyLanguage.code)) },
+				onClick = { router.push(Routes.LANGUAGE) },
+				modifier = Modifier.focusKey(Routes.LANGUAGE),
+			)
+		}
+
+		item {
+			ListButton(
 				leadingContent = { Icon(painterResource(R.drawable.ic_adjust), contentDescription = null) },
 				headingContent = { Text(stringResource(R.string.pref_customization)) },
 				onClick = { router.push(Routes.CUSTOMIZATION) },
@@ -61,6 +71,15 @@ fun SettingsMainScreen() {
 				headingContent = { Text(stringResource(R.string.pref_playback)) },
 				onClick = { router.push(Routes.PLAYBACK) },
 				modifier = Modifier.focusKey(Routes.PLAYBACK),
+			)
+		}
+
+		item {
+			ListButton(
+				leadingContent = { Icon(painterResource(R.drawable.ic_heart), contentDescription = null) },
+				headingContent = { Text(org.jellyfin.androidtv.psy.components.tr("Wünsche (Seerr)", "Wishes (Seerr)")) },
+				onClick = { router.push(Routes.SEERR) },
+				modifier = Modifier.focusKey(Routes.SEERR),
 			)
 		}
 
