@@ -1,0 +1,61 @@
+package org.jellyfin.androidtv.psy.player
+
+import androidx.media3.common.MimeTypes
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.shouldBe
+
+private fun track(index: Int, codec: String, profile: String? = null, language: String? = "eng") =
+	PsyAudioCandidate(index = index, codec = codec, profile = profile, language = language)
+
+class PsyAudioChoiceTests : FunSpec({
+	test("Jellyfin codecs map to the bitstream format the output has to take") {
+		bitstreamMime("truehd", null) shouldBe MimeTypes.AUDIO_TRUEHD
+		bitstreamMime("eac3", "Dolby Digital Plus + Dolby Atmos") shouldBe MimeTypes.AUDIO_E_AC3_JOC
+		bitstreamMime("eac3", null) shouldBe MimeTypes.AUDIO_E_AC3
+		bitstreamMime("ac3", null) shouldBe MimeTypes.AUDIO_AC3
+		bitstreamMime("dts", "DTS-HD MA") shouldBe MimeTypes.AUDIO_DTS_HD
+		bitstreamMime("dts", "DTS:X") shouldBe MimeTypes.AUDIO_DTS_HD
+		bitstreamMime("dts", null) shouldBe MimeTypes.AUDIO_DTS
+		bitstreamMime("aac", null) shouldBe null
+		bitstreamMime("flac", null) shouldBe null
+	}
+
+	val atmosFilm = listOf(
+		track(1, "truehd", "Dolby TrueHD + Dolby Atmos"),
+		track(2, "eac3", "Dolby Digital Plus + Dolby Atmos"),
+		track(3, "ac3"),
+		track(4, "truehd", language = "ger"),
+		track(5, "ac3", language = "ger"),
+	)
+
+	test("the default track stays when the output takes it") {
+		preferredAudioIndex(atmosFilm, defaultIndex = 1) { true } shouldBe null
+	}
+
+	test("no TrueHD at the output: the Atmos track in E-AC3 of the same language") {
+		preferredAudioIndex(atmosFilm, defaultIndex = 1) { it != MimeTypes.AUDIO_TRUEHD } shouldBe 2
+	}
+
+	test("only plain Dolby Digital at the output: the AC3 track of the same language") {
+		preferredAudioIndex(atmosFilm, defaultIndex = 1) { it == MimeTypes.AUDIO_AC3 } shouldBe 3
+		preferredAudioIndex(atmosFilm, defaultIndex = 4) { it == MimeTypes.AUDIO_AC3 } shouldBe 5
+	}
+
+	test("nothing passes through: the default stays and the app decodes it") {
+		preferredAudioIndex(atmosFilm, defaultIndex = 1) { false } shouldBe null
+	}
+
+	test("another language is never picked") {
+		val film = listOf(track(1, "truehd", language = "ger"), track(2, "eac3", language = "eng"))
+		preferredAudioIndex(film, defaultIndex = 1) { it != MimeTypes.AUDIO_TRUEHD } shouldBe null
+	}
+
+	test("a default that is decoded anyway (AAC, FLAC) stays") {
+		val film = listOf(track(1, "aac"), track(2, "ac3"))
+		preferredAudioIndex(film, defaultIndex = 1) { true } shouldBe null
+	}
+
+	test("without a default the first audio track counts as default") {
+		preferredAudioIndex(atmosFilm, defaultIndex = null) { it != MimeTypes.AUDIO_TRUEHD } shouldBe 2
+	}
+})
