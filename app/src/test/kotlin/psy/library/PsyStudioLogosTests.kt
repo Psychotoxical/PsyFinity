@@ -20,4 +20,15 @@ class PsyStudioLogosTests : FunSpec({
 		studioLogoKey(listOf("Unknown Films"), logos) shouldBe null
 		studioLogoKey(emptyList(), logos) shouldBe null
 	}
+
+	test("logos get about the same area: wide wordmarks flatter, square symbols taller") {
+		studioLogoSize(aspect = 4f, area = 3600f, maxWidth = 200f, maxHeight = 46f) shouldBe (120f to 30f)
+		studioLogoSize(aspect = 1f, area = 3600f, maxWidth = 200f, maxHeight = 46f) shouldBe (46f to 46f)
+		studioLogoSize(aspect = 16f, area = 3600f, maxWidth = 200f, maxHeight = 46f) shouldBe (200f to 12.5f)
+	}
+
+	test("a logo that is mostly a filled block counts as a block") {
+		isBlockLogo(opaqueShare = 0.8f) shouldBe true
+		isBlockLogo(opaqueShare = 0.35f) shouldBe false
+	}
 })

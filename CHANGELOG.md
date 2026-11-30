@@ -4,6 +4,10 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+### Changed
+
+- Studio logos only in the info page header, all about the same size; logos that come as a picture on their own background are left out.
+
 ## [1.0.1] - 2026-11-30
 
 ### Added

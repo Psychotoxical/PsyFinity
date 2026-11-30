@@ -294,7 +294,7 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto, colle
 			)
 		}
 		Box(modifier = Modifier.fillMaxWidth().padding(top = 12.dp, end = 30.dp).height(50.dp), contentAlignment = Alignment.CenterEnd) {
-			PsyStudioLogo(item.studios?.mapNotNull { it.name }.orEmpty(), height = 34.dp, maxWidth = 200.dp)
+			PsyStudioLogo(item.studios?.mapNotNull { it.name }.orEmpty())
 		}
 		Column(
 			modifier = Modifier.fillMaxWidth().padding(top = 13.dp, start = 245.dp, end = 245.dp),
