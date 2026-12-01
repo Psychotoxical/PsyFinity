@@ -162,6 +162,11 @@ class PsySeerrClient(
 		call("DELETE", "/api/v1/request/$requestId")
 	}
 
+	/** Seerr's "clear data" (managers only): forgets the title and its wishes, so it can be wished from scratch. */
+	suspend fun clearMedia(mediaId: Int) {
+		call("DELETE", "/api/v1/media/$mediaId")
+	}
+
 	/** One call with the session; when Seerr refuses it (expired, other server), signs in again once. */
 	private suspend fun call(method: String, path: String, body: String? = null, auth: Boolean = true): String {
 		if (!auth) return request(method, path, body, sendCookie = false).first

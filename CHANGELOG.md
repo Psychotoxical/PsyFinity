@@ -4,14 +4,23 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-01
+
+### Added
+
+- NOTICE: where PsyFinity comes from and who holds the copyright of which part.
+- Wishes: a wished series takes more seasons. In own wishes the line asks between wishing more seasons and taking the wish back; in the search it opens the seasons right away.
+
+### Fixed
+
+- Wishes: a title deleted from Jellyfin no longer shows as available while Seerr still lists it. It shows as "Gone"; admins can wish it again right away, others after Seerr's daily check.
+- Wishes: seasons asked for in a running wish can no longer be picked again.
+
 ## [1.0.4] - 2026-11-30
 
 ### Added
 
 - Wishes: pick the quality when wishing, with the quality profiles of Radarr or Sonarr in Seerr and "4K" where Seerr has a 4K server; the rights in Seerr decide who may pick. Without Radarr or Sonarr in Seerr the dialog stays as before. 4K wishes carry a "4K" mark in the lists.
-
-### Added
-
 - Wishes: a green dot behind "Wishes" in the menu shows new open wishes (for approvers) and own wishes that arrived; the tab and the line with the news carry the dot too. Checked every five minutes.
 - Wishes: an own wish can be taken back while it waits; admins can also take back approved ones.
 
