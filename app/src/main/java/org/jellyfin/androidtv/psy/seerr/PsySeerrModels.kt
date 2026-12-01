@@ -19,6 +19,8 @@ data class SeerrMediaInfo(
 	val status: Int = 1,
 	val jellyfinMediaId: String? = null,
 	val seasons: List<SeerrSeasonStatus> = emptyList(),
+	/** Filled in movie and series details: the wishes of the title. */
+	val requests: List<SeerrRequest> = emptyList(),
 )
 
 @Serializable
@@ -94,6 +96,7 @@ data class SeerrRequest(
 	val id: Int,
 	val status: Int,
 	val type: String? = null,
+	val is4k: Boolean = false,
 	val media: SeerrMediaInfo? = null,
 	val requestedBy: SeerrUser? = null,
 	val createdAt: String? = null,
@@ -143,7 +146,7 @@ internal fun wishOf(raw: SeerrRequestRaw): PsySeerrWish? {
 	// A 4K wish follows the 4K copy of the title.
 	val status = if (raw.is4k) media.status4k else media.status
 	val jellyfinId = if (raw.is4k) media.jellyfinMediaId4k ?: media.jellyfinMediaId else media.jellyfinMediaId
-	val request = SeerrRequest(raw.id, raw.status, raw.type, SeerrMediaInfo(status = status, jellyfinMediaId = jellyfinId))
+	val request = SeerrRequest(raw.id, raw.status, raw.type, media = SeerrMediaInfo(status = status, jellyfinMediaId = jellyfinId))
 	return PsySeerrWish(
 		requestId = raw.id,
 		tmdbId = tmdb,
@@ -186,7 +189,7 @@ data class SeerrMovieDetails(
 )
 
 /** What the list says about a title (chip in the line). */
-enum class PsyWishState { WISHABLE, REQUESTED, APPROVED, PARTLY, AVAILABLE, DECLINED, FAILED, BLOCKED }
+enum class PsyWishState { WISHABLE, REQUESTED, APPROVED, PARTLY, AVAILABLE, DECLINED, FAILED, BLOCKED, GONE }
 
 fun wishState(info: SeerrMediaInfo?): PsyWishState = when (info?.status) {
 	2 -> PsyWishState.REQUESTED
@@ -223,8 +226,18 @@ fun canRequest(permissions: Int): Boolean =
 /** Status of each regular season (specials left out), from what Seerr knows. */
 fun seasonStates(tv: SeerrTvDetails): Map<Int, PsyWishState> {
 	val known = tv.mediaInfo?.seasons.orEmpty().associate { it.seasonNumber to it.status }
-	return tv.seasons.map { it.seasonNumber }.filter { it > 0 }.sorted().associateWith { wishState(SeerrMediaInfo(status = known[it] ?: 1)) }
+	// Seasons of running wishes (not declined, not finished) count as wished, as Seerr counts them; 4K wishes apart.
+	val wished = tv.mediaInfo?.requests.orEmpty()
+		.filter { !it.is4k && (it.status == 1 || it.status == 2) }
+		.flatMap { request -> request.seasons.map { it.seasonNumber to if (request.status == 1) PsyWishState.REQUESTED else PsyWishState.APPROVED } }
+		.toMap()
+	return tv.seasons.map { it.seasonNumber }.filter { it > 0 }.sorted().associateWith { number ->
+		val state = wishState(SeerrMediaInfo(status = known[number] ?: 1))
+		if (state == PsyWishState.WISHABLE) wished[number] ?: state else state
+	}
 }
+
+fun parseTvDetails(text: String): SeerrTvDetails = seerrJson.decodeFromString(text)
 
 /** Seasons that can still be wished: neither on the server nor asked for. */
 fun wishableSeasons(tv: SeerrTvDetails): List<Int> = seasonStates(tv).filterValues { it == PsyWishState.WISHABLE }.keys.toList()
@@ -250,23 +263,38 @@ fun jellyfinUuid(id: String?): java.util.UUID? {
 	return java.util.UUID.fromString("${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}")
 }
 
-enum class PsyWishAction { OPEN, WISH, DECIDE, WITHDRAW, NONE }
+/** MORE: own series wish, asks between more seasons and taking it back. REWISH/GONE_NOTE: title gone from Jellyfin. */
+enum class PsyWishAction { OPEN, WISH, DECIDE, WITHDRAW, MORE, REWISH, GONE_NOTE, NONE }
+
+private fun PsyWishState.wished() = this == PsyWishState.REQUESTED || this == PsyWishState.APPROVED
 
 /**
  * What OK does on a line. Titles on the server open their info page (found in Jellyfin by the TMDB id when Seerr has no
  * Jellyfin id). An own wish can be taken back while it waits; managers may take back any of their own, as Seerr allows.
+ * A wished series takes more seasons as a new wish. A title gone from Jellyfin can be reset and wished again only by
+ * managers (Seerr's "clear data"); the others wait for Seerr's daily availability sync.
  */
-fun lineAction(state: PsyWishState, approving: Boolean, area: PsyWishArea, manager: Boolean = false): PsyWishAction = when {
+fun lineAction(state: PsyWishState, approving: Boolean, area: PsyWishArea, manager: Boolean = false, isTv: Boolean = false): PsyWishAction = when {
 	area == PsyWishArea.OPEN && approving && state == PsyWishState.REQUESTED -> PsyWishAction.DECIDE
-	area == PsyWishArea.MINE -> when (state) {
-		PsyWishState.AVAILABLE, PsyWishState.PARTLY -> PsyWishAction.OPEN
-		PsyWishState.REQUESTED -> PsyWishAction.WITHDRAW
-		else -> if (manager) PsyWishAction.WITHDRAW else PsyWishAction.NONE
+	state == PsyWishState.GONE -> if (manager) PsyWishAction.REWISH else PsyWishAction.GONE_NOTE
+	area == PsyWishArea.MINE -> when {
+		state == PsyWishState.AVAILABLE || state == PsyWishState.PARTLY -> PsyWishAction.OPEN
+		isTv && state.wished() -> PsyWishAction.MORE
+		canWithdraw(state, manager) -> PsyWishAction.WITHDRAW
+		else -> PsyWishAction.NONE
 	}
 	state == PsyWishState.WISHABLE || state == PsyWishState.PARTLY -> PsyWishAction.WISH
+	isTv && state.wished() -> PsyWishAction.WISH
 	state == PsyWishState.AVAILABLE -> PsyWishAction.OPEN
 	else -> PsyWishAction.NONE
 }
+
+/** Seerr lets everybody take back a waiting wish of their own, managers any. */
+fun canWithdraw(state: PsyWishState, manager: Boolean): Boolean = state == PsyWishState.REQUESTED || manager
+
+/** What Seerr says, checked against Jellyfin: "available" without the title in Jellyfin is gone. Null: not checked. */
+fun libraryState(state: PsyWishState, inLibrary: Boolean?): PsyWishState =
+	if ((state == PsyWishState.AVAILABLE || state == PsyWishState.PARTLY) && inLibrary == false) PsyWishState.GONE else state
 
 /** Query values with %20 for spaces: Seerr refuses a search with "+" between the words. */
 fun seerrQueryValue(value: String): String = java.net.URLEncoder.encode(value, "UTF-8").replace("+", "%20")

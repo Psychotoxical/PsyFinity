@@ -179,7 +179,7 @@ val appModule = module {
 	viewModel { PsyLibraryViewModel(get()) }
 	viewModel { PsyInfoViewModel(get()) }
 	viewModel { PsySearchViewModel(get()) }
-	viewModel { org.jellyfin.androidtv.psy.seerr.PsyWishesViewModel(get(), get()) }
+	viewModel { org.jellyfin.androidtv.psy.seerr.PsyWishesViewModel(get(), get(), get()) }
 	viewModel { StillWatchingViewModel(get(), get(), get(), get()) }
 	viewModel { PhotoPlayerViewModel(get(), get()) }
 	viewModel { DreamViewModel(get(), get(), get(), get(), get()) }
