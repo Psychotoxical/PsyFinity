@@ -88,6 +88,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 PsyFinity is licensed under the [GPL 2.0](LICENSE), like the Jellyfin app it is based on. Jellyfin is a trademark of the Jellyfin
 project; PsyFinity is not affiliated with it.
 
+Copyright (C) 2026 Psychotoxical for the PsyFinity changes; the Jellyfin for Android TV code stays Copyright (C) the
+Jellyfin contributors. See [NOTICE](NOTICE.md), which forks keep along with the license.
+
 The media flag wordmarks (`tools/flags/`, `psy_flag_*` drawables) are licensed under
 [CC BY 4.0](tools/flags/LICENSE.md): free to use with credit. The studio logos are
 [Studio Icons - White](https://github.com/XBMC-Addons/resource.images.studios.white) by Team Kodi (CC BY-SA 3.0),
