@@ -4,6 +4,8 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-01
+
 ### Added
 
 - NOTICE: where PsyFinity comes from and who holds the copyright of which part.
