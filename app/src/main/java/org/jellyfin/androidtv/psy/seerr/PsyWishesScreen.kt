@@ -52,9 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.psy.components.PsyListRow
 import org.jellyfin.androidtv.psy.components.PsyNewDot
 import org.jellyfin.androidtv.psy.components.PsyPanel
@@ -69,11 +67,6 @@ import org.jellyfin.androidtv.ui.composable.AsyncImage
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.itemsApi
-import org.jellyfin.sdk.api.client.extensions.userLibraryApi
-import org.jellyfin.sdk.model.api.BaseItemKind
-import org.jellyfin.sdk.model.api.ItemFields
-import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import org.koin.compose.koinInject
 import timber.log.Timber
 import java.util.Locale
@@ -95,6 +88,7 @@ fun stateLabel(state: PsyWishState) = when (state) {
 	PsyWishState.DECLINED -> tr("Abgelehnt", "Declined")
 	PsyWishState.FAILED -> tr("Fehler", "Failed")
 	PsyWishState.BLOCKED -> tr("Gesperrt", "Blocked")
+	PsyWishState.GONE -> tr("Nicht mehr da", "Gone")
 }
 
 private fun stateColor(state: PsyWishState) = when (state) {
@@ -104,6 +98,7 @@ private fun stateColor(state: PsyWishState) = when (state) {
 	PsyWishState.APPROVED -> PsyColors.blue
 	PsyWishState.DECLINED, PsyWishState.FAILED, PsyWishState.BLOCKED -> PsyColors.red
 	PsyWishState.WISHABLE -> PsyColors.subtext0
+	PsyWishState.GONE -> PsyColors.peach
 }
 
 private fun kindLabel(line: PsyWishLine) = listOfNotNull(if (line.isTv) tr("Serie", "Series") else tr("Film", "Movie"), line.year).joinToString(" · ")
@@ -129,6 +124,8 @@ fun PsyWishesScreen(viewModel: PsyWishesViewModel) {
 	var wishing by remember { mutableStateOf<PsyWishLine?>(null) }
 	var deciding by remember { mutableStateOf<PsyWishLine?>(null) }
 	var withdrawing by remember { mutableStateOf<PsyWishLine?>(null) }
+	var asking by remember { mutableStateOf<PsyWishLine?>(null) }
+	var goneNote by remember { mutableStateOf<PsyWishLine?>(null) }
 
 	val areas = remember { viewModel.areas() }
 	val areaFocus = remember { areas.associateWith { FocusRequester() } }
@@ -155,19 +152,7 @@ fun PsyWishesScreen(viewModel: PsyWishesViewModel) {
 		val missing = tr("Nicht in der Bibliothek gefunden: ${line.title}", "Not found in the library: ${line.title}")
 		scope.launch {
 			try {
-				val item = withContext(Dispatchers.IO) {
-					jellyfinUuid(line.jellyfinId)?.let { api.userLibraryApi.getItem(itemId = it).content }
-						?: api.itemsApi.getItems(
-							GetItemsRequest(
-								searchTerm = line.title,
-								includeItemTypes = listOf(if (line.isTv) BaseItemKind.SERIES else BaseItemKind.MOVIE),
-								recursive = true,
-								fields = listOf(ItemFields.PROVIDER_IDS),
-								enableImages = false,
-								limit = 50,
-							),
-						).content.items.firstOrNull { matchesTmdb(it.providerIds, line.tmdbId) }
-				}
+				val item = findInJellyfin(api, line)
 				if (item != null) navigationRepository.navigate(Destinations.psyOpen(item)) else viewModel.say(missing)
 			} catch (error: CancellationException) {
 				throw error
@@ -179,11 +164,13 @@ fun PsyWishesScreen(viewModel: PsyWishesViewModel) {
 	}
 
 	fun press(line: PsyWishLine) {
-		when (lineAction(line.state, viewModel.approving, area, viewModel.manager)) {
+		when (lineAction(line.state, viewModel.approving, area, viewModel.manager, line.isTv)) {
 			PsyWishAction.OPEN -> open(line)
-			PsyWishAction.WISH -> wishing = line
+			PsyWishAction.WISH, PsyWishAction.REWISH -> wishing = line
 			PsyWishAction.DECIDE -> deciding = line
 			PsyWishAction.WITHDRAW -> withdrawing = line
+			PsyWishAction.MORE -> asking = line
+			PsyWishAction.GONE_NOTE -> goneNote = line
 			PsyWishAction.NONE -> Unit
 		}
 	}
@@ -313,6 +300,22 @@ fun PsyWishesScreen(viewModel: PsyWishesViewModel) {
 			onDismiss = { wishing = null },
 		)
 	}
+	asking?.let { line ->
+		PsyMoreDialog(
+			line = line,
+			withdraw = canWithdraw(line.state, viewModel.manager),
+			onMore = {
+				asking = null
+				wishing = line
+			},
+			onWithdraw = {
+				asking = null
+				viewModel.withdraw(line)
+			},
+			onDismiss = { asking = null },
+		)
+	}
+	goneNote?.let { line -> PsyGoneDialog(line = line, onDismiss = { goneNote = null }) }
 	withdrawing?.let { line ->
 		PsyWithdrawDialog(
 			line = line,
@@ -421,14 +424,25 @@ private fun PsyWishDialog(
 			verticalArrangement = Arrangement.spacedBy(12.dp),
 			modifier = Modifier.width(460.dp).clip(RoundedCornerShape(8.dp)).background(PsyColors.mantle).padding(horizontal = 24.dp, vertical = 20.dp),
 		) {
-			Text(tr("${line.title} wünschen", "Wish for ${line.title}"), color = PsyColors.text, fontSize = 20.sp, fontFamily = PsyType.display, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+			val again = line.state == PsyWishState.GONE
+			Text(if (again) tr("${line.title} neu wünschen", "Wish for ${line.title} again") else tr("${line.title} wünschen", "Wish for ${line.title}"), color = PsyColors.text, fontSize = 20.sp, fontFamily = PsyType.display, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+			if (again) {
+				Text(
+					tr(
+						"Nicht mehr in Jellyfin, Seerr führt den Titel aber noch als vorhanden. Neu wünschen setzt ihn in Seerr zurück und schickt den Wunsch gleich ab.",
+						"No longer in Jellyfin, but Seerr still lists it as available. Wishing again resets it in Seerr and sends the wish right away.",
+					),
+					color = PsyColors.subtext0,
+					fontSize = 13.sp,
+				)
+			}
 			if (line.isTv) {
 				val known = seasons
 				when {
 					failed -> Text(tr("Staffeln ließen sich nicht laden.", "Could not load the seasons."), color = PsyColors.red, fontSize = 13.sp)
 					known == null -> Text(tr("Lädt Staffeln …", "Loading seasons …"), color = PsyColors.subtext0, fontSize = 13.sp)
 					else -> {
-						Text(tr("Welche Staffeln? Grün ist schon da, gelb steht noch aus.", "Which seasons? Green is there already, yellow is pending."), color = PsyColors.subtext0, fontSize = 13.sp)
+						Text(tr("Welche Staffeln? Grün ist schon da, gelb und blau sind schon gewünscht.", "Which seasons? Green is there already, yellow and blue are wished already."), color = PsyColors.subtext0, fontSize = 13.sp)
 						FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
 							known.forEach { (number, seasonState) ->
 								PsySeasonChip(
@@ -441,7 +455,7 @@ private fun PsyWishDialog(
 						}
 					}
 				}
-			} else {
+			} else if (!again) {
 				Text(tr("Der Wunsch geht an Seerr, der Admin genehmigt ihn.", "The wish goes to Seerr, the admin approves it."), color = PsyColors.subtext0, fontSize = 13.sp)
 			}
 			if (variants.size > 1 || variant?.profiles?.isNotEmpty() == true) {
@@ -467,7 +481,7 @@ private fun PsyWishDialog(
 			Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
 				val ready = !line.isTv || picked.isNotEmpty()
 				PsyButton(
-					tr("Wünschen", "Wish"),
+					if (again) tr("Neu wünschen", "Wish again") else tr("Wünschen", "Wish"),
 					onClick = { if (ready) onWish(picked.sorted(), variant?.let { qualityFor(it, profileId) } ?: PsyWishQuality()) },
 					primary = true,
 					enabled = ready,
@@ -542,6 +556,54 @@ private fun PsyDecideDialog(line: PsyWishLine, onDecide: (Boolean) -> Unit, onDi
 				PsyButton(tr("Genehmigen", "Approve"), onClick = { onDecide(true) }, primary = true, modifier = Modifier.focusRequester(mainFocus))
 				PsyButton(tr("Ablehnen", "Decline"), onClick = { onDecide(false) })
 				PsyButton(tr("Zurück", "Back"), onClick = onDismiss)
+			}
+		}
+	}
+	LaunchedEffect(Unit) { runCatching { mainFocus.requestFocus() } }
+}
+
+/** Own series wish: wish more seasons, or take the wish back where Seerr allows it. */
+@Composable
+private fun PsyMoreDialog(line: PsyWishLine, withdraw: Boolean, onMore: () -> Unit, onWithdraw: () -> Unit, onDismiss: () -> Unit) {
+	val mainFocus = remember { FocusRequester() }
+	Dialog(onDismissRequest = onDismiss) {
+		Column(
+			verticalArrangement = Arrangement.spacedBy(12.dp),
+			modifier = Modifier.width(460.dp).clip(RoundedCornerShape(8.dp)).background(PsyColors.mantle).padding(horizontal = 24.dp, vertical = 20.dp),
+		) {
+			Text(line.title, color = PsyColors.text, fontSize = 20.sp, fontFamily = PsyType.display, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+			val what = line.seasons.takeIf { it.isNotEmpty() }?.let { tr("Staffel ${it.joinToString(", ")}", "Season ${it.joinToString(", ")}") }
+			Text(tr("Gewünscht: ", "Wished: ") + listOfNotNull(what, stateLabel(line.state)).joinToString(" · "), color = PsyColors.subtext0, fontSize = 13.sp)
+			FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
+				PsyButton(tr("Staffeln dazuwünschen", "Wish more seasons"), onClick = onMore, primary = true, modifier = Modifier.focusRequester(mainFocus))
+				if (withdraw) PsyButton(tr("Zurückziehen", "Take back"), onClick = onWithdraw)
+				PsyButton(tr("Abbrechen", "Cancel"), onClick = onDismiss)
+			}
+		}
+	}
+	LaunchedEffect(Unit) { runCatching { mainFocus.requestFocus() } }
+}
+
+/** Gone from Jellyfin, for users who may not reset it in Seerr. */
+@Composable
+private fun PsyGoneDialog(line: PsyWishLine, onDismiss: () -> Unit) {
+	val mainFocus = remember { FocusRequester() }
+	Dialog(onDismissRequest = onDismiss) {
+		Column(
+			verticalArrangement = Arrangement.spacedBy(12.dp),
+			modifier = Modifier.width(460.dp).clip(RoundedCornerShape(8.dp)).background(PsyColors.mantle).padding(horizontal = 24.dp, vertical = 20.dp),
+		) {
+			Text(line.title, color = PsyColors.text, fontSize = 20.sp, fontFamily = PsyType.display, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+			Text(
+				tr(
+					"Nicht mehr in Jellyfin. Seerr gleicht das einmal am Tag ab (meist um 5 Uhr). Danach kannst du den Titel neu wünschen.",
+					"No longer in Jellyfin. Seerr checks this once a day (usually at 5 am). After that you can wish for it again.",
+				),
+				color = PsyColors.subtext0,
+				fontSize = 13.sp,
+			)
+			Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
+				PsyButton("OK", onClick = onDismiss, primary = true, modifier = Modifier.focusRequester(mainFocus))
 			}
 		}
 	}

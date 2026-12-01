@@ -7,6 +7,12 @@ Every version has its own section. The section of a version becomes the text of 
 ### Added
 
 - NOTICE: where PsyFinity comes from and who holds the copyright of which part.
+- Wishes: a wished series takes more seasons. In own wishes the line asks between wishing more seasons and taking the wish back; in the search it opens the seasons right away.
+
+### Fixed
+
+- Wishes: a title deleted from Jellyfin no longer shows as available while Seerr still lists it. It shows as "Gone"; admins can wish it again right away, others after Seerr's daily check.
+- Wishes: seasons asked for in a running wish can no longer be picked again.
 
 ## [1.0.4] - 2026-11-30
 

@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.psy.components.tr
 import org.jellyfin.androidtv.psy.search.PsyLatest
+import org.jellyfin.sdk.api.client.ApiClient
 import timber.log.Timber
 
 /** The areas of the wishes page; OPEN only for managers who switched approving on. */
@@ -33,6 +34,8 @@ data class PsyWishLine(
 	val requestedBy: String? = null,
 	val seasons: List<Int> = emptyList(),
 	val is4k: Boolean = false,
+	/** Seerr's own id of the title, for "clear data". */
+	val mediaId: Int? = null,
 )
 
 sealed interface PsyWishesState {
@@ -53,9 +56,14 @@ private fun lineOf(hit: PsySeerrHit) = PsyWishLine(
 	rating = hit.rating,
 	state = wishState(hit.mediaInfo),
 	jellyfinId = hit.mediaInfo?.jellyfinMediaId,
+	mediaId = hit.mediaInfo?.id,
 )
 
-class PsyWishesViewModel(private val client: PsySeerrClient, private val watch: PsyWishWatch) : ViewModel() {
+class PsyWishesViewModel(
+	private val client: PsySeerrClient,
+	private val watch: PsyWishWatch,
+	private val jellyfin: ApiClient,
+) : ViewModel() {
 	private val _area = MutableStateFlow(PsyWishArea.SEARCH)
 	val area: StateFlow<PsyWishArea> = _area.asStateFlow()
 
@@ -135,7 +143,7 @@ class PsyWishesViewModel(private val client: PsySeerrClient, private val watch: 
 						wishLines(wishes)
 					}
 				}
-				if (lines.isEmpty()) PsyWishesState.Empty else PsyWishesState.Ready(lines)
+				if (lines.isEmpty()) PsyWishesState.Empty else PsyWishesState.Ready(checkLibrary(lines))
 			} catch (error: CancellationException) {
 				throw error
 			} catch (error: Exception) {
@@ -145,6 +153,24 @@ class PsyWishesViewModel(private val client: PsySeerrClient, private val watch: 
 		}
 	}
 
+	/** Seerr notices titles deleted in Jellyfin only at its daily sync: what it calls available is looked up in Jellyfin. */
+	private suspend fun checkLibrary(lines: List<PsyWishLine>): List<PsyWishLine> = coroutineScope {
+		lines.map { line ->
+			async {
+				if (line.state != PsyWishState.AVAILABLE && line.state != PsyWishState.PARTLY) return@async line
+				val inLibrary = try {
+					findInJellyfin(jellyfin, line) != null
+				} catch (error: CancellationException) {
+					throw error
+				} catch (error: Exception) {
+					Timber.w(error, "Library check failed")
+					null
+				}
+				line.copy(state = libraryState(line.state, inLibrary))
+			}
+		}.awaitAll()
+	}
+
 	/** Requests carry only the TMDB id: title, year and poster come from one details call each. */
 	private suspend fun wishLines(wishes: List<PsySeerrWish>): List<PsyWishLine> = coroutineScope {
 		wishes.map { wish ->
@@ -152,23 +178,28 @@ class PsyWishesViewModel(private val client: PsySeerrClient, private val watch: 
 				runCatching {
 					if (wish.isTv) {
 						val tv = client.tv(wish.tmdbId)
-						PsyWishLine(wish.tmdbId, true, tv.name.orEmpty(), tv.firstAirDate?.take(4), tv.overview, tv.posterPath, tv.voteAverage, wish.state, wish.jellyfinMediaId ?: tv.mediaInfo?.jellyfinMediaId, wish.requestId, wish.requestedBy, wish.seasons, wish.is4k)
+						PsyWishLine(wish.tmdbId, true, tv.name.orEmpty(), tv.firstAirDate?.take(4), tv.overview, tv.posterPath, tv.voteAverage, wish.state, wish.jellyfinMediaId ?: tv.mediaInfo?.jellyfinMediaId, wish.requestId, wish.requestedBy, wish.seasons, wish.is4k, tv.mediaInfo?.id)
 					} else {
 						val movie = client.movie(wish.tmdbId)
-						PsyWishLine(wish.tmdbId, false, movie.title.orEmpty(), movie.releaseDate?.take(4), movie.overview, movie.posterPath, movie.voteAverage, wish.state, wish.jellyfinMediaId ?: movie.mediaInfo?.jellyfinMediaId, wish.requestId, wish.requestedBy, is4k = wish.is4k)
+						PsyWishLine(wish.tmdbId, false, movie.title.orEmpty(), movie.releaseDate?.take(4), movie.overview, movie.posterPath, movie.voteAverage, wish.state, wish.jellyfinMediaId ?: movie.mediaInfo?.jellyfinMediaId, wish.requestId, wish.requestedBy, is4k = wish.is4k, mediaId = movie.mediaInfo?.id)
 					}
 				}.getOrNull()
 			}
 		}.awaitAll().filterNotNull()
 	}
 
-	suspend fun seasonsOf(line: PsyWishLine): Map<Int, PsyWishState> = seasonStates(client.tv(line.tmdbId))
+	/** A gone series is wished from scratch: every season can be picked. */
+	suspend fun seasonsOf(line: PsyWishLine): Map<Int, PsyWishState> = seasonStates(client.tv(line.tmdbId)).let { states ->
+		if (line.state == PsyWishState.GONE) states.mapValues { PsyWishState.WISHABLE } else states
+	}
 
 	suspend fun qualityOf(line: PsyWishLine): List<PsyQualityVariant> = client.qualityVariants(line.isTv)
 
 	fun wish(line: PsyWishLine, seasons: List<Int>, quality: PsyWishQuality = PsyWishQuality()) {
 		viewModelScope.launch {
 			_note.value = try {
+				// Gone from Jellyfin: Seerr forgets the title first, else it would take the wish as already there.
+				if (line.state == PsyWishState.GONE) line.mediaId?.let { client.clearMedia(it) }
 				if (line.isTv) client.requestTv(line.tmdbId, seasons, quality) else client.requestMovie(line.tmdbId, quality)
 				tr("Gewünscht: ${line.title}", "Wished: ${line.title}")
 			} catch (error: CancellationException) {
