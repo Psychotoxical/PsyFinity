@@ -7,6 +7,7 @@ Every version has its own section. The section of a version becomes the text of 
 ### Changed
 
 - New app icon and TV banner.
+- New wordmark on the home screen and in the README, in the accent gradient.
 
 ## [1.0.5] - 2026-12-01
 
