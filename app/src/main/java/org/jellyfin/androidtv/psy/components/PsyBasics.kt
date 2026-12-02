@@ -142,7 +142,7 @@ fun PsyFlag(text: String, highlighted: Boolean = false) {
 	)
 }
 
-/** The PsyFinity wordmark in mauve. */
+/** The PsyFinity wordmark in the accent gradient (mauve to blue). */
 @Composable
 fun PsyWordmark(modifier: Modifier = Modifier, height: Int = 29) {
 	Image(
