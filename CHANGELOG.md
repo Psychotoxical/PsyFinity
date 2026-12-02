@@ -4,6 +4,10 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+### Changed
+
+- New app icon and TV banner.
+
 ## [1.0.5] - 2026-12-01
 
 ### Added
