@@ -4,6 +4,10 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+### Changed
+
+- The motto "Unleash Your Movies" under the heading in Settings › About and under the logo in the README.
+
 ## [1.0.6] - 2026-12-02
 
 ### Changed
