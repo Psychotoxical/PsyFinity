@@ -8,6 +8,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioCapabilities
+import org.jellyfin.androidtv.psy.player.passthroughMime
 
 @OptIn(UnstableApi::class)
 fun isPassthroughAudioAvailable(context: Context, mimetype: String): Boolean {
@@ -23,11 +24,14 @@ fun isPassthroughAudioAvailable(context: Context, mimetype: String): Boolean {
 		listOf(AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.CHANNEL_OUT_5POINT1)
 	)
 
-	val format = Format.Builder()
-		.setSampleMimeType(mimetype)
-		.setChannelCount(Integer.bitCount(AudioFormat.CHANNEL_OUT_STEREO))
-		.setSampleRate(Format.NO_VALUE)
-		.build()
+	fun supported(mime: String): Boolean = capabilities.isPassthroughPlaybackSupported(
+		Format.Builder()
+			.setSampleMimeType(mime)
+			.setChannelCount(Integer.bitCount(AudioFormat.CHANNEL_OUT_STEREO))
+			.setSampleRate(Format.NO_VALUE)
+			.build(),
+		attributes,
+	)
 
-	return capabilities.isPassthroughPlaybackSupported(format, attributes)
+	return passthroughMime(mimetype, ::supported) != null
 }

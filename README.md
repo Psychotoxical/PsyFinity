@@ -2,6 +2,8 @@
 <img alt="PsyFinity" src="docs/psyfinity-wordmark.svg" width="420"/>
 </p>
 
+<p align="center"><em>Unleash Your Movies</em></p>
+
 <p align="center">
 A Jellyfin client for Google TV and Android TV with the calm list layout of Kodi's Estuary skin.
 <br/>

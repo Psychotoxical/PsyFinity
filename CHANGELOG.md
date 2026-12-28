@@ -4,6 +4,23 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+## [1.0.7] - 2026-12-28
+
+### Added
+
+- Movies and series: Right opens the letters A–Z at the edge of the list, up and down jump to the first title of a letter.
+- Library lists: holding a direction key scrolls faster the longer it is held.
+
+### Fixed
+
+- DTS-HD on devices with little audio memory (Fire TV Cube): playback no longer stops with an error.
+- Plain DTS goes to the receiver unchanged on devices that only announce DTS-HD, instead of being decoded.
+- A film in the language of the last one no longer starts with a track the output cannot take when another one goes through.
+
+### Changed
+
+- The motto "Unleash Your Movies" under the heading in Settings › About and under the logo in the README.
+
 ## [1.0.6] - 2026-12-02
 
 ### Changed

@@ -8,7 +8,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import org.jellyfin.androidtv.BuildConfig
 import org.jellyfin.androidtv.R
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.jellyfin.androidtv.psy.components.PSYFINITY_MOTTO
 import org.jellyfin.androidtv.psy.components.tr
+import org.jellyfin.androidtv.psy.theme.PsyColors
 import org.jellyfin.androidtv.psy.update.PsyUpdateDialog
 import org.jellyfin.androidtv.psy.update.PsyUpdateState
 import org.jellyfin.androidtv.psy.update.PsyUpdater
@@ -42,6 +47,16 @@ fun SettingsAboutScreen(launchedFromLogin: Boolean = false) {
 			ListSection(
 				overlineContent = { Text(stringResource(R.string.settings).uppercase()) },
 				headingContent = { Text(stringResource(R.string.pref_about_title)) },
+			)
+		}
+
+		// Motto: small and muted, under the heading and above the version.
+		item {
+			Text(
+				text = PSYFINITY_MOTTO,
+				color = PsyColors.subtext0,
+				fontSize = 13.sp,
+				modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
 			)
 		}
 
