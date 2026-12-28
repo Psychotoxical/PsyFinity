@@ -88,6 +88,12 @@ class PsyLibraryRepository(
 			)
 		}
 
+	/** Sort names of the whole list in its order. */
+	suspend fun sortNames(level: PsyLibraryLevel, sort: PsyLibrarySort, filter: PsyLibraryFilter, order: SortOrder): List<String?> =
+		withContext(Dispatchers.IO) {
+			api.itemsApi.getItems(requireNotNull(sortNamesQuery(level, sort, filter, order))).content.items.map { it.sortName ?: it.name }
+		}
+
 	suspend fun item(id: UUID): BaseItemDto = withContext(Dispatchers.IO) { api.userLibraryApi.getItem(itemId = id).content }
 
 	/** The focused item in full (getItem includes media sources and streams), for the flags at the bottom. */

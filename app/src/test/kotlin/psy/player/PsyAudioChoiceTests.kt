@@ -36,6 +36,11 @@ class PsyAudioChoiceTests : FunSpec({
 		preferredAudioIndex(atmosFilm, defaultIndex = 1) { it != MimeTypes.AUDIO_TRUEHD } shouldBe 2
 	}
 
+	test("no TrueHD at the output, but DTS-HD next to it: the DTS-HD track") {
+		val film = listOf(track(1, "dts", "DTS-HD MA"), track(2, "truehd"), track(3, "ac3"))
+		preferredAudioIndex(film, defaultIndex = 2) { it != MimeTypes.AUDIO_TRUEHD } shouldBe 1
+	}
+
 	test("only plain Dolby Digital at the output: the AC3 track of the same language") {
 		preferredAudioIndex(atmosFilm, defaultIndex = 1) { it == MimeTypes.AUDIO_AC3 } shouldBe 3
 		preferredAudioIndex(atmosFilm, defaultIndex = 4) { it == MimeTypes.AUDIO_AC3 } shouldBe 5
