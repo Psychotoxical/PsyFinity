@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,6 +39,7 @@ suspend fun loadFirstPage(
 }
 
 private const val DETAILS_DEBOUNCE_MS = 150L
+private const val FAST_LOAD_SIZE = 300
 
 /**
  * Where the list scrolls before the focus goes back to line [index]: nowhere when the line is on screen already
@@ -220,11 +222,19 @@ class PsyLibraryViewModel(
 		if (shouldLoadMore(index, current.lines.size, current.total) && moreJob?.isActive != true) loadMore(current)
 	}
 
-	private fun loadMore(current: PsyLibraryState.Ready) {
+	/** Loads a larger part in advance while the list is scrolled fast, so it does not have to wait at every page. */
+	fun loadAhead(index: Int) {
+		val current = _state.value as? PsyLibraryState.Ready ?: return
+		if (current.lines.size < current.total && index >= current.lines.size - FAST_LOAD_SIZE && moreJob?.isActive != true) {
+			loadMore(current, FAST_LOAD_SIZE)
+		}
+	}
+
+	private fun loadMore(current: PsyLibraryState.Ready, limit: Int = PSY_LIBRARY_PAGE_SIZE) {
 		val level = level ?: return
 		moreJob = viewModelScope.launch {
 			try {
-				val page = repo.page(level, sort, filter, current.lines.size, order)
+				val page = repo.page(level, sort, filter, current.lines.size, order, limit)
 				val latest = _state.value as? PsyLibraryState.Ready ?: return@launch
 				_state.value = latest.copy(lines = appendLines(latest.lines, page.lines), total = page.total)
 			} catch (error: CancellationException) {
@@ -232,6 +242,39 @@ class PsyLibraryViewModel(
 			} catch (error: Exception) {
 				Timber.w(error, "Failed to load more lines")
 			}
+		}
+	}
+
+	/** The letter of every line in the whole list, loaded or not; null when that fails. */
+	suspend fun loadLetters(): List<Char>? {
+		val level = level ?: return null
+		return try {
+			repo.sortNames(level, sort, filter, order).map(::letterOf)
+		} catch (error: CancellationException) {
+			throw error
+		} catch (error: Exception) {
+			Timber.w(error, "Failed to load the letters")
+			null
+		}
+	}
+
+	/** Loads the list up to line [index] and a page beyond, for a jump past the loaded lines. False when that fails. */
+	suspend fun loadUpTo(index: Int): Boolean {
+		val level = level ?: return false
+		moreJob?.cancelAndJoin()
+		val current = _state.value as? PsyLibraryState.Ready ?: return false
+		if (index < current.lines.size) return true
+		return try {
+			val page = repo.page(level, sort, filter, current.lines.size, order, pageLimitFor(index - current.lines.size))
+			val latest = _state.value as? PsyLibraryState.Ready ?: return false
+			val lines = appendLines(latest.lines, page.lines)
+			_state.value = latest.copy(lines = lines, total = page.total)
+			index < lines.size
+		} catch (error: CancellationException) {
+			throw error
+		} catch (error: Exception) {
+			Timber.w(error, "Failed to load up to line %d", index)
+			false
 		}
 	}
 

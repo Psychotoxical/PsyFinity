@@ -225,6 +225,15 @@ fun libraryQuery(
 	)
 }
 
+/** The whole list of [libraryQuery] with sort names only, to find where each letter starts. */
+fun sortNamesQuery(level: PsyLibraryLevel, sort: PsyLibrarySort, filter: PsyLibraryFilter, order: SortOrder): GetItemsRequest? =
+	libraryQuery(level, sort, filter, 0, order)?.copy(
+		limit = null,
+		fields = setOf(ItemFields.SORT_NAME),
+		enableImages = false,
+		enableUserData = false,
+	)
+
 private data class Query(
 	val parent: UUID,
 	val types: List<BaseItemKind>?,

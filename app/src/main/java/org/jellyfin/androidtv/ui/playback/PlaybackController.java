@@ -537,11 +537,13 @@ public class PlaybackController implements PlaybackControllerNotifiable {
             internalOptions.setSubtitleStreamIndex(forcedSubtitleIndex);
         }
         MediaSourceInfo currentMediaSource = getCurrentMediaSource();
+        boolean audioChosenByLanguage = false;
         if (forcedAudioLanguage != null) {
             // find the first audio stream with the requested language
             for (MediaStream stream : currentMediaSource.getMediaStreams()) {
                 if (stream.getType() == MediaStreamType.AUDIO && forcedAudioLanguage.equals(stream.getLanguage())) {
                     internalOptions.setAudioStreamIndex(stream.getIndex());
+                    audioChosenByLanguage = true;
                     break;
                 }
             }
@@ -549,10 +551,12 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         if (!isLiveTv && currentMediaSource != null) {
             internalOptions.setMediaSourceId(currentMediaSource.getId());
         }
-        // PsyFinity: no track chosen by hand and the default does not go through the current output (TrueHD on
-        // plain ARC): take the best track of the same language that does, e.g. Atmos in Dolby Digital Plus.
-        if (!isLiveTv && internalOptions.getAudioStreamIndex() == null && forcedAudioLanguage == null && mFragment != null) {
-            Integer preferred = org.jellyfin.androidtv.psy.player.PsyAudioChoiceKt.preferredAudioIndex(mFragment.requireContext(), currentMediaSource);
+        // PsyFinity: no track chosen by hand and the default, or the first one in the language of the last film, does
+        // not go through the current output (TrueHD on plain ARC): take the best track of the same language that
+        // does, e.g. Atmos in Dolby Digital Plus.
+        if (!isLiveTv && currentMediaSource != null && mFragment != null && (audioChosenByLanguage || internalOptions.getAudioStreamIndex() == null)) {
+            Integer startIndex = audioChosenByLanguage ? internalOptions.getAudioStreamIndex() : currentMediaSource.getDefaultAudioStreamIndex();
+            Integer preferred = org.jellyfin.androidtv.psy.player.PsyAudioChoiceKt.preferredAudioIndex(mFragment.requireContext(), currentMediaSource, startIndex);
             if (preferred != null) {
                 Timber.i("Audio track %s instead of the default: the output does not take the default", preferred);
                 internalOptions.setAudioStreamIndex(preferred);

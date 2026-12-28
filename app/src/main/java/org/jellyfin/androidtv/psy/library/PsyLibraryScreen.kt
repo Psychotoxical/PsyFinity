@@ -53,7 +53,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.psy.components.PsyAutoScrollText
 import org.jellyfin.androidtv.psy.components.PsyFlag
@@ -89,6 +91,7 @@ import org.jellyfin.sdk.model.api.ImageType
 import org.koin.compose.koinInject
 
 private const val BACKGROUND_DELAY_MS = 250L
+private const val LETTER_JUMP_DELAY_MS = 120L
 
 /** Path in the top bar, e.g. "Filme / Titel", "Serien / Leuchtfeuer", "Leuchtfeuer / Staffel 3". */
 fun libraryCrumb(level: PsyLibraryLevel, label: String, parentName: String?, sort: PsyLibrarySort): String = when (level) {
@@ -147,6 +150,12 @@ fun PsyLibraryScreen(
 
 	var optionsOpen by remember { mutableStateOf(false) }
 	var contextItem by remember { mutableStateOf<PsyLibraryLine?>(null) }
+	// The letters at the right edge: open, the chosen letter, and the letter of every line in the whole list (null while loading).
+	var railOpen by remember { mutableStateOf(false) }
+	var railLetter by remember { mutableStateOf<Char?>(null) }
+	var letters by remember { mutableStateOf<List<Char>?>(null) }
+	val letterStarts = remember(letters) { letterIndex(letters.orEmpty()) }
+	var holdJob by remember { mutableStateOf<Job?>(null) }
 	val scope = rememberCoroutineScope()
 	LaunchedEffect(level) { viewModel.start(level) }
 
@@ -169,7 +178,7 @@ fun PsyLibraryScreen(
 	val windowFocused = LocalWindowInfo.current.isWindowFocused
 	LaunchedEffect(lines.isNotEmpty(), windowFocused, resumeTick) {
 		// While the side menu is open the focus stays there, even when a changed sort reloads the list.
-		if (lines.isEmpty() || !windowFocused || optionsOpen) return@LaunchedEffect
+		if (lines.isEmpty() || !windowFocused || optionsOpen || railOpen) return@LaunchedEffect
 		// Only when a line waits for its focus: a window focus change or a quiet reload while scrolling must not
 		// pull the focus back to an index that lags behind the real one.
 		val index = viewModel.pendingRestore()?.coerceIn(0, lines.size - 1) ?: return@LaunchedEffect
@@ -193,6 +202,46 @@ fun PsyLibraryScreen(
 		if (actions.isEmpty() || !windowFocused || optionsOpen) return@LaunchedEffect
 		withFrameNanos { }
 		runCatching { emptyFocus.requestFocus() }
+	}
+
+	/** Moves the list to the first line of [letter]; stays where it is when the focused line has that letter already. */
+	suspend fun jumpTo(letter: Char) {
+		val start = letterStarts[letter] ?: return
+		if (letters?.getOrNull(focused) == letter || !viewModel.loadUpTo(start) || !railOpen) return
+		focused = start
+		viewModel.focus(start)
+		withFrameNanos { }
+		if (currentView.columns > 1) gridState.scrollToItem(start) else listState.scrollToItem(start)
+	}
+
+	fun openRail() {
+		letters = null
+		railLetter = null
+		railOpen = true
+	}
+
+	fun closeRail() {
+		scope.launch {
+			// OK right after the last step: the jump may still be waiting.
+			railLetter?.let { jumpTo(it) }
+			railOpen = false
+			viewModel.onResumed()
+		}
+	}
+
+	LaunchedEffect(railOpen) {
+		if (!railOpen) return@LaunchedEffect
+		val loaded = viewModel.loadLetters()
+		if (loaded.isNullOrEmpty()) return@LaunchedEffect closeRail()
+		letters = loaded
+		railLetter = loaded.getOrNull(focused) ?: loaded.first()
+	}
+
+	// The list follows the chosen letter once the key rests; a newer letter cancels the jump that is still loading.
+	LaunchedEffect(railLetter) {
+		val letter = railLetter ?: return@LaunchedEffect
+		delay(LETTER_JUMP_DELAY_MS)
+		jumpTo(letter)
 	}
 
 	// Fanart follows the focus once it rests: loading and blurring it on every passing line made scrolling stutter.
@@ -223,10 +272,45 @@ fun PsyLibraryScreen(
 		}
 	}
 
+	/** A held key moves faster and faster along the list. False leaves the key to the normal focus move. */
+	fun scrollWhileHeld(event: androidx.compose.ui.input.key.KeyEvent, index: Int): Boolean {
+		val direction = when (event.key) {
+			if (currentView.row) Key.DirectionRight else Key.DirectionDown -> 1
+			if (currentView.row) Key.DirectionLeft else Key.DirectionUp -> -1
+			else -> return false
+		}
+		val native = event.nativeKeyEvent
+		if (event.type != KeyEventType.KeyDown || native.repeatCount == 0) return false
+		// The previous jump is still on its way: a slow device gets fewer jumps, not a queue that runs on after the key is up.
+		if (holdJob?.isActive == true) return true
+		val columns = currentView.columns
+		val step = holdStep(native.eventTime - native.downTime, columns)
+		if (step == 1) return false
+		if (direction > 0) viewModel.loadAhead(index)
+		val target = holdTarget(index, direction, step, columns, lines.size)
+		// At the end, or waiting for the next page: the focus must not leave the list.
+		if (target == index) return true
+		holdJob = scope.launch {
+			// Scroll by the same distance, so the focused line stays at its place on the screen.
+			if (columns > 1) gridState.scrollToItem((gridState.firstVisibleItemIndex + target - index).coerceAtLeast(0), gridState.firstVisibleItemScrollOffset)
+			else listState.scrollToItem((listState.firstVisibleItemIndex + target - index).coerceAtLeast(0), listState.firstVisibleItemScrollOffset)
+			withFrameNanos { }
+			runCatching { requester(target).requestFocus() }
+		}
+		return true
+	}
+
 	fun onKey(event: androidx.compose.ui.input.key.KeyEvent, index: Int, line: PsyLibraryLine): Boolean {
+		if (scrollWhileHeld(event, index)) return true
 		// Left opens the side menu (Estuary) where nothing lies to the left: from a list, a grid's first column, a row's first item.
 		if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft && leftOpensOptions(currentView, index)) {
 			optionsOpen = true
+			return true
+		}
+		if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight &&
+			offersLetters(level, viewModel.sort) && rightOpensLetters(currentView, index, lines.size)
+		) {
+			openRail()
 			return true
 		}
 		if (event.type != KeyEventType.KeyUp) return false
@@ -237,6 +321,16 @@ fun PsyLibraryScreen(
 		}
 		if (!forwardsToKeyProcessor(code)) return false
 		return activity != null && keyProcessor.handleKey(code, BaseItemDtoBaseRowItem(line.item), activity)
+	}
+
+	val letterRail: @Composable (Modifier) -> Unit = { modifier ->
+		if (railOpen) PsyLetterRail(
+			selected = railLetter,
+			used = letterStarts.keys.takeIf { letters != null },
+			onPick = { railLetter = it },
+			onClose = ::closeRail,
+			modifier = modifier,
+		)
 	}
 
 	Box(modifier = Modifier.fillMaxSize()) {
@@ -274,6 +368,7 @@ fun PsyLibraryScreen(
 				),
 				modifier = Modifier.fillMaxSize().padding(top = 65.dp, bottom = 50.dp),
 			)
+			letterRail(Modifier.align(Alignment.CenterEnd).padding(top = 65.dp, bottom = 50.dp))
 		} else Row(
 			modifier = Modifier
 				.fillMaxSize()
@@ -350,7 +445,10 @@ fun PsyLibraryScreen(
 							)
 						}
 					}
-					is PsyLibraryState.Ready -> LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(4.dp)) {
+					is PsyLibraryState.Ready -> LazyColumn(
+						state = listState,
+						modifier = Modifier.fillMaxSize().padding(4.dp).padding(end = if (railOpen) PSY_LETTER_RAIL_WIDTH else 0.dp),
+					) {
 						itemsIndexed(lines, key = { _, line -> line.listKey }) { index, line ->
 							PsyListRow(
 								headline = line.title,
@@ -363,6 +461,8 @@ fun PsyLibraryScreen(
 								},
 								modifier = Modifier
 									.fillMaxWidth()
+									// The focus is on the letters: a tint marks the line it goes back to.
+									.then(if (railOpen && index == focused) Modifier.background(PsyColors.mauve.copy(alpha = 0.25f), RoundedCornerShape(4.dp)) else Modifier)
 									.focusRequester(requester(index))
 									.onPreviewKeyEvent { onKey(it, index, line) },
 								leading = { isFocused -> PsyLineMark(line, isFocused, playing = line.item.id == playingId) },
@@ -375,6 +475,7 @@ fun PsyLibraryScreen(
 						}
 					}
 				}
+				letterRail(Modifier.align(Alignment.CenterEnd))
 			} }
 
 			// Poster or still

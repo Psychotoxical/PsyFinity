@@ -42,13 +42,13 @@ fun preferredAudioIndex(tracks: List<PsyAudioCandidate>, defaultIndex: Int?, pas
 		?.first?.index
 }
 
-/** [preferredAudioIndex] for a media source on the output audio goes to right now. */
-fun preferredAudioIndex(context: Context, source: MediaSourceInfo?): Int? {
+/** [preferredAudioIndex] for a media source on the output audio goes to right now; [startIndex] is the track that would play. */
+fun preferredAudioIndex(context: Context, source: MediaSourceInfo?, startIndex: Int?): Int? {
 	val tracks = source?.mediaStreams.orEmpty()
 		.filter { it.type == MediaStreamType.AUDIO }
 		.map { PsyAudioCandidate(it.index, it.codec, it.profile, it.language) }
 	val device = currentAudioDevice(context)
-	return preferredAudioIndex(tracks, source?.defaultAudioStreamIndex) { mime ->
+	return preferredAudioIndex(tracks, startIndex) { mime ->
 		passthroughOn(device, isPassthroughAudioAvailable(context, mime))
 	}
 }
