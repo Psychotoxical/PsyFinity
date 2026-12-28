@@ -4,6 +4,8 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+## [1.0.7] - 2026-12-28
+
 ### Added
 
 - Movies and series: Right opens the letters A–Z at the edge of the list, up and down jump to the first title of a letter.
