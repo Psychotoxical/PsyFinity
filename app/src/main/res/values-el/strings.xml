@@ -592,9 +592,6 @@
     <string name="fast_forward">Γρήγορη αναπαραγωγή</string>
     <string name="rewind">Επανακύλιση</string>
     <string name="preference_enable_pgs">Άμεση αναπαραγωγή υποτίτλων PGS</string>
-    <string name="speech_error_no_permission">Δεν έχετε άδεια χρήσης του μικροφώνου. Ενεργοποιήστε το στις ρυθμίσεις του συστήματος.</string>
-    <string name="speech_error_unavailable">Η αναγνώριση ομιλίας δεν είναι διαθέσιμη στη συσκευή σας.</string>
-    <string name="speech_error_unknown">Παρουσιάστηκε απρόσμενο σφάλμα κατά την αναγνώριση ομιλίας.</string>
     <string name="still_watching_label">Συνεχίζετε να παρακολουθείτε;</string>
     <string name="backdrop_behavior_with_blur">Φόντο με θόλωμα</string>
     <string name="backdrop_behavior_without_blur">Φόντο χωρίς θόλωση</string>

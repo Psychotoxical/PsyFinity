@@ -46,14 +46,14 @@ fun FullDetailsFragment.deleteItem(
 	dataRefreshService: DataRefreshService,
 	navigationRepository: NavigationRepository,
 ) = lifecycleScope.launch {
-	Timber.i("Deleting item ${item.name} (id=${item.id})")
+	Timber.i("Deleting item ${item.id}")
 
 	try {
 		withContext(Dispatchers.IO) {
 			api.libraryApi.deleteItem(item.id)
 		}
 	} catch (error: ApiClientException) {
-		Timber.e(error, "Failed to delete item ${item.name} (id=${item.id})")
+		Timber.e(error, "Failed to delete item ${item.id}")
 		Toast.makeText(
 			context,
 			getString(R.string.item_deletion_failed, item.name),

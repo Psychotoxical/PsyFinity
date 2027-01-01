@@ -584,9 +584,6 @@
     <string name="pref_subtitles_bold">Testo in grassetto</string>
     <string name="preference_enable_pgs">Riproduci direttamente sottotitoli PGS</string>
     <string name="lbl_from_beginning">Riproduci dall\'inizio</string>
-    <string name="speech_error_no_permission">Senza permesso per usare il microfono. Per favore abilitalo nelle impostazioni di sistema.</string>
-    <string name="speech_error_unavailable">Il riconoscimento vocale non è disponibile nel tuo dispositivo.</string>
-    <string name="speech_error_unknown">Errore durante il riconoscimento vocale.</string>
     <string name="lbl_exit">Chudi</string>
     <string name="pref_still_watching_behavior_title">Mostra avviso per inattività</string>
     <string name="lbl_still_watching_default">3 episodi o 90 minuti</string>

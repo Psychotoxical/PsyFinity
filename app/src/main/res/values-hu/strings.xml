@@ -570,11 +570,8 @@
     <string name="pref_report_device_profile_summary">Hibakeresési dokumentum feltöltése a Jellyfin szerverre a lejátszási képességekről</string>
     <string name="preference_enable_pgs">PGS feliratok közvetlen lejátszása</string>
     <string name="pref_subtitles_bold">Félkövér szöveg</string>
-    <string name="speech_error_unavailable">A készülékén nem érhető el a beszédfelismerés.</string>
-    <string name="speech_error_no_permission">Nincs engedély a mikrofon használatára. Kérjük, engedélyezze a rendszerbeállításokban.</string>
     <string name="lbl_from_beginning">Lejátszás az elejétől</string>
     <string name="rewind">Visszatekerés</string>
-    <string name="speech_error_unknown">Váratlan hiba történt a beszédfelismerés során.</string>
     <string name="indicator_subtitles_hearing_impaired">SDH</string>
     <string name="lbl_exit">Kilépés</string>
     <string name="pref_still_watching_behavior_title">Inaktivitási felugró ablak megjelenítése</string>

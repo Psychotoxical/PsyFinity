@@ -2,6 +2,7 @@ package org.jellyfin.androidtv
 
 import android.content.Context
 import androidx.startup.Initializer
+import org.jellyfin.androidtv.psy.log.PsyLogTree
 import timber.log.Timber
 
 class LogInitializer : Initializer<Unit> {
@@ -20,8 +21,8 @@ class LogInitializer : Initializer<Unit> {
 		}
 
 		// Initialize the logging library
-		Timber.plant(Timber.DebugTree())
-		Timber.i("Debug tree planted")
+		Timber.plant(PsyLogTree(verbose = BuildConfig.DEBUG))
+		Timber.i("Log tree planted")
 	}
 
 	override fun dependencies() = emptyList<Class<out Initializer<*>>>()

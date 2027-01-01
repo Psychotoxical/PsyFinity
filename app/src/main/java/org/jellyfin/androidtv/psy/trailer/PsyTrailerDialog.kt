@@ -122,7 +122,7 @@ fun PsyTrailerDialog(videoIds: List<String>, title: String, onDismiss: () -> Uni
 			// would be handed to the YouTube app.
 			webViewClient = object : WebViewClient() {
 				override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-					Timber.i("Blocked trailer navigation to %s", request.url)
+					Timber.i("Blocked a navigation out of the trailer")
 					return true
 				}
 			}

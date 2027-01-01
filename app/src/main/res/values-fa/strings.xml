@@ -583,9 +583,6 @@
     <string name="preference_enable_pgs">پخش مستقیم زیرنویس‌های PGS</string>
     <string name="pref_burn_subtitles_when_transcoding">چسباندن زیرنویس به تصویر هنگام تبدیل (Burn-in)</string>
     <string name="pref_burn_subtitles_when_transcoding_description">همیشه هنگام تبدیل ویدئو، زیرنویس در تصویر حک شود. این کار مشکلات ناهماهنگی زمانی زیرنویس را رفع می‌کند اما امکان تغییر ظاهر زیرنویس را غیرفعال می‌سازد.</string>
-    <string name="speech_error_no_permission">مجوز استفاده از میکروفون وجود ندارد. لطفاً آن را در تنظیمات سیستم فعال کنید.</string>
-    <string name="speech_error_unavailable">تشخیص گفتار در دستگاه شما در دسترس نیست.</string>
-    <string name="speech_error_unknown">خطای غیرمنتظره‌ای هنگام تشخیص گفتار رخ داد.</string>
     <string name="still_watching_label">آیا هنوز در حال تماشا هستید؟</string>
     <string name="settings">تنظیمات</string>
     <string name="settings_description">برنامه را مطابق سلیقه خود تنظیم کنید</string>

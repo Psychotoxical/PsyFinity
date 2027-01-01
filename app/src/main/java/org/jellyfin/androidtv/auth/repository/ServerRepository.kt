@@ -99,7 +99,7 @@ class ServerRepositoryImpl(
 
 	// Mutating data
 	override fun addServer(address: String): Flow<ServerAdditionState> = flow {
-		Timber.i("Adding server %s", address)
+		Timber.i("Adding server")
 
 		emit(ConnectingState(address))
 

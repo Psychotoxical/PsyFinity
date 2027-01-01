@@ -295,7 +295,7 @@ class ExoPlayerBackend(
 		)
 
 		// Enjoy!
-		Timber.i("Playing ${item.mediaStream?.url}")
+		Timber.i("Playing (${item.mediaStream?.conversionMethod})")
 		exoPlayer.play()
 	}
 

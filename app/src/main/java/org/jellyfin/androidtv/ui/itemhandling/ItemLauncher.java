@@ -35,11 +35,7 @@ public class ItemLauncher {
         switch (rowItem.getBaseRowType()) {
             case BaseItem:
                 BaseItemDto baseItem = rowItem.getBaseItem();
-                try {
-                    Timber.i("Item selected: %s (%s)", baseItem.getName(), baseItem.getType().toString());
-                } catch (Exception e) {
-                    //swallow it
-                }
+                Timber.i("Item selected: %s", baseItem.getType());
 
                 //specialized type handling
                 switch (baseItem.getType()) {

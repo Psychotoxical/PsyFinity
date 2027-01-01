@@ -429,9 +429,6 @@
     <string name="pref_customization_description">Теме,почетни екран,ремапирање</string>
     <string name="lbl_latest_in">Недавно додато у %1$s</string>
     <string name="because_you_watched">Јер сте гледали %1$s</string>
-    <string name="speech_error_no_permission">Није дозвољен микрофон. Молимо Вас, дозволиоте микрофон у подешавањима.</string>
-    <string name="speech_error_unavailable">Препознавање говора није доступно на Вашем уређају.</string>
-    <string name="speech_error_unknown">Дошло је до неочекиване грешке током препознавања говора.</string>
     <plurals name="seconds">
         <item quantity="one">Једна</item>
         <item quantity="few">Неколико</item>

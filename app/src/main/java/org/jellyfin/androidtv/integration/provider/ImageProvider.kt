@@ -1,7 +1,6 @@
 package org.jellyfin.androidtv.integration.provider
 
 import android.content.ContentProvider
-import android.content.ContentResolver
 import android.content.ContentValues
 import android.graphics.Bitmap
 import android.net.Uri
@@ -16,6 +15,7 @@ import coil3.toBitmap
 import kotlinx.coroutines.runBlocking
 import org.jellyfin.androidtv.BuildConfig
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.auth.store.AuthenticationStore
 import org.jellyfin.androidtv.util.AndroidVersion
 import org.koin.android.ext.android.inject
 import timber.log.Timber
@@ -24,6 +24,7 @@ import java.io.IOException
 
 class ImageProvider : ContentProvider() {
 	private val imageLoader by inject<ImageLoader>()
+	private val authenticationStore by inject<AuthenticationStore>()
 
 	override fun onCreate(): Boolean = true
 
@@ -55,7 +56,9 @@ class ImageProvider : ContentProvider() {
 			?.normalizeScheme()
 			?: throw FileNotFoundException("Missing image source")
 
-		if (source.scheme !in setOf("http", "https", ContentResolver.SCHEME_ANDROID_RESOURCE) || source.authority.isNullOrBlank()) {
+		// The provider is open to every app, so it only loads what the app itself refers to.
+		val servers = authenticationStore.getServers().values.map { it.address }
+		if (!isOwnImage(source.toString(), servers, requireNotNull(context).resources.getResourcePackageName(R.drawable.placeholder_icon))) {
 			throw FileNotFoundException("Unsupported image source")
 		}
 
@@ -70,7 +73,7 @@ class ImageProvider : ContentProvider() {
 							error(R.drawable.placeholder_icon)
 						}.build())
 					}
-					if (result is ErrorResult) Timber.w(result.throwable, "Unable to load image $source")
+					if (result is ErrorResult) Timber.w(result.throwable, "Unable to load image")
 					val bitmap = requireNotNull(result.image).toBitmap()
 
 					@Suppress("DEPRECATION")

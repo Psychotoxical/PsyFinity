@@ -88,11 +88,11 @@ class AuthenticationRepositoryImpl(
 			val response = api.userApi.authenticateUserByName(username, password)
 			response.content
 		} catch (err: TimeoutException) {
-			Timber.e(err, "Failed to connect to server trying to sign in $username")
+			Timber.e(err, "Failed to connect to server trying to sign in")
 			emit(ServerUnavailableState)
 			return@flow
 		} catch (err: ApiClientException) {
-			Timber.e(err, "Unable to sign in as $username")
+			Timber.e(err, "Unable to sign in")
 			val rejected = err is InvalidStatusException && err.status == HttpURLConnection.HTTP_UNAUTHORIZED
 			emit(if (rejected) RequireSignInState else ApiClientErrorLoginState(err))
 			return@flow

@@ -211,7 +211,7 @@ class PsySeerrClient(
 				}
 				val code = connection.responseCode
 				val text = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-				if (code !in 200..299) throw PsySeerrException(code, "Seerr $method $path: $code")
+				if (code !in 200..299) throw PsySeerrException(code, "Seerr $method ${path.substringBefore('?')}: $code")
 				text to connection.headerFields.entries.filter { it.key.equals("Set-Cookie", ignoreCase = true) }.flatMap { it.value }
 			} finally {
 				connection.disconnect()

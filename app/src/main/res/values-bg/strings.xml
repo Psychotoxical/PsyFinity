@@ -565,9 +565,6 @@
     <string name="preference_enable_pgs">Директно възпроизвеждане на PGS субтитри</string>
     <string name="pref_burn_subtitles_when_transcoding">Вграждане на субтитри при транскодиране</string>
     <string name="pref_burn_subtitles_when_transcoding_description">Винаги вграждай субтитрите във видеото при транскодиране. Това може да поправи проблеми със синхронизацията, но изключва персонализирането им.</string>
-    <string name="speech_error_no_permission">Няма разрешение за използване на микрофона. Моля, активирайте го в системните настройки.</string>
-    <string name="speech_error_unavailable">Гласовото разпознаване не е налично на вашето устройство.</string>
-    <string name="speech_error_unknown">Възникна неочаквана грешка по време на гласовото разпознаване.</string>
     <string name="still_watching_label">Още ли гледате?</string>
     <string name="settings_description">Променете приложението по ваш вкус</string>
     <string name="copied_to_clipboard">Копирано в клипборда</string>

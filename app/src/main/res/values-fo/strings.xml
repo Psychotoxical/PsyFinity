@@ -417,8 +417,6 @@
     <string name="login_quickconnect_step_2">2. Lat upp brúkaravalmyndina og vel Quick Connect</string>
     <string name="app_notification_uimode_invalid">Hendan appin er albøtt til og ætlað sjónvørpum. Vit mæla til at brúka far-app okkara á øðrum eindum.</string>
     <string name="clear_image_cache">Tøm myndakova</string>
-    <string name="speech_error_unavailable">Taluafturkenning er ikki møguligt á hesi eindini.</string>
-    <string name="speech_error_unknown">Ein óvæntað villa kom fyri undir taluafturkenningini.</string>
     <string name="pref_playback_next_up">Næst á skránni</string>
     <string name="subtitle_preview_text">Undirtekstir koma at síggja soleiðis út</string>
     <string name="preference_enable_ass_description">Royndarfunka ið kann vera óálítandi</string>
@@ -437,7 +435,6 @@
     <string name="segment_type_intro">Inngangir</string>
     <string name="segment_type_outro">Endar</string>
     <string name="settings_description">Tillaga appina til tín tørv</string>
-    <string name="speech_error_no_permission">Vantar rættindi at brúka ljóðtakið. Vinaliga játta rættindini í kervistillingum.</string>
     <string name="color_custom">Tillaga lit</string>
     <string name="filters">Filtur</string>
     <string name="playback_video_player_external_empty">Eingin kykmyndaspælara-app ið kann spæla Jellyfin kykmyndir er innløgd á hesi eindini.</string>

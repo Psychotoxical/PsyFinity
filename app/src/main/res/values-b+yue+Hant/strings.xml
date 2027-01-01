@@ -539,9 +539,6 @@
     <string name="fast_forward">快進</string>
     <string name="rewind">倒帶</string>
     <string name="preference_enable_pgs">直接播放 PGS 字幕</string>
-    <string name="speech_error_no_permission">冇權限用收音咪。唔該喺系統設定入面開返。</string>
-    <string name="speech_error_unavailable">你部裝置用唔到語音辨識。</string>
-    <string name="speech_error_unknown">語音辨識期間出咗預期唔到嘅錯誤。</string>
     <string name="still_watching_label">你仲係咪睇緊？</string>
     <string name="settings">設定</string>
     <string name="settings_description">根據你嘅喜好嚟更改應用程式設定</string>

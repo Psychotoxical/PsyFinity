@@ -505,7 +505,6 @@
     <string name="pref_customization">カスタマイズ</string>
     <string name="pref_refresh_rate_scale_on_device">デバイス基準</string>
     <string name="item_delete_confirm_title">アイテム削除</string>
-    <string name="speech_error_no_permission">マイク使用権限がありません。システム設定で有効にしてください。</string>
     <string name="skip_forward_length">スキップ長</string>
     <string name="runtime_hours_minutes">%1$d時間 %2$d分</string>
     <string name="runtime_minutes">%1$d分</string>
@@ -561,8 +560,6 @@
     <string name="pref_report_device_profile_summary">トラブルシューティング文書に、再生性能についての情報を添えて、Jellyfin サーバーにアップロード</string>
     <string name="pref_report_device_profile_success">ドキュメントを %1$s として提出</string>
     <string name="fast_forward">早送り</string>
-    <string name="speech_error_unavailable">デバイスで音声認識が使用できません。</string>
-    <string name="speech_error_unknown">音声認識で想定外のエラーが発生しました。</string>
     <string name="still_watching_label">まだ視聴していますか？</string>
     <string name="lbl_tv_filter_status">あと %1$d 時間</string>
     <string name="lbl_starting_with">名前の最初の文字</string>
