@@ -133,7 +133,7 @@ public class KeyProcessor {
                 break;
             case KeyEvent.KEYCODE_MENU:
             case KeyEvent.KEYCODE_BUTTON_Y:
-                Timber.d("Menu for: %s", rowItem.getFullName(activity));
+                Timber.d("Menu for: %s", rowItem.getBaseRowType());
 
                 //Create a contextual menu based on item
                 switch (rowItem.getBaseRowType()) {

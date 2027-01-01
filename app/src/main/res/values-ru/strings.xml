@@ -591,10 +591,7 @@
     <string name="indicator_subtitles_hearing_impaired">Слабослышащие</string>
     <string name="fast_forward">Перемотать вперед</string>
     <string name="rewind">Перемотать назад</string>
-    <string name="speech_error_unavailable">Распознавание речи недоступно на вашем устройстве.</string>
-    <string name="speech_error_no_permission">Отсутствует разрешение на использование микрофона. Пожалуйста, выдайте разрешение в настройках системы.</string>
     <string name="lbl_from_beginning">Воспроизвести с начала</string>
-    <string name="speech_error_unknown">Во время распознавания речи произошла неожиданная ошибка.</string>
     <string name="preference_enable_pgs">Воспроизводить напрямую субтитры типа PGS</string>
     <string name="pref_subtitles_bold">Жирный шрифт</string>
     <string name="lbl_exit">Выйти</string>

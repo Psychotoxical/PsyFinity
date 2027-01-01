@@ -18,6 +18,7 @@ import org.acra.sender.ReportSenderFactory
 import org.jellyfin.androidtv.BuildConfig
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.preference.TelemetryPreferences
+import org.jellyfin.androidtv.psy.log.redactLog
 import org.jellyfin.androidtv.util.appendCodeBlock
 import org.jellyfin.androidtv.util.appendItem
 import org.jellyfin.androidtv.util.appendSection
@@ -107,9 +108,9 @@ object TelemetryService {
 
 			// Content
 			appendSection("Logs") {
-				appendItem("Stack Trace") { appendCodeBlock("log", getString(ReportField.STACK_TRACE)) }
+				appendItem("Stack Trace") { appendCodeBlock("log", getString(ReportField.STACK_TRACE)?.let(::redactLog)) }
 				appendItem("Logcat") {
-					if (includeLogs) appendCodeBlock("log", getString(ReportField.LOGCAT))
+					if (includeLogs) appendCodeBlock("log", getString(ReportField.LOGCAT)?.let(::redactLog))
 					else append("Logs are disabled")
 				}
 			}

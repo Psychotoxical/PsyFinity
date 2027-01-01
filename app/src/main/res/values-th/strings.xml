@@ -550,8 +550,6 @@
     <string name="rewind">กรอกลับ</string>
     <string name="pref_burn_subtitles_when_transcoding">ฝังคำบรรยายลงในวิดีโอเมื่อแปลงรหัส</string>
     <string name="pref_burn_subtitles_when_transcoding_description">ฝังคำบรรยายลงในวิดีโอเสมอในระหว่างการแปลงรหัส สิ่งนี้สามารถแก้ปัญหาคำบรรยายไม่ตรงกับวิดีโอได้ แต่จะปิดใช้งานการปรับแต่งคำบรรยาย</string>
-    <string name="speech_error_no_permission">ไม่มีสิทธิ์ใช้ไมโครโฟน โปรดเปิดใช้งานในการตั้งค่าระบบ</string>
-    <string name="speech_error_unavailable">ไม่รองรับการจดจำเสียงพูดบนอุปกรณ์ของคุณ</string>
     <string name="still_watching_label">คุณยังรับชมอยู่หรือไม่?</string>
     <string name="settings">การตั้งค่า</string>
     <string name="settings_description">ปรับแต่งแอปตามที่คุณต้องการ</string>
@@ -609,7 +607,6 @@
     <string name="eac3">Dolby Digital Plus (DD+ 7.1)</string>
     <string name="segment_type_preview">ตัวอย่าง</string>
     <string name="preference_enable_pgs">เล่นคำบรรยาย PGS โดยตรง</string>
-    <string name="speech_error_unknown">เกิดข้อผิดพลาดที่ไม่คาดคิดระหว่างการจดจำเสียง</string>
     <string name="color_custom">กำหนดสีเอง</string>
     <string name="playback_video_player">เครื่องเล่นวิดีโอ</string>
     <string name="codec_level_4_2">ระดับ 4.2</string>

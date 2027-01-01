@@ -583,9 +583,6 @@
     <string name="pref_report_device_profile_failure">נכשל בשליחת המסמך. שרת ה-Jellyfin שלך עלול לא לאפשר יומן הודעות משתמש.</string>
     <string name="indicator_subtitles_hearing_impaired">SDH</string>
     <string name="lbl_from_beginning">נגן מההתחלה</string>
-    <string name="speech_error_unavailable">זיהוי דיבור אינו זמין במכשיר זה.</string>
-    <string name="speech_error_no_permission">אין הרשאה להשתמש במיקרופון. אנא אפשר זאת בהגדרות המערכת.</string>
-    <string name="speech_error_unknown">שגיאה בלתי צפויה התרחשה במהלך זיהוי הדיבור.</string>
     <string name="pref_subtitles_bold">טקסט מודגש</string>
     <string name="preference_enable_pgs">נגן ישירות כתוביות מסוג PGS</string>
     <string name="lbl_exit">יציאה</string>

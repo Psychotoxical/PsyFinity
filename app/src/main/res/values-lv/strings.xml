@@ -582,14 +582,11 @@
     <string name="pref_subtitles_bold">Treknraksts</string>
     <string name="rewind">Paritināt atpakaļ</string>
     <string name="lbl_from_beginning">Atskaņot no sākuma</string>
-    <string name="speech_error_unavailable">Balss atpazīšana nav pieejama Jūsu ierīcē.</string>
-    <string name="speech_error_no_permission">Nav atļaujas izmantot mikrofonu. Lūdzu ieslēgt to sistēmas iestatījumos.</string>
     <string name="lbl_exit">Iziet</string>
     <string name="pref_still_watching_behavior_title">Rādīt neaktivitātes perioda uznirstošo logu</string>
     <string name="lbl_still_watching_default">3 epizodes jeb 90 minūtes</string>
     <string name="lbl_still_watching_short">2 epizodes jeb 60 minūtes</string>
     <string name="lbl_still_watching_long">5 epizodes jeb 150 minūtes</string>
-    <string name="speech_error_unknown">Balss atpazīšanas laikā ir notikusi negaidīta kļūme.</string>
     <string name="still_watching_label">Vai tu vēl skaties?</string>
     <string name="lbl_still_watching_very_long">8 epizodes jeb 240 minūtes</string>
     <string name="pref_subtitles_position">Nobīde no apakšas</string>

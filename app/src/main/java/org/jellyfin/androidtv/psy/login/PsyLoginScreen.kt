@@ -67,7 +67,8 @@ fun PsyLoginScreen(
 	val title = state.forcedUsername?.let { tr("Anmelden als $it", "Sign in as $it") } ?: tr("Anmelden", "Sign in")
 	val firstFocus = remember(method) { FocusRequester() }
 	var username by rememberSaveable { mutableStateOf(state.forcedUsername.orEmpty()) }
-	var password by rememberSaveable { mutableStateOf("") }
+	// Not saved with the screen: the password is only needed for this sign-in.
+	var password by remember { mutableStateOf("") }
 	val passwordFocus = remember { FocusRequester() }
 	val signInFocus = remember { FocusRequester() }
 	var passwordEdit by remember { mutableIntStateOf(0) }

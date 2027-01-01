@@ -585,9 +585,6 @@
     <string name="pref_report_device_profile_failure">فشل في تقديم المستند. قد يمنع خادم Jellyfin الخاص بك سجلات العملاء.</string>
     <string name="fast_forward">تقديم سريع</string>
     <string name="rewind">ترجيع</string>
-    <string name="speech_error_no_permission">لا يوجد إذن لاستخدام الميكروفون. يرجى تمكينه في إعدادات النظام.</string>
-    <string name="speech_error_unavailable">التعرف على الكلام غير متوفر على جهازك.</string>
-    <string name="speech_error_unknown">حدث خطأ غير متوقع أثناء التعرف على الكلام.</string>
     <string name="still_watching_label">هل ما زلت تشاهد؟</string>
     <plurals name="movies">
         <item quantity="zero">%1$s فيلم</item>

@@ -16,6 +16,7 @@ import org.jellyfin.androidtv.BuildConfig
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.repository.ItemRepository
 import org.jellyfin.androidtv.integration.provider.ImageProvider
+import org.jellyfin.androidtv.integration.provider.isSystemCaller
 import org.jellyfin.androidtv.util.ImageHelper
 import org.jellyfin.androidtv.util.apiclient.getUrl
 import org.jellyfin.androidtv.util.apiclient.itemImages
@@ -46,7 +47,7 @@ class MediaContentProvider : ContentProvider(), KoinComponent {
 	private val api by inject<ApiClient>()
 	private val imageHelper by inject<ImageHelper>()
 
-	override fun onCreate(): Boolean = api.isUsable
+	override fun onCreate(): Boolean = true
 
 	override fun query(
 		uri: Uri,
@@ -55,13 +56,11 @@ class MediaContentProvider : ContentProvider(), KoinComponent {
 		selectionArgs: Array<String>?,
 		sortOrder: String?
 	): Cursor? {
-		Timber.d("Query: %s", uri)
+		if (!api.isUsable || context?.isSystemCaller() != true) return null
 
 		when (uriMatcher.match(uri)) {
 			SEARCH_SUGGEST -> {
 				val query = selectionArgs?.firstOrNull() ?: uri.lastPathSegment ?: return null
-				Timber.d("Search query: $query")
-
 				val limit = uri.getQueryParameter(SearchManager.SUGGEST_PARAMETER_LIMIT)?.toIntOrNull()
 					?: DEFAULT_LIMIT
 				return runBlocking { getSuggestions(query, limit) }

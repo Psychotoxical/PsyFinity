@@ -591,9 +591,6 @@
     <string name="fast_forward">Avance rápido</string>
     <string name="rewind">Atrasar</string>
     <string name="preference_enable_pgs">Reproducción directa de subtítulos PGS</string>
-    <string name="speech_error_no_permission">Sin permiso para el uso del micrófono. Por favor, habilítelo en la configuración del sistema.</string>
-    <string name="speech_error_unavailable">El reconocimiento de voz no está disponible en su dispositivo.</string>
-    <string name="speech_error_unknown">Se produjo un error inesperado durante el reconocimiento de voz.</string>
     <string name="still_watching_label">¿Aún estás mirando?</string>
     <string name="settings">Configuraciones</string>
     <string name="settings_description">Cambia la app a tu gusto</string>

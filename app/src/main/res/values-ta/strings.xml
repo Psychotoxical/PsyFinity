@@ -557,7 +557,6 @@
     <string name="pref_report_device_profile_success">ஆவணம் %1$s ஆக சமர்ப்பிக்கப்பட்டது</string>
     <string name="pref_report_device_profile_failure">ஆவணத்தைச் சமர்ப்பிக்க முடியவில்லை. உங்கள் ஜெல்லிஃபின் சேவையகம் கிளையன்ட் பதிவுகளைத் தடைசெய்யக்கூடும்.</string>
     <string name="preference_enable_pgs">நேரடி நாடகம் PGS வசனங்கள்</string>
-    <string name="speech_error_unknown">பேச்சு அறிதலின் போது எதிர்பாராத பிழை ஏற்பட்டது.</string>
     <string name="default_video_zoom">இயல்புநிலை ஜூம் பயன்முறை</string>
     <string name="lbl_subtitle_text_color">உரை நிறம்</string>
     <string name="lbl_subtitle_background_color">பின்னணி நிறம்</string>
@@ -567,8 +566,6 @@
     <string name="continue_listening">தொடர்ந்து கேளுங்கள்</string>
     <string name="segment_type_commercial">விளம்பரங்கள்</string>
     <string name="segment_type_outro">வெளிப்புறங்கள்</string>
-    <string name="speech_error_unavailable">உங்கள் சாதனத்தில் பேச்சு அறிதல் கிடைக்கவில்லை.</string>
-    <string name="speech_error_no_permission">மைக்ரோஃபோனைப் பயன்படுத்த அனுமதி இல்லை. கணினி அமைப்புகளில் அதை இயக்கவும்.</string>
     <string name="segment_type_recap">சுருக்கங்கள்</string>
     <string name="runtime_hours_minutes">%1$dh %2$dm</string>
     <string name="runtime_minutes">%1$dm</string>

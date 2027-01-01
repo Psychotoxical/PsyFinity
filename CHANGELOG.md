@@ -40,6 +40,9 @@ Every version has its own section. The section of a version becomes the text of 
 - Media controls of the device: previous and next follow shuffle and history, and "Repeat one" works. "Repeat all" no longer repeats a single title.
 - Media controls of the device show the artist of the title instead of "Various Artists".
 - Media keys work while the screensaver is showing.
+- The log of the device no longer contains addresses, keys, user names, search terms or titles.
+- Other apps on the device can no longer search the library or load images from any address through PsyFinity. The search of the TV still works.
+- PsyFinity no longer asks for the microphone, which it did not use.
 
 ## [1.0.8] - 2027-01-01
 

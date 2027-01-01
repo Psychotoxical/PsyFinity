@@ -49,7 +49,7 @@ class ReportingHelper(
 		)
 
 		lifecycleOwner.lifecycleScope.launch(Dispatchers.IO + NonCancellable) {
-			Timber.i("Reporting ${item.name} playback started at $position")
+			Timber.i("Reporting playback started")
 			runCatching {
 				api.playStateApi.reportPlaybackStart(info)
 			}.onFailure { error -> Timber.e(error, "Failed to report started playback!") }
@@ -81,7 +81,7 @@ class ReportingHelper(
 		)
 
 		lifecycleOwner.lifecycleScope.launch(Dispatchers.IO + NonCancellable) {
-			Timber.d("Reporting ${item.name} playback progress at $position")
+			Timber.d("Reporting playback progress")
 			runCatching {
 				api.playStateApi.reportPlaybackProgress(info)
 			}.onFailure { error -> Timber.w(error, "Failed to report playback progress") }
@@ -99,7 +99,7 @@ class ReportingHelper(
 		)
 
 		lifecycleOwner.lifecycleScope.launch(Dispatchers.IO + NonCancellable) {
-			Timber.i("Reporting ${item.name} playback stopped at $position")
+			Timber.i("Reporting playback stopped")
 			runCatching {
 				api.playStateApi.reportPlaybackStopped(info)
 			}.onFailure { error -> Timber.e(error, "Failed to report stopped playback!") }

@@ -582,9 +582,6 @@
     <string name="fast_forward">Avançar</string>
     <string name="pref_subtitles_bold">Texto negrito</string>
     <string name="lbl_from_beginning">Reproduzir do início</string>
-    <string name="speech_error_unavailable">O reconhecimento de voz não está disponível no teu dispositivo.</string>
-    <string name="speech_error_unknown">Ocorreu um erro inesperado durante o reconhecimento de voz.</string>
-    <string name="speech_error_no_permission">Não tens permissão para usar o microfone. Por favor, ativa-o nas definições do sistema.</string>
     <string name="preference_enable_pgs">Reproduzir diretamente legendas PGS</string>
     <string name="lbl_exit">Sair</string>
     <string name="pref_still_watching_behavior_title">Mostrar aviso de inatividade</string>

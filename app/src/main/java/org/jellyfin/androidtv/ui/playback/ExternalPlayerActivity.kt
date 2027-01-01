@@ -175,7 +175,7 @@ class ExternalPlayerActivity : FragmentActivity() {
 		)
 		player.populateIntent(playIntent, playData)
 
-		Timber.i("Starting item ${item.id} from $position using $player. playData=$playData")
+		Timber.i("Starting item ${item.id} with ${playData.externalSubtitles.size} external subtitles using $player")
 
 		// Launch playback
 		try {
