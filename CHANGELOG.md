@@ -63,7 +63,7 @@ Every version has its own section. The section of a version becomes the text of 
 - The position of the music keeps up while paused and while loading, and the screensaver timer survives closing a page.
 - Removed settings pages no menu led to and other unused code.
 - Music: an album or list started in the middle is queued as a whole. Playback begins with the chosen title, "Previous" goes back to the ones before it and shuffle includes them.
-- "Always ask for credentials" can only be turned off with the password of the signed-in account.
+- "Always ask for credentials" can only be turned off by an administrator account, with its password.
 - Player: changing the audio track or the subtitles while paused no longer starts the film. The new track plays from the same position when it goes on.
 
 ## [1.0.8] - 2027-01-01

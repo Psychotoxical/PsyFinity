@@ -39,8 +39,24 @@ class CredentialPromptTests : FunSpec({
 	val userId = UUID.randomUUID()
 	val device = DeviceInfo("test", "test")
 
-	fun signedIn(user: UUID = userId) =
-		"""{"User":{"Id":"$user","Name":"user","HasPassword":true,"HasConfiguredPassword":true,"HasConfiguredEasyPassword":false},"AccessToken":"check"}"""
+	/** The account as the server sends it, [administrator] is null when it leaves the rights out. */
+	fun account(user: UUID = userId, administrator: Boolean? = true): String {
+		val flags = listOf(
+			"IsHidden", "IsDisabled", "EnableUserPreferenceAccess", "EnableRemoteControlOfOtherUsers", "EnableSharedDeviceControl",
+			"EnableRemoteAccess", "EnableLiveTvManagement", "EnableLiveTvAccess", "EnableMediaPlayback", "EnableAudioPlaybackTranscoding",
+			"EnableVideoPlaybackTranscoding", "EnablePlaybackRemuxing", "ForceRemoteSourceTranscoding", "EnableContentDeletion",
+			"EnableContentDownloading", "EnableSyncTranscoding", "EnableMediaConversion", "EnableAllDevices", "EnableAllChannels",
+			"EnableAllFolders", "EnablePublicSharing",
+		).joinToString("") { "\"$it\":false," }
+		val numbers = listOf("InvalidLoginAttemptCount", "LoginAttemptsBeforeLockout", "MaxActiveSessions", "RemoteClientBitrateLimit")
+			.joinToString("") { "\"$it\":0," }
+		val policy = administrator?.let {
+			""","Policy":{"IsAdministrator":$it,$flags$numbers"AuthenticationProviderId":"a","PasswordResetProviderId":"b","SyncPlayAccess":"None"}"""
+		}.orEmpty()
+		return """{"Id":"$user","Name":"user","HasPassword":true,"HasConfiguredPassword":true,"HasConfiguredEasyPassword":false$policy}"""
+	}
+
+	fun signedIn(user: UUID = userId, administrator: Boolean? = true) = """{"User":${account(user, administrator)},"AccessToken":"check"}"""
 
 	class Setup(session: Boolean = true, answer: suspend (path: String) -> String) {
 		val api = FakeApiClient(answer = answer)
@@ -83,6 +99,32 @@ class CredentialPromptTests : FunSpec({
 		val setup = Setup { throw InvalidStatusException(401) }
 		setup.repository.turnOff("wrong") shouldBe PasswordCheck.REJECTED
 		setup.enabled shouldBe true
+	}
+
+	test("the right password of an account that is no administrator leaves it on") {
+		listOf(false, null).forEach { administrator ->
+			val setup = Setup { path -> if ("Logout" in path) "" else signedIn(administrator = administrator) }
+			setup.repository.turnOff("right") shouldBe PasswordCheck.NOT_ADMINISTRATOR
+			setup.enabled shouldBe true
+			setup.api.requests.map { it.path } shouldContain "/Sessions/Logout"
+		}
+	}
+
+	test("the rights are asked from the server each time") {
+		var administrator: Boolean? = true
+		val setup = Setup { account(administrator = administrator) }
+		setup.repository.isAdministrator() shouldBe true
+		administrator = false
+		setup.repository.isAdministrator() shouldBe false
+		administrator = null
+		setup.repository.isAdministrator() shouldBe false
+		setup.api.requests.map { it.path } shouldBe List(3) { "/Users/Me" }
+		setup.enabled shouldBe true
+	}
+
+	test("the rights are unknown when the server does not answer or nobody is signed in") {
+		Setup { throw TimeoutException("timeout") }.repository.isAdministrator() shouldBe null
+		Setup(session = false) { account() }.repository.isAdministrator() shouldBe null
 	}
 
 	test("a server that does not answer, fails or refuses leaves it on") {
