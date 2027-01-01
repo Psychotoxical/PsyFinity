@@ -60,6 +60,18 @@ class PsyAudioChoiceTests : FunSpec({
 		preferredAudioIndex(film, defaultIndex = 1) { it != MimeTypes.AUDIO_TRUEHD } shouldBe null
 	}
 
+	test("a commentary or audio description never replaces the film sound, nor the other way round") {
+		val film = listOf(track(1, "truehd"), track(2, "ac3").copy(kind = trackKind("Director's Commentary")), track(3, "ac3").copy(kind = trackKind("Hörfilm")))
+		preferredAudioIndex(film, defaultIndex = 1) { it == MimeTypes.AUDIO_AC3 } shouldBe null
+		preferredAudioIndex(film + track(4, "ac3"), defaultIndex = 1) { it == MimeTypes.AUDIO_AC3 } shouldBe 4
+		preferredAudioIndex(listOf(track(1, "truehd").copy(kind = PsyTrackKind.COMMENTARY), track(2, "ac3")), defaultIndex = 1) { it == MimeTypes.AUDIO_AC3 } shouldBe null
+	}
+
+	test("tracks without a language are not taken for the same language") {
+		val film = listOf(track(1, "truehd", language = null), track(2, "ac3", language = null))
+		preferredAudioIndex(film, defaultIndex = 1) { it == MimeTypes.AUDIO_AC3 } shouldBe null
+	}
+
 	test("a default that is decoded anyway (AAC, FLAC) stays") {
 		val film = listOf(track(1, "aac"), track(2, "ac3"))
 		preferredAudioIndex(film, defaultIndex = 1) { true } shouldBe null

@@ -45,14 +45,30 @@ private fun subtitleCodec(codec: String?): String = when (codec?.lowercase()) {
 	else -> codec.uppercase()
 }
 
+private fun isCommentary(title: String) = commentaryWords.any { it in title }
+
+private fun isDescription(title: String) = descriptionWords.any { it in title } || Regex("\\bad\\b").containsMatchIn(title)
+
+/** What an audio track is for; the app itself only changes between tracks of the same kind. */
+enum class PsyTrackKind { MAIN, COMMENTARY, DESCRIPTION }
+
+fun trackKind(title: String?): PsyTrackKind {
+	val text = title.orEmpty().lowercase()
+	return when {
+		isCommentary(text) -> PsyTrackKind.COMMENTARY
+		isDescription(text) -> PsyTrackKind.DESCRIPTION
+		else -> PsyTrackKind.MAIN
+	}
+}
+
 fun trackLine(stream: MediaStream): PsyTrackLine {
 	val titleText = stream.title.orEmpty().lowercase()
 	val tags = buildList {
 		if (stream.isDefault) add(tr("Standard", "Default"))
 		if (stream.isForced) add(tr("Erzwungen", "Forced"))
 		if (stream.isHearingImpaired) add(tr("Hörgeschädigt", "SDH"))
-		if (commentaryWords.any { it in titleText }) add("Kommentar")
-		if (descriptionWords.any { it in titleText } || Regex("\\bad\\b").containsMatchIn(titleText)) add("Hörfilm")
+		if (isCommentary(titleText)) add("Kommentar")
+		if (isDescription(titleText)) add("Hörfilm")
 		if ("original" in titleText) add("Original")
 	}
 	val detail = when (stream.type) {

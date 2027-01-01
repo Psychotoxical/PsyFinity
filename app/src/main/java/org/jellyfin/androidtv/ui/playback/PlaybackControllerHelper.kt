@@ -52,6 +52,10 @@ fun PlaybackController.disableDefaultSubtitles() {
 	}
 }
 
+/**
+ * @param force Select the track again after the stream was loaded. This is no choice of the user and is not
+ * remembered for the next item.
+ */
 @OptIn(UnstableApi::class)
 @JvmOverloads
 fun PlaybackController.setSubtitleIndex(index: Int, force: Boolean = false) {
@@ -62,7 +66,9 @@ fun PlaybackController.setSubtitleIndex(index: Int, force: Boolean = false) {
 
 	// Save subtitle language preference for restoration after NextUp screen
 	val videoQueueManager by fragment.inject<VideoQueueManager>()
-	if (index == -1) {
+	if (force) {
+		Timber.d("Keeping the remembered subtitle language")
+	} else if (index == -1) {
 		// Use empty string to indicate "subtitles explicitly disabled" vs null meaning "no preference"
 		videoQueueManager.setLastPlayedSubtitleLanguageIsoCode("")
 	} else {
@@ -97,7 +103,7 @@ fun PlaybackController.setSubtitleIndex(index: Int, force: Boolean = false) {
 		val stream = mediaSource.mediaStreams?.firstOrNull { it.type == MediaStreamType.SUBTITLE && it.index == index }
 		if (stream == null) {
 			Timber.w("Failed to find correct media stream")
-			return setSubtitleIndex(-1)
+			return setSubtitleIndex(-1, force)
 		}
 
 		when {
@@ -139,7 +145,7 @@ fun PlaybackController.setSubtitleIndex(index: Int, force: Boolean = false) {
 
 					if (localIndex == null) {
 						Timber.w("Failed to find local subtitle index")
-						return setSubtitleIndex(-1)
+						return setSubtitleIndex(-1, force)
 					}
 
 					mVideoManager.mExoPlayer.currentTracks.groups
@@ -150,7 +156,7 @@ fun PlaybackController.setSubtitleIndex(index: Int, force: Boolean = false) {
 
 				if (group == null) {
 					Timber.w("Failed to find correct subtitle group for method ${stream.deliveryMethod}")
-					return setSubtitleIndex(-1)
+					return setSubtitleIndex(-1, force)
 				}
 
 				Timber.i("Enabling subtitle group $index via method ${stream.deliveryMethod}")
@@ -166,7 +172,7 @@ fun PlaybackController.setSubtitleIndex(index: Int, force: Boolean = false) {
 
 			stream.deliveryMethod == SubtitleDeliveryMethod.DROP || stream.deliveryMethod == null -> {
 				Timber.i("Dropping subtitles")
-				setSubtitleIndex(-1)
+				setSubtitleIndex(-1, force)
 			}
 		}
 	}
@@ -179,14 +185,15 @@ fun PlaybackController.applyMediaSegments(
 	val mediaSegmentRepository by fragment.inject<MediaSegmentRepository>()
 
 	val player = fragment
+	val generation = streamGeneration
 	player?.clearSkipOverlay()
 	player?.viewLifecycleOwnerLiveData?.value?.lifecycleScope?.launch {
 		val mediaSegments = runCatchingRequest {
 			mediaSegmentRepository.getSegmentsForItem(item)
 		}.getOrNull().orEmpty()
 
-		// The player may have been closed while the segments were loading
-		if (fragment !== player || !hasInitializedVideoManager()) return@launch
+		// The player may have been closed or moved on to another item while the segments were loading
+		if (fragment !== player || generation != streamGeneration || !hasInitializedVideoManager()) return@launch
 
 		for (mediaSegment in mediaSegments) {
 			val action = mediaSegmentRepository.getMediaSegmentAction(mediaSegment)
@@ -223,7 +230,7 @@ private fun PlaybackController.addSkipAction(mediaSegment: MediaSegmentDto) {
 private fun PlaybackController.addAskToSkipAction(mediaSegment: MediaSegmentDto) {
 	mVideoManager.mExoPlayer
 		.createMessage { _, _ ->
-			fragment?.askToSkip(mediaSegment.end)
+			fragment?.askToSkip(mediaSegment.start, mediaSegment.end)
 		}
 		// Segments at position 0 will never be hit by ExoPlayer so we need to add a minimum value
 		.setPosition(mediaSegment.start.inWholeMilliseconds.coerceAtLeast(1))

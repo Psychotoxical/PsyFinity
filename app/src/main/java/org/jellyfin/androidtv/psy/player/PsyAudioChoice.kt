@@ -7,7 +7,13 @@ import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.MediaStreamType
 
 /** One audio track of a film as far as the choice needs it. */
-data class PsyAudioCandidate(val index: Int, val codec: String?, val profile: String?, val language: String?)
+data class PsyAudioCandidate(
+	val index: Int,
+	val codec: String?,
+	val profile: String?,
+	val language: String?,
+	val kind: PsyTrackKind = PsyTrackKind.MAIN,
+)
 
 /** The bitstream format of a Jellyfin audio codec, or null for codecs the app always decodes (AAC, FLAC, Opus …). */
 fun bitstreamMime(codec: String?, profile: String?): String? {
@@ -29,18 +35,22 @@ private val ranking = listOf(
 /**
  * The audio track to play instead of the default, or null to keep the default. Only when the default is a
  * bitstream format the current output cannot take (TrueHD on plain ARC): then the best track of the same
- * language that does go through. If none does, the default stays and the app decodes it.
+ * language and kind (film sound, commentary, audio description) that does go through. If none does or the language
+ * is unknown, the default stays and the app decodes it.
  */
 fun preferredAudioIndex(tracks: List<PsyAudioCandidate>, defaultIndex: Int?, passes: (String) -> Boolean): Int? {
 	val default = tracks.firstOrNull { it.index == defaultIndex } ?: tracks.firstOrNull() ?: return null
 	val defaultMime = bitstreamMime(default.codec, default.profile) ?: return null
-	if (passes(defaultMime)) return null
+	if (passes(defaultMime) || default.language.isNullOrBlank() || default.language == "und") return null
 	return tracks
-		.filter { it.index != default.index && it.language == default.language }
+		.filter { it.index != default.index && it.language == default.language && it.kind == default.kind }
 		.mapNotNull { track -> bitstreamMime(track.codec, track.profile)?.takeIf(passes)?.let { track to ranking.indexOf(it) } }
 		.minByOrNull { it.second }
 		?.first?.index
 }
+
+fun hasAudioTrack(source: MediaSourceInfo?, index: Int): Boolean =
+	source?.mediaStreams.orEmpty().any { it.type == MediaStreamType.AUDIO && it.index == index }
 
 /** The first audio track in [language], or null when there is none or the streams are not known yet. */
 fun audioIndexForLanguage(source: MediaSourceInfo?, language: String?): Int? {
@@ -52,7 +62,7 @@ fun audioIndexForLanguage(source: MediaSourceInfo?, language: String?): Int? {
 fun preferredAudioIndex(context: Context, source: MediaSourceInfo?, startIndex: Int?): Int? {
 	val tracks = source?.mediaStreams.orEmpty()
 		.filter { it.type == MediaStreamType.AUDIO }
-		.map { PsyAudioCandidate(it.index, it.codec, it.profile, it.language) }
+		.map { PsyAudioCandidate(it.index, it.codec, it.profile, it.language, trackKind(it.title)) }
 	val device = currentAudioDevice(context)
 	return preferredAudioIndex(tracks, startIndex) { mime ->
 		passthroughOn(device, isPassthroughAudioAvailable(context, mime))

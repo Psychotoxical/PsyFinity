@@ -4,6 +4,7 @@ import android.media.audiofx.AudioEffect
 import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.Equalizer
 import androidx.core.net.toUri
+import androidx.media3.common.C
 import org.jellyfin.androidtv.util.AndroidVersion
 import org.jellyfin.playback.media3.exoplayer.mapping.getFfmpegSubtitleMimeType
 import org.jellyfin.sdk.model.api.MediaStream
@@ -21,6 +22,13 @@ fun getSubtitleMediaStreamCodec(stream: MediaStream): String {
 	val urlExtensionMediaType = urlSubtitleExtension?.let { getFfmpegSubtitleMimeType(it, "") }?.ifBlank { null }
 
 	return urlExtensionMediaType ?: codecMediaType ?: urlSubtitleExtension ?: codec
+}
+
+fun getSubtitleSelectionFlags(stream: MediaStream): Int {
+	var flags = 0
+	if (stream.isDefault) flags = flags or C.SELECTION_FLAG_DEFAULT
+	if (stream.isForced) flags = flags or C.SELECTION_FLAG_FORCED
+	return flags
 }
 
 private var audioEffect: AudioEffect? = null

@@ -19,6 +19,16 @@ Every version has its own section. The section of a version becomes the text of 
 - An account or server removed while the server answers no longer comes back.
 - Settings kept on the server are no longer replaced by defaults after a failed load. A change that cannot be saved is undone with a message.
 - Wishes: "Disconnect" switches wishes off instead of signing in again a little later.
+- Player: a paused film stays paused when jumping to another position and when the audio output changes.
+- Player: changing the episode quickly no longer starts the wrong one. Jumps and the position no longer carry over to the next episode.
+- Player: the next episode starts by itself when only the "Still watching?" question is switched on.
+- Player: the app no longer changes to a commentary or audio description by itself, and keeps the audio track you picked when the film is loaded again.
+- Player: subtitles the server marks as default or forced show up again, also after a film without subtitles.
+- Player: "Skip" is no longer offered after jumping back to before the segment.
+- "Still watching?" no longer appears right after an episode in which the remote was used.
+- Resuming a film no longer reports the position 0 to the server first.
+- Pause and continue from another device no longer toggle a video that is already paused or playing.
+- Music: "Previous" goes back to the title heard before, also after choosing one in the queue.
 
 ## [1.0.8] - 2027-01-01
 
