@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.ui.startup
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,20 +54,34 @@ class UserLoginViewModel(
 	private var quickConnectSecret: String? = null
 	private val _quickConnectState = MutableStateFlow<QuickConnectState>(UnknownQuickConnectState)
 	val quickConnectState = _quickConnectState.asStateFlow()
+	private var loginJob: Job? = null
+	private var quickConnectJob: Job? = null
+
 	fun authenticate(server: Server, user: User): Flow<LoginState> =
 		authenticationRepository.authenticate(server, AutomaticAuthenticateMethod(user))
 
 	fun login(username: String, password: String) {
 		val server = server.value ?: return
+		loginJob?.cancel()
 		_loginState.value = AuthenticatingState
-		authenticationRepository.authenticate(server, CredentialAuthenticateMethod(username, password)).onEach {
+		loginJob = authenticationRepository.authenticate(server, CredentialAuthenticateMethod(username, password)).onEach {
 			_loginState.value = it
 		}.launchIn(viewModelScope)
 	}
 
+	/** Forgets the sign-in that is under way; an answer that still arrives no longer signs anybody in. */
 	fun clearLoginState() {
+		loginJob?.cancel()
+		cancelQuickConnect()
 		_loginState.value = null
 		_quickConnectState.value = UnknownQuickConnectState
+	}
+
+	/** Gives up the code on the screen: confirming it later does nothing. */
+	fun cancelQuickConnect() {
+		quickConnectJob?.cancel()
+		quickConnectSecret = null
+		if (quickConnectState.value != UnavailableQuickConnectState) _quickConnectState.value = UnknownQuickConnectState
 	}
 
 	/**
@@ -98,7 +113,8 @@ class UserLoginViewModel(
 		}
 
 		// Update every 5 seconds until QuickConnect is inactive or the view model is cancelled
-		viewModelScope.launch {
+		quickConnectJob?.cancel()
+		quickConnectJob = viewModelScope.launch {
 			while (isActive) {
 				delay(5.seconds)
 				if (!updateQuickConnectState()) break

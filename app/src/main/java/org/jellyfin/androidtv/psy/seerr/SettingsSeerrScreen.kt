@@ -134,7 +134,8 @@ fun SettingsSeerrScreen() {
 					ListButton(
 						headingContent = { Text(tr("Trennen", "Disconnect")) },
 						onClick = {
-							client.signOut()
+							client.disconnect()
+							enabled = false
 							status = null
 							sessionTick++
 						},

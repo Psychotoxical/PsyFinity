@@ -27,44 +27,48 @@ fun collectionIndex(sets: List<Pair<BaseItemDto, List<UUID>>>): Map<UUID, BaseIt
 
 /**
  * Which collection (Filmreihe) a movie belongs to. The server has no query for it (box sets are not among a
- * movie's ancestors), so all collections and their movies are read once and kept for the session.
+ * movie's ancestors), so all collections and their movies are read once and kept while [account] is signed in.
  */
-class PsyCollectionIndex(private val api: ApiClient) {
+class PsyCollectionIndex(private val api: ApiClient, private val account: () -> String?) {
+	private class Loaded(val account: String?, val sets: List<BaseItemDto>, val movies: Map<UUID, List<UUID>>) {
+		val index = collectionIndex(sets.mapNotNull { set -> movies[set.id]?.let { set to it } })
+	}
+
 	private val mutex = Mutex()
-	private var index: Map<UUID, BaseItemDto>? = null
+	private var loaded: Loaded? = null
 
-	suspend fun collectionOf(movie: UUID): BaseItemDto? = load()[movie]
+	suspend fun collectionOf(movie: UUID): BaseItemDto? = load().index[movie]
 
-	/** After a library change (rare): read the collections again on next use. */
-	fun invalidate() {
-		index = null
+	private suspend fun load(): Loaded = mutex.withLock {
+		val account = account()
+		val known = loaded?.takeIf { it.account == account }
+		// Collections that could not be read are tried again
+		if (known != null && known.movies.size == known.sets.size) return@withLock known
+
+		withContext(Dispatchers.IO) {
+			val sets = known?.sets ?: api.itemsApi.getItems(
+				GetItemsRequest(includeItemTypes = listOf(BaseItemKind.BOX_SET), recursive = true, enableImages = false),
+			).content.items.distinctBy { it.id }
+			val movies = known?.movies.orEmpty()
+			Loaded(account, sets, movies + readMovies(sets.filter { it.id !in movies }))
+		}.also { loaded = it }
 	}
 
-	private suspend fun load(): Map<UUID, BaseItemDto> = mutex.withLock {
-		index ?: build().also { index = it }
-	}
-
-	private suspend fun build(): Map<UUID, BaseItemDto> = withContext(Dispatchers.IO) {
-		val sets = api.itemsApi.getItems(
-			GetItemsRequest(includeItemTypes = listOf(BaseItemKind.BOX_SET), recursive = true, enableImages = false),
-		).content.items
+	private suspend fun readMovies(sets: List<BaseItemDto>): Map<UUID, List<UUID>> = coroutineScope {
 		val limit = Semaphore(4)
-		val children = coroutineScope {
-			sets.map { set ->
-				async {
-					limit.withPermit {
-						try {
-							set to api.itemsApi.getItems(GetItemsRequest(parentId = set.id, enableImages = false)).content.items.map { it.id }
-						} catch (error: CancellationException) {
-							throw error
-						} catch (error: Exception) {
-							Timber.w(error, "Failed to read collection %s", set.id)
-							set to emptyList()
-						}
+		sets.map { set ->
+			async {
+				limit.withPermit {
+					try {
+						set.id to api.itemsApi.getItems(GetItemsRequest(parentId = set.id, enableImages = false)).content.items.map { it.id }
+					} catch (error: CancellationException) {
+						throw error
+					} catch (error: Exception) {
+						Timber.w(error, "Failed to read collection %s", set.id)
+						null
 					}
 				}
-			}.awaitAll()
-		}
-		collectionIndex(children)
+			}
+		}.awaitAll().filterNotNull().toMap()
 	}
 }

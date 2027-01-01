@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.auth.repository
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,11 +20,13 @@ import org.jellyfin.androidtv.preference.constant.UserSelectBehavior.SPECIFIC_US
 import org.jellyfin.androidtv.util.sdk.forUser
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.api.client.extensions.clientLogApi
 import org.jellyfin.sdk.api.client.extensions.userApi
 import org.jellyfin.sdk.model.DeviceInfo
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import timber.log.Timber
+import java.net.HttpURLConnection
 import java.util.UUID
 
 data class Session(
@@ -43,9 +46,31 @@ interface SessionRepository {
 	val state: StateFlow<SessionRepositoryState>
 
 	suspend fun restoreSession(destroyOnly: Boolean)
+
+	/**
+	 * @return false when the server does not accept the stored login or is not supported
+	 * @throws ApiClientException when the server cannot be asked
+	 */
 	suspend fun switchCurrentSession(serverId: UUID, userId: UUID): Boolean
+
+	/** Ends the session: nothing can use the login or the settings of the user anymore. */
 	fun destroyCurrentSession()
 }
+
+/** The signed-in account as a key for data that belongs to one user, or null without a session. */
+val SessionRepository.accountKey: String?
+	get() = currentSession.value?.let { "${it.serverId}/${it.userId}" }
+
+/** Ends the session when it belongs to [serverId] and, if given, to [userId]. Returns whether it did. */
+fun SessionRepository.destroySessionOf(serverId: UUID, userId: UUID? = null): Boolean {
+	val session = currentSession.value ?: return false
+	if (session.serverId != serverId || (userId != null && session.userId != userId)) return false
+	destroyCurrentSession()
+	return true
+}
+
+/** Answers of the server to a login it does not accept (anymore). */
+private val rejectedLoginStatuses = setOf(HttpURLConnection.HTTP_UNAUTHORIZED, HttpURLConnection.HTTP_FORBIDDEN)
 
 class SessionRepositoryImpl(
 	private val authenticationPreferences: AuthenticationPreferences,
@@ -73,13 +98,14 @@ class SessionRepositoryImpl(
 			val autoLoginBehavior = authenticationPreferences[AuthenticationPreferences.autoLoginUserBehavior]
 
 			when {
-				alwaysAuthenticate -> destroyCurrentSession()
-				autoLoginBehavior == DISABLED -> destroyCurrentSession()
-				autoLoginBehavior == LAST_USER && !destroyOnly -> setCurrentSession(createLastUserSession())
+				// Runs when the app goes to the background too, where music may play on. The login screen ends the rest.
+				alwaysAuthenticate -> clearCurrentSession()
+				autoLoginBehavior == DISABLED -> clearCurrentSession()
+				autoLoginBehavior == LAST_USER && !destroyOnly -> restoreTo(createLastUserSession())
 				autoLoginBehavior == SPECIFIC_USER && !destroyOnly -> {
 					val serverId = authenticationPreferences[AuthenticationPreferences.autoLoginServerId].toUUIDOrNull()
 					val userId = authenticationPreferences[AuthenticationPreferences.autoLoginUserId].toUUIDOrNull()
-					if (serverId != null && userId != null) setCurrentSession(createUserSession(serverId, userId))
+					if (serverId != null && userId != null) restoreTo(createUserSession(serverId, userId))
 				}
 			}
 
@@ -87,7 +113,25 @@ class SessionRepositoryImpl(
 		}
 	}
 
-	override suspend fun switchCurrentSession(serverId: UUID, userId: UUID): Boolean {
+	private suspend fun restoreTo(session: Session?) {
+		try {
+			setCurrentSession(session)
+		} catch (err: ApiClientException) {
+			Timber.w(err, "Unable to restore the session")
+		}
+	}
+
+	override suspend fun switchCurrentSession(serverId: UUID, userId: UUID): Boolean = currentSessionMutex.withLock {
+		try {
+			switchSession(serverId, userId)
+		} catch (err: CancellationException) {
+			// A sign-in given up halfway must not leave its login behind
+			destroyCurrentSession()
+			throw err
+		}
+	}
+
+	private suspend fun switchSession(serverId: UUID, userId: UUID): Boolean {
 		// No change in user - don't switch
 		if (currentSession.value?.userId == userId) {
 			Timber.d("Current session user is the same as the requested user")
@@ -112,6 +156,13 @@ class SessionRepositoryImpl(
 	override fun destroyCurrentSession() {
 		Timber.i("Destroying current session")
 
+		clearCurrentSession()
+		// The address stays, screens that are still closing build image links with it
+		userApiClient.update(baseUrl = userApiClient.baseUrl, accessToken = null, deviceInfo = defaultDeviceInfo)
+		preferencesRepository.clear()
+	}
+
+	private fun clearCurrentSession() {
 		userRepository.setCurrentUser(null)
 		serverRepository.setCurrentServer(null)
 		_currentSession.value = null
@@ -149,7 +200,8 @@ class SessionRepositoryImpl(
 			} catch (err: ApiClientException) {
 				Timber.e(err, "Unable to authenticate: bad response when getting user info")
 				destroyCurrentSession()
-				return false
+				if (err is InvalidStatusException && err.status in rejectedLoginStatuses) return false
+				throw err
 			}
 
 			// Update crash reporting URL

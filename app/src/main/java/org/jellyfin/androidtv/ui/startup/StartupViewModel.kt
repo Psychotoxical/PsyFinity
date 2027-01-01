@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.ui.startup
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,13 +42,17 @@ class StartupViewModel(
 		else null
 	}.thenBy { user -> user.name }
 
+	private var loadUsersJob: Job? = null
+
 	private val discoveryMutex = Mutex()
 
 	fun getServer(id: UUID) = serverRepository.storedServers.value
 		.find { it.id == id }
 
 	fun loadUsers(server: Server) {
-		viewModelScope.launch {
+		// A slow answer of the server shown before must not replace the users of this one
+		loadUsersJob?.cancel()
+		loadUsersJob = viewModelScope.launch {
 			val storedUsers = serverUserRepository.getStoredServerUsers(server)
 			_users.value = storedUsers.sortedWith(userComparator)
 

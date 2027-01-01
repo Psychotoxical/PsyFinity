@@ -130,6 +130,9 @@ class StartupActivity : FragmentActivity() {
 					openNextActivity()
 				}
 			} else {
+				// Leaving the app only hides the session; here nobody is signed in anymore
+				sessionRepository.destroyCurrentSession()
+
 				// Clear audio queue in case left over from last run
 				mediaManager.clearAudioQueue()
 

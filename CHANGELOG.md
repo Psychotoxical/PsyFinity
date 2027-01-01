@@ -12,6 +12,13 @@ Every version has its own section. The section of a version becomes the text of 
 - Playback started from another device: a list begins with the chosen title and its resume point. Titles that are gone show a message.
 - Music keeps playing when its lyrics cannot be loaded.
 - Adding a server works even if the look of its login screen cannot be loaded.
+- Switching users: the login, settings, collections and Seerr session of the previous user are no longer used for the next one.
+- Signing out or removing the account in use returns to the login screen right away.
+- Login: leaving the page or changing to the password cancels the Quick Connect code and a running sign-in.
+- Login: a wrong password and a server that does not answer now show different messages.
+- An account or server removed while the server answers no longer comes back.
+- Settings kept on the server are no longer replaced by defaults after a failed load. A change that cannot be saved is undone with a message.
+- Wishes: "Disconnect" switches wishes off instead of signing in again a little later.
 
 ## [1.0.8] - 2027-01-01
 

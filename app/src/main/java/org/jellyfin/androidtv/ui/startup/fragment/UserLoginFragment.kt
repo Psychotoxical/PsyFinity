@@ -72,6 +72,8 @@ class UserLoginFragment : Fragment() {
 			if (method == PsyLoginMethod.QUICK_CONNECT) {
 				userLoginViewModel.clearLoginState()
 				userLoginViewModel.initiateQuickconnect()
+			} else {
+				userLoginViewModel.cancelQuickConnect()
 			}
 		}
 		LaunchedEffect(quickConnect) {
@@ -110,6 +112,12 @@ class UserLoginFragment : Fragment() {
 				}.launchIn(this)
 			}
 		}
+	}
+
+	override fun onDestroyView() {
+		super.onDestroyView()
+
+		userLoginViewModel.clearLoginState()
 	}
 
 	private fun statusText(state: LoginState?): String? = when (state) {

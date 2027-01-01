@@ -31,6 +31,7 @@ import org.jellyfin.androidtv.util.sdk.forUser
 import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.api.client.exception.TimeoutException
 import org.jellyfin.sdk.api.client.extensions.authenticateUserByName
 import org.jellyfin.sdk.api.client.extensions.authenticateWithQuickConnect
@@ -40,6 +41,7 @@ import org.jellyfin.sdk.model.api.AuthenticationResult
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.UserDto
 import timber.log.Timber
+import java.net.HttpURLConnection
 import java.time.Instant
 
 /**
@@ -91,7 +93,8 @@ class AuthenticationRepositoryImpl(
 			return@flow
 		} catch (err: ApiClientException) {
 			Timber.e(err, "Unable to sign in as $username")
-			emit(ApiClientErrorLoginState(err))
+			val rejected = err is InvalidStatusException && err.status == HttpURLConnection.HTTP_UNAUTHORIZED
+			emit(if (rejected) RequireSignInState else ApiClientErrorLoginState(err))
 			return@flow
 		}
 
@@ -129,7 +132,15 @@ class AuthenticationRepositoryImpl(
 		)
 
 		authenticateFinish(server, userInfo, accessToken)
-		val success = setActiveSession(user, server)
+		val success = try {
+			setActiveSession(user, server)
+		} catch (err: TimeoutException) {
+			Timber.e(err, "Failed to connect to server")
+			return@flow emit(ServerUnavailableState)
+		} catch (err: ApiClientException) {
+			Timber.e(err, "Unable to get current user data")
+			return@flow emit(ApiClientErrorLoginState(err))
+		}
 		if (success) {
 			emit(AuthenticatedState)
 		} else {
@@ -142,11 +153,13 @@ class AuthenticationRepositoryImpl(
 	private fun authenticateToken(server: Server, user: User) = flow {
 		emit(AuthenticatingState)
 
-		val success = setActiveSession(user, server)
-		if (!success) {
-			if (!server.versionSupported) emit(ServerVersionNotSupported(server))
-			else emit(RequireSignInState)
-		} else try {
+		try {
+			if (!setActiveSession(user, server)) {
+				if (!server.versionSupported) emit(ServerVersionNotSupported(server))
+				else emit(RequireSignInState)
+				return@flow
+			}
+
 			// Update user info
 			val userInfo by userApiClient.userApi.getCurrentUser()
 			authenticateFinish(server, userInfo, user.accessToken.orEmpty())
@@ -182,9 +195,7 @@ class AuthenticationRepositoryImpl(
 
 		if (authenticated) {
 			// Update last use in store
-			authenticationStore.getServer(server.id)?.let { storedServer ->
-				authenticationStore.putServer(server.id, storedServer.copy(lastUsed = Instant.now().toEpochMilli()))
-			}
+			authenticationStore.updateServer(server.id) { it.copy(lastUsed = Instant.now().toEpochMilli()) }
 
 			authenticationStore.getUser(server.id, user.id)?.let { storedUser ->
 				authenticationStore.putUser(server.id, user.id, storedUser.copy(lastUsed = Instant.now().toEpochMilli()))

@@ -22,6 +22,7 @@ private const val QUICK_CONNECT_TRIES = 20
 private const val SESSION_FILE = "psy_seerr"
 private const val KEY_COOKIE = "cookie"
 private const val KEY_SERVER = "server"
+private const val KEY_ACCOUNT = "account"
 private const val KEY_USER = "user"
 private const val KEY_PERMISSIONS = "permissions"
 private const val KEY_USER_ID = "user_id"
@@ -43,6 +44,7 @@ class PsySeerrClient(
 	private val context: Context,
 	private val userPreferences: UserPreferences,
 	private val jellyfin: ApiClient,
+	private val currentAccount: () -> String?,
 ) {
 	private val session get() = context.getSharedPreferences(SESSION_FILE, Context.MODE_PRIVATE)
 
@@ -50,17 +52,24 @@ class PsySeerrClient(
 
 	val baseUrl: String? get() = seerrBaseUrl(userPreferences[UserPreferences.seerrUrl])
 
-	private var cookie: String?
-		get() = session.getString(KEY_COOKIE, null)?.takeIf { session.getString(KEY_SERVER, null) == baseUrl }
-		set(value) = session.edit {
-			if (value == null) remove(KEY_COOKIE) else putString(KEY_COOKIE, value).putString(KEY_SERVER, baseUrl)
+	/** The signed-in Jellyfin account (server and user); a Seerr session is only valid for the one that opened it. */
+	val account: String? get() = currentAccount()
+
+	private val cookie: String?
+		get() = session.getString(KEY_COOKIE, null)?.takeIf {
+			session.getString(KEY_SERVER, null) == baseUrl && account != null && session.getString(KEY_ACCOUNT, null) == account
 		}
 
 	val signedIn: Boolean get() = cookie != null
 
-	fun signOut() {
-		cookie = null
-		session.edit { remove(KEY_USER).remove(KEY_PERMISSIONS).remove(KEY_USER_ID) }
+	fun signOut() = session.edit {
+		remove(KEY_COOKIE).remove(KEY_ACCOUNT).remove(KEY_USER).remove(KEY_PERMISSIONS).remove(KEY_USER_ID)
+	}
+
+	/** Signs out for good: wishes are switched off, otherwise the next check would sign in again. */
+	fun disconnect() {
+		signOut()
+		userPreferences[UserPreferences.seerrEnabled] = false
 	}
 
 	/** Name, id and permissions of the Seerr user from the last sign-in, for the settings and the menu without a network call. */
@@ -84,6 +93,7 @@ class PsySeerrClient(
 
 	/** Signs in over Quick Connect with the current Jellyfin user and returns the Seerr user. */
 	suspend fun signIn(): SeerrUser {
+		val signingIn = account ?: throw PsySeerrException(0, "No Jellyfin user")
 		val start = seerrJson.decodeFromString<SeerrQuickConnect>(call("POST", "/api/v1/auth/jellyfin/quickconnect/initiate", auth = false))
 		withContext(Dispatchers.IO) { jellyfin.quickConnectApi.authorizeQuickConnect(code = start.code) }
 		repeat(QUICK_CONNECT_TRIES) {
@@ -93,7 +103,9 @@ class PsySeerrClient(
 			if (state.authenticated) {
 				val body = buildJsonObject { put("secret", start.secret) }.toString()
 				val (text, setCookie) = request("POST", "/api/v1/auth/jellyfin/quickconnect/authenticate", body, sendCookie = false)
-				cookie = sessionCookie(setCookie) ?: throw PsySeerrException(0, "Seerr sent no session")
+				val newCookie = sessionCookie(setCookie) ?: throw PsySeerrException(0, "Seerr sent no session")
+				if (account != signingIn) throw PsySeerrException(0, "The Jellyfin user changed during the sign-in")
+				session.edit { putString(KEY_COOKIE, newCookie).putString(KEY_SERVER, baseUrl).putString(KEY_ACCOUNT, signingIn) }
 				return remember(seerrJson.decodeFromString(text))
 			}
 			delay(QUICK_CONNECT_POLL_MS)
@@ -175,7 +187,7 @@ class PsySeerrClient(
 			request(method, path, body, sendCookie = true).first
 		} catch (error: PsySeerrException) {
 			if (error.code != HttpURLConnection.HTTP_UNAUTHORIZED && error.code != HttpURLConnection.HTTP_FORBIDDEN) throw error
-			cookie = null
+			signOut()
 			signIn()
 			request(method, path, body, sendCookie = true).first
 		}

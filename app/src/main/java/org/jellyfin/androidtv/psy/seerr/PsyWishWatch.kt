@@ -38,8 +38,12 @@ class PsyWishWatch(private val context: Context, private val client: PsySeerrCli
 
 	private fun remember(area: PsyWishArea, ids: Set<Int>) = prefs.edit { putStringSet(key(area), ids.map(Int::toString).toSet()) }
 
-	/** Asks Seerr; on errors the last news stay. */
+	private var newsOf: String? = null
+
+	/** Asks Seerr; on errors the last news of this user stay. */
 	suspend fun check() {
+		if (newsOf != client.account) _news.value = PsyWishNews()
+		newsOf = client.account
 		if (!client.enabled) {
 			_news.value = PsyWishNews()
 			return
