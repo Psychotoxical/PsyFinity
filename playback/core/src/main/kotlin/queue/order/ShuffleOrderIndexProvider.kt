@@ -1,7 +1,5 @@
 package org.jellyfin.playback.core.queue.order
 
-import kotlin.math.min
-
 internal class ShuffleOrderIndexProvider : OrderIndexProvider {
 	private val nextIndices = mutableListOf<Int>()
 
@@ -13,24 +11,18 @@ internal class ShuffleOrderIndexProvider : OrderIndexProvider {
 		playedIndices: Collection<Int>,
 		currentIndex: Int,
 	): Collection<Int> {
-		val remainingItemsSize = size - playedIndices.size
-		return if (remainingItemsSize <= 0) {
-			emptyList()
-		} else {
-			val remainingIndices = (0..size).filterNot {
-				it in playedIndices || it in nextIndices
-			}
+		// A planned entry can be played early by choosing it in the queue
+		nextIndices.removeAll { it == currentIndex || it in playedIndices || it >= size }
 
-			List(min(amount, remainingItemsSize)) { i ->
-				if (i < nextIndices.lastIndex) {
-					nextIndices[i]
-				} else {
-					val index = remainingIndices.random()
-					nextIndices.add(index)
-					index
-				}
-			}
+		if (nextIndices.size < amount) {
+			(0 until size)
+				.filterNot { it == currentIndex || it in playedIndices || it in nextIndices }
+				.shuffled()
+				.take(amount - nextIndices.size)
+				.let(nextIndices::addAll)
 		}
+
+		return nextIndices.take(amount)
 	}
 
 	override fun notifyRemoved(index: Int) {

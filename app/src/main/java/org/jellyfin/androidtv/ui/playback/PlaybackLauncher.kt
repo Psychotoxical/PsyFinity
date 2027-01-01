@@ -35,6 +35,7 @@ class PlaybackLauncher(
 			else -> false
 		}
 
+	/** @param moreItems Loads further tracks of a list that is not fully loaded yet, added to the music queue when they arrive. */
 	@JvmOverloads
 	fun launch(
 		context: Context,
@@ -43,11 +44,12 @@ class PlaybackLauncher(
 		replace: Boolean = false,
 		itemsPosition: Int = 0,
 		shuffle: Boolean = false,
+		moreItems: (suspend () -> List<BaseItemDto>)? = null,
 	) {
 		val isAudio = items.any { it.mediaType == MediaType.AUDIO }
 
 		if (isAudio) {
-			mediaManager.playNow(context, items, itemsPosition, shuffle)
+			mediaManager.playNow(context, items, itemsPosition, shuffle, moreItems)
 			navigationRepository.navigate(Destinations.nowPlaying)
 		} else {
 			val items = if (shuffle) items.shuffled() else items

@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import org.jellyfin.androidtv.R
@@ -28,6 +29,7 @@ import org.jellyfin.playback.media3.session.media3SessionPlugin
 import org.jellyfin.sdk.api.client.HttpClientOptions
 import org.jellyfin.sdk.api.okhttp.OkHttpFactory
 import org.jellyfin.sdk.model.api.MediaSegmentType
+import org.jellyfin.androidtv.psy.player.showFailures
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.scope.Scope
 import org.koin.dsl.module
@@ -52,7 +54,9 @@ val playbackModule = module {
 		OkHttpDataSource.Factory(okHttpFactory.createClient(httpClientOptions))
 	}
 
-	single { createPlaybackManager() }
+	single {
+		createPlaybackManager().also { it.showFailures(androidContext(), ProcessLifecycleOwner.get().lifecycleScope) }
+	}
 }
 
 fun Scope.createPlaybackManager() = playbackManager(androidContext()) {

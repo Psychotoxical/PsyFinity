@@ -1,12 +1,13 @@
 package org.jellyfin.playback.core.mediastream
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
 import org.jellyfin.playback.core.plugin.PlayerService
+import org.jellyfin.playback.core.queue.Queue
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.core.queue.queue
 import org.jellyfin.playback.core.timedevent.TimedEvent
@@ -24,31 +25,43 @@ internal class MediaStreamService(
 	}
 
 	override suspend fun onInitialize() {
-		manager.queue.entry.onEach { entry ->
-			Timber.d("Queue entry changed to $entry")
+		coroutineScope.launch(Dispatchers.Main) {
+			// The request for an entry is cancelled when another entry becomes the current one
+			manager.queue.entry.collectLatest { entry ->
+				Timber.d("Queue entry changed to $entry")
 
-			if (entry == null) {
-				val backend = requireNotNull(manager.backend)
-				backend.stop()
-			} else {
-				playEntry(entry)
-				entry.ensurePreloadTimedEvent()
+				if (entry == null) {
+					manager.backend.stop()
+				} else {
+					entry.ensurePreloadTimedEvent()
+					// Keep the entry when the source did not answer and try again when the user asks to play
+					while (!playEntry(entry)) state.playRequests.first()
+				}
 			}
-		}.launchIn(coroutineScope + Dispatchers.Main)
+		}
 	}
 
+	/** @throws MediaStreamUnreachableException when no resolver has a stream and at least one of them got no answer */
+	@Suppress("TooGenericExceptionCaught")
 	private suspend fun QueueEntry.ensureMediaStream(): Boolean {
-		mediaStream = mediaStream ?: mediaStreamResolvers.firstNotNullOfOrNull { resolver ->
-			runCatching {
-				withContext(Dispatchers.IO) {
-					resolver.getStream(this@ensureMediaStream)
-				}
-			}.onFailure {
-				Timber.e(it, "Media stream resolver failed for $this")
-			}.getOrNull()
+		if (mediaStream != null) return true
+
+		var unreachable: MediaStreamUnreachableException? = null
+		for (resolver in mediaStreamResolvers) {
+			try {
+				mediaStream = withContext(Dispatchers.IO) { resolver.getStream(this@ensureMediaStream) } ?: continue
+				return true
+			} catch (error: CancellationException) {
+				throw error
+			} catch (error: MediaStreamUnreachableException) {
+				unreachable = error
+			} catch (error: Exception) {
+				Timber.e(error, "Media stream resolver failed for $this")
+			}
 		}
 
-		return mediaStream != null
+		if (unreachable != null) throw unreachable
+		return false
 	}
 
 	private fun QueueEntry.ensurePreloadTimedEvent() {
@@ -67,22 +80,38 @@ internal class MediaStreamService(
 		)
 	}
 
-	private suspend fun playEntry(entry: QueueEntry) {
-		val backend = requireNotNull(manager.backend)
-		val hasMediaStream = entry.ensureMediaStream()
+	/** @return false when the source did not answer and the entry should be tried again */
+	private suspend fun playEntry(entry: QueueEntry): Boolean {
+		val backend = manager.backend
+		val hasMediaStream = try {
+			entry.ensureMediaStream()
+		} catch (error: MediaStreamUnreachableException) {
+			if (manager.queue.entry.value !== entry) return true
+
+			Timber.w(error, "No answer for entry $entry")
+			backend.stop()
+			manager.mutableStreamFailures.tryEmit(MediaStreamFailure(entry, unreachable = true))
+			return false
+		}
+
+		// The answer can arrive right before the change of the entry is noticed
+		if (manager.queue.entry.value !== entry) return true
 
 		if (hasMediaStream) {
 			backend.playItem(entry)
 		} else {
 			Timber.e("Unable to resolve stream for entry $entry")
 
-			// TODO: Somehow notify the user that we skipped an unplayable entry
+			manager.mutableStreamFailures.tryEmit(MediaStreamFailure(entry, unreachable = false))
 			if (manager.queue.peekNext() != null) {
 				manager.queue.next(usePlaybackOrder = true, useRepeatMode = false)
 			} else {
-				backend.stop()
+				// Same as the end of the queue, entries added later start right away
+				manager.queue.setIndex(Queue.INDEX_NONE, true)
 			}
 		}
+
+		return true
 	}
 
 	private fun preloadNextEntry() = coroutineScope.launch(Dispatchers.Main) {
@@ -90,12 +119,16 @@ internal class MediaStreamService(
 		val nextItem = manager.queue.peekNext() ?: return@launch
 
 		// Preload media stream information
-		val hasMediaStream = nextItem.ensureMediaStream()
+		val hasMediaStream = try {
+			nextItem.ensureMediaStream()
+		} catch (error: MediaStreamUnreachableException) {
+			Timber.w(error, "No answer while preloading entry $nextItem")
+			false
+		}
 
 		if (hasMediaStream) {
 			// Preload media in backend
-			val backend = requireNotNull(manager.backend)
-			backend.prepareItem(nextItem)
+			manager.backend.prepareItem(nextItem)
 		}
 	}
 }

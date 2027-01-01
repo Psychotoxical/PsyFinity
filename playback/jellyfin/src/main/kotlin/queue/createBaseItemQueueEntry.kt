@@ -23,7 +23,7 @@ fun createBaseItemQueueEntry(api: ApiClient, baseItem: BaseItemDto): QueueEntry 
 		mediaId = baseItem.id.toString(),
 		duration = baseItem.runTimeTicks?.ticks,
 		title = baseItem.name,
-		artist = baseItem.albumArtist,
+		artist = baseItem.artists?.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: baseItem.albumArtist,
 		albumTitle = baseItem.album,
 		albumArtist = baseItem.albumArtists
 			?.mapNotNull { it.name }

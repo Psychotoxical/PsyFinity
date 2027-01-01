@@ -1,6 +1,8 @@
 package org.jellyfin.playback.jellyfin.playsession
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -26,13 +28,22 @@ import org.jellyfin.sdk.model.extensions.inWholeTicks
 import timber.log.Timber
 import kotlin.math.roundToInt
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import org.jellyfin.sdk.model.api.RepeatMode as SdkRepeatMode
 
 class PlaySessionService(
 	private val api: ApiClient,
+	private val progressInterval: Duration = 10.seconds,
+	private val seekReportDelay: Duration = 1.seconds,
 ) : PlayerService() {
+	@Volatile
 	private var lastReportedStream: PlayableMediaStream? = null
+
+	@Volatile
 	private var lastReportedPlayState: PlayState? = null
+
+	private var progressJob: Job? = null
+	private var seekJob: Job? = null
 
 	override suspend fun onInitialize() {
 		state.backendEvents
@@ -43,9 +54,19 @@ class PlaySessionService(
 						val position = event.position ?: return@onEach
 
 						when (event.state) {
-							PlayState.PLAYING -> onPlayStatePlaying(stream, position)
+							PlayState.PLAYING -> onPlayStatePlaying(stream, position, event.buffering)
 							PlayState.PAUSED -> onPlayStatePaused(stream, position)
-							PlayState.STOPPED, PlayState.ERROR -> sendStreamStop(stream, position)
+							PlayState.STOPPED -> sendStreamStop(stream, position)
+							PlayState.ERROR -> sendStreamStop(stream, position, failed = true)
+						}
+					}
+
+					is PlayerBackendEvent.Seeked -> {
+						// Searching seeks many times in a row, only the last position counts
+						seekJob?.cancel()
+						seekJob = coroutineScope.launch {
+							delay(seekReportDelay)
+							sendProgress(event.stream)
 						}
 					}
 
@@ -57,11 +78,31 @@ class PlaySessionService(
 			.launchIn(coroutineScope)
 	}
 
-	private suspend fun onPlayStatePlaying(stream: PlayableMediaStream, position: Duration) {
+	private fun startProgressReports(stream: PlayableMediaStream) {
+		progressJob?.cancel()
+		progressJob = coroutineScope.launch {
+			while (true) {
+				delay(progressInterval)
+				sendProgress(stream)
+			}
+		}
+	}
+
+	private suspend fun sendProgress(stream: PlayableMediaStream) {
+		val position = withContext(Dispatchers.Main) { state.positionInfo.active }
+
+		// The position belongs to the current entry, which may have changed in the meantime
+		if (manager.queue.entry.value !== stream.queueEntry) return
+		if (lastReportedStream !== stream || lastReportedPlayState == PlayState.STOPPED) return
+		sendStreamUpdate(stream, position, paused = lastReportedPlayState == PlayState.PAUSED)
+	}
+
+	private suspend fun onPlayStatePlaying(stream: PlayableMediaStream, position: Duration, buffering: Boolean) {
 		if (lastReportedStream === stream && lastReportedPlayState == PlayState.PAUSED) {
 			lastReportedPlayState = PlayState.PLAYING
+			startProgressReports(stream)
 			sendStreamUpdate(stream, position, paused = false)
-		} else {
+		} else if (!buffering) {
 			sendStreamStart(stream, position)
 		}
 	}
@@ -69,6 +110,7 @@ class PlaySessionService(
 	private suspend fun onPlayStatePaused(stream: PlayableMediaStream, position: Duration) {
 		if (lastReportedStream !== stream || lastReportedPlayState != PlayState.PLAYING) return
 		lastReportedPlayState = PlayState.PAUSED
+		progressJob?.cancel()
 		sendStreamUpdate(stream, position, paused = true)
 	}
 
@@ -83,7 +125,7 @@ class PlaySessionService(
 		get() = when (this) {
 			RepeatMode.NONE -> SdkRepeatMode.REPEAT_NONE
 			RepeatMode.REPEAT_ENTRY_ONCE -> SdkRepeatMode.REPEAT_ONE
-			RepeatMode.REPEAT_ENTRY_INFINITE -> SdkRepeatMode.REPEAT_ALL
+			RepeatMode.REPEAT_ENTRY_INFINITE -> SdkRepeatMode.REPEAT_ONE
 		}
 
 	suspend fun sendUpdateIfActive() {
@@ -111,6 +153,7 @@ class PlaySessionService(
 		if (lastReportedStream === stream && lastReportedPlayState == PlayState.PLAYING) return
 		lastReportedStream = stream
 		lastReportedPlayState = PlayState.PLAYING
+		startProgressReports(stream)
 
 		val item = stream.queueEntry.baseItem ?: return
 
@@ -169,10 +212,12 @@ class PlaySessionService(
 		}.onFailure { error -> Timber.w(error, "Failed to send playback update event") }
 	}
 
-	private suspend fun sendStreamStop(stream: PlayableMediaStream, position: Duration) {
+	private suspend fun sendStreamStop(stream: PlayableMediaStream, position: Duration, failed: Boolean = false) {
 		if (lastReportedStream === stream && lastReportedPlayState == PlayState.STOPPED) return
 		lastReportedStream = stream
 		lastReportedPlayState = PlayState.STOPPED
+		progressJob?.cancel()
+		seekJob?.cancel()
 
 		val item = stream.queueEntry.baseItem ?: return
 
@@ -184,7 +229,7 @@ class PlaySessionService(
 					playSessionId = stream.identifier,
 					playlistItemId = item.playlistItemId,
 					positionTicks = position.inWholeTicks,
-					failed = false,
+					failed = failed,
 					nowPlayingQueue = getQueue(),
 				)
 			)

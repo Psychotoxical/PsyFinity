@@ -266,7 +266,7 @@ fun PsyLibraryScreen(
 			// A track plays its album (or the loaded song list) from this line on; the launcher opens "Läuft gerade".
 			line.kind == PsyLineKind.TRACK -> activity?.let {
 				val tracks = lines.filter { l -> l.kind == PsyLineKind.TRACK }
-				playbackLauncher.launch(it, tracks.map { l -> l.item }, itemsPosition = tracks.indexOfFirst { l -> l === line }.coerceAtLeast(0))
+				playbackLauncher.launch(it, tracks.map { l -> l.item }, itemsPosition = tracks.indexOfFirst { l -> l === line }.coerceAtLeast(0), moreItems = viewModel.remainingTracks())
 			}
 			else -> navigationRepository.navigate(Destinations.psyOpen(line.item))
 		}

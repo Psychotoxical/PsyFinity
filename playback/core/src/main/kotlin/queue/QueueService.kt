@@ -77,6 +77,9 @@ class QueueService internal constructor() : PlayerService(), Queue {
 	// Entry management
 
 	override fun addSupplier(supplier: QueueSupplier) {
+		// The queue has been played to its end: start with the new entries instead of playing the old ones again
+		if (_entryIndex.value == Queue.INDEX_NONE && currentQueueIndicesPlayed.isNotEmpty()) clear()
+
 		suppliers.add(supplier)
 
 		if (_entryIndex.value == Queue.INDEX_NONE) {
@@ -152,6 +155,8 @@ class QueueService internal constructor() : PlayerService(), Queue {
 		_entry.value = null
 		_entryIndex.value = Queue.INDEX_NONE
 		currentQueueIndicesPlayed.clear()
+		removedEntries = 0
+		orderIndexProvider.reset()
 	}
 
 	// Preloading
@@ -197,8 +202,8 @@ class QueueService internal constructor() : PlayerService(), Queue {
 	override suspend fun setIndex(index: Int, saveHistory: Boolean): QueueEntry? {
 		if (index < 0 && index != Queue.INDEX_NONE) return null
 
-		// Save previous index
-		if (saveHistory && _entryIndex.value != Queue.INDEX_NONE) {
+		// Save previous index, a repeated entry is not a new one
+		if (saveHistory && _entryIndex.value != Queue.INDEX_NONE && _entryIndex.value != index) {
 			currentQueueIndicesPlayed.add(_entryIndex.value)
 		}
 

@@ -10,16 +10,29 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import org.jellyfin.androidtv.util.LoadedPage
+import org.jellyfin.androidtv.util.MUSIC_QUEUE_LIMIT
+import org.jellyfin.androidtv.util.loadPages
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.SortOrder
 import timber.log.Timber
 
 sealed interface PsyLibraryState {
 	data object Loading : PsyLibraryState
-	data class Ready(val lines: List<PsyLibraryLine>, val total: Int) : PsyLibraryState
+	/** [received] counts the lines the server has sent, including skipped ones; the next page starts there. */
+	data class Ready(val lines: List<PsyLibraryLine>, val total: Int, val received: Int = lines.size) : PsyLibraryState
 	data object Empty : PsyLibraryState
 	data object Failed : PsyLibraryState
 }
+
+val PsyLibraryState.Ready.hasMore: Boolean get() = received < total
+
+/** An empty page ends the list, whatever its total says. */
+fun PsyLibraryState.Ready.plus(page: PsyLibraryPage) = PsyLibraryState.Ready(
+	lines = appendLines(lines, page.lines),
+	total = page.total,
+	received = if (page.lines.isEmpty()) page.total else received + page.lines.size,
+)
 
 suspend fun loadFirstPage(
 	repo: PsyLibraryRepository,
@@ -219,13 +232,13 @@ class PsyLibraryViewModel(
 		focusedIndex = index
 		val current = _state.value as? PsyLibraryState.Ready ?: return
 		current.lines.getOrNull(index)?.let(::loadDetails)
-		if (shouldLoadMore(index, current.lines.size, current.total) && moreJob?.isActive != true) loadMore(current)
+		if (current.hasMore && shouldLoadMore(index, current.lines.size) && moreJob?.isActive != true) loadMore(current)
 	}
 
 	/** Loads a larger part in advance while the list is scrolled fast, so it does not have to wait at every page. */
 	fun loadAhead(index: Int) {
 		val current = _state.value as? PsyLibraryState.Ready ?: return
-		if (current.lines.size < current.total && index >= current.lines.size - FAST_LOAD_SIZE && moreJob?.isActive != true) {
+		if (current.hasMore && index >= current.lines.size - FAST_LOAD_SIZE && moreJob?.isActive != true) {
 			loadMore(current, FAST_LOAD_SIZE)
 		}
 	}
@@ -234,14 +247,29 @@ class PsyLibraryViewModel(
 		val level = level ?: return
 		moreJob = viewModelScope.launch {
 			try {
-				val page = repo.page(level, sort, filter, current.lines.size, order, limit)
+				val page = repo.page(level, sort, filter, current.received, order, limit)
 				val latest = _state.value as? PsyLibraryState.Ready ?: return@launch
-				_state.value = latest.copy(lines = appendLines(latest.lines, page.lines), total = page.total)
+				_state.value = latest.plus(page)
 			} catch (error: CancellationException) {
 				throw error
 			} catch (error: Exception) {
 				Timber.w(error, "Failed to load more lines")
 			}
+		}
+	}
+
+	/** Loads the tracks after the ones in the list, for the music queue; null when the list is complete. */
+	fun remainingTracks(): (suspend () -> List<BaseItemDto>)? {
+		val level = level ?: return null
+		val current = _state.value as? PsyLibraryState.Ready ?: return null
+		if (!current.hasMore) return null
+		val (sort, filter, order) = Triple(sort, filter, order)
+
+		return {
+			loadPages(startIndex = current.received, limit = MUSIC_QUEUE_LIMIT) { startIndex, limit ->
+				val page = repo.page(level, sort, filter, startIndex, order, limit)
+				LoadedPage(page.lines, page.total)
+			}.filter { it.kind == PsyLineKind.TRACK }.map { it.item }
 		}
 	}
 
@@ -265,11 +293,11 @@ class PsyLibraryViewModel(
 		val current = _state.value as? PsyLibraryState.Ready ?: return false
 		if (index < current.lines.size) return true
 		return try {
-			val page = repo.page(level, sort, filter, current.lines.size, order, pageLimitFor(index - current.lines.size))
+			val page = repo.page(level, sort, filter, current.received, order, pageLimitFor(index - current.lines.size))
 			val latest = _state.value as? PsyLibraryState.Ready ?: return false
-			val lines = appendLines(latest.lines, page.lines)
-			_state.value = latest.copy(lines = lines, total = page.total)
-			index < lines.size
+			val extended = latest.plus(page)
+			_state.value = extended
+			index < extended.lines.size
 		} catch (error: CancellationException) {
 			throw error
 		} catch (error: Exception) {

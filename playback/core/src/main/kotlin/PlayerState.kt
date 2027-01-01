@@ -21,12 +21,16 @@ import kotlin.time.Duration
 interface PlayerState {
 	val volume: PlayerVolumeState
 	val playState: StateFlow<PlayState>
+	val buffering: StateFlow<Boolean>
 	val speed: StateFlow<Float>
 	val videoSize: StateFlow<VideoSize>
 	val playbackOrder: StateFlow<PlaybackOrder>
 	val repeatMode: StateFlow<RepeatMode>
 	val scrubbing: StateFlow<Boolean>
 	val backendEvents: SharedFlow<PlayerBackendEvent>
+
+	/** Emits when playback is asked to start or go on. */
+	val playRequests: SharedFlow<Unit>
 
 	/**
 	 * The position information for the currently playing item or [PositionInfo.EMPTY]. This
@@ -70,6 +74,9 @@ class MutablePlayerState(
 	private val _playState = MutableStateFlow(PlayState.STOPPED)
 	override val playState: StateFlow<PlayState> get() = _playState.asStateFlow()
 
+	private val _buffering = MutableStateFlow(false)
+	override val buffering: StateFlow<Boolean> get() = _buffering.asStateFlow()
+
 	private val _speed = MutableStateFlow(1f)
 	override val speed: StateFlow<Float> get() = _speed.asStateFlow()
 
@@ -88,6 +95,9 @@ class MutablePlayerState(
 	private val _backendEvents = MutableSharedFlow<PlayerBackendEvent>(extraBufferCapacity = Int.MAX_VALUE)
 	override val backendEvents: SharedFlow<PlayerBackendEvent> = _backendEvents.asSharedFlow()
 
+	private val _playRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+	override val playRequests: SharedFlow<Unit> = _playRequests.asSharedFlow()
+
 	override val positionInfo: PositionInfo
 		get() = backendService.backend?.getPositionInfo() ?: PositionInfo.EMPTY
 
@@ -95,16 +105,21 @@ class MutablePlayerState(
 		volume = options.playerVolumeState
 
 		backendService.addListener(object : PlayerBackendEventListener() {
-			override fun onPlayStateChange(state: PlayState, stream: PlayableMediaStream?, position: Duration?) {
+			override fun onPlayStateChange(state: PlayState, buffering: Boolean, stream: PlayableMediaStream?, position: Duration?) {
 				_playState.value = state
+				_buffering.value = buffering
 
-				_backendEvents.tryEmit(PlayerBackendEvent.PlayStateChanged(state, stream, position))
+				_backendEvents.tryEmit(PlayerBackendEvent.PlayStateChanged(state, buffering, stream, position))
 			}
 
 			override fun onVideoSizeChange(width: Int, height: Int) {
 				_videoSize.value = VideoSize(width, height)
 
 				_backendEvents.tryEmit(PlayerBackendEvent.VideoSizeChanged(width, height))
+			}
+
+			override fun onSeek(mediaStream: PlayableMediaStream, position: Duration) {
+				_backendEvents.tryEmit(PlayerBackendEvent.Seeked(mediaStream, position))
 			}
 
 			override fun onMediaStreamEnd(mediaStream: PlayableMediaStream, position: Duration) {
@@ -119,6 +134,7 @@ class MutablePlayerState(
 
 	override fun play() {
 		backendService.backend?.play()
+		_playRequests.tryEmit(Unit)
 	}
 
 	override fun pause() {
@@ -128,6 +144,7 @@ class MutablePlayerState(
 
 	override fun unpause() {
 		backendService.backend?.play()
+		_playRequests.tryEmit(Unit)
 	}
 
 	override fun stop() {
