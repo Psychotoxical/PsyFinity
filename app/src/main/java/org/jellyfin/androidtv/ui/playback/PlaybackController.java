@@ -893,6 +893,10 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         if (!isTranscoding() && mVideoManager.setExoPlayerTrack(index, MediaStreamType.AUDIO, currentMediaSource.getMediaStreams())) {
             mCurrentOptions.setMediaSourceId(currentMediaSource.getId());
             mCurrentOptions.setAudioStreamIndex(index);
+        } else if (isPaused()) {
+            // The new stream starts with this track when playback goes on
+            mCurrentOptions.setAudioStreamIndex(index);
+            refreshStream();
         } else {
             startSpinner();
             mCurrentOptions.setMediaSourceId(currentMediaSource.getId());
@@ -959,6 +963,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         }
     }
 
+    /** Loads the stream again with the current options; a paused video stays paused and does so when playback goes on. */
     public void refreshStream() {
         if (isPaused()) {
             restartOnResume = true;

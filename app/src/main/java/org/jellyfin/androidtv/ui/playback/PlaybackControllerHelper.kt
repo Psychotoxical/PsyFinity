@@ -81,6 +81,7 @@ fun PlaybackController.setSubtitleIndex(index: Int, force: Boolean = false) {
 		mCurrentOptions.subtitleStreamIndex = -1
 
 		if (burningSubs) {
+			if (isPaused) return refreshStream()
 			Timber.i("Disabling subtitle baking")
 
 			stop()
@@ -90,6 +91,10 @@ fun PlaybackController.setSubtitleIndex(index: Int, force: Boolean = false) {
 			disableDefaultSubtitles()
 		}
 	} else if (burningSubs) {
+		if (isPaused) {
+			mCurrentOptions.subtitleStreamIndex = index
+			return refreshStream()
+		}
 		Timber.i("Restarting playback to disable subtitle baking")
 
 		// If we're currently burning subs and want to switch streams we need some special behavior
@@ -108,6 +113,10 @@ fun PlaybackController.setSubtitleIndex(index: Int, force: Boolean = false) {
 
 		when {
 			stream.deliveryMethod == SubtitleDeliveryMethod.ENCODE || shouldBurnInSubtitles(currentStreamInfo.playMethod) -> {
+				if (isPaused) {
+					mCurrentOptions.subtitleStreamIndex = index
+					return refreshStream()
+				}
 				Timber.i("Restarting playback for subtitle baking")
 
 				stop()
