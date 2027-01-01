@@ -13,10 +13,12 @@ import org.jellyfin.playback.core.timedevent.TimedEvent
 import org.jellyfin.playback.core.timedevent.timedEvents
 import org.jellyfin.playback.jellyfin.queue.baseItem
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.extensions.mediaSegmentsApi
 import org.jellyfin.sdk.model.api.MediaSegmentDto
 import org.jellyfin.sdk.model.api.MediaSegmentType
 import org.jellyfin.sdk.model.extensions.ticks
+import timber.log.Timber
 
 class MediaSegmentService(
 	private val api: ApiClient,
@@ -35,7 +37,7 @@ class MediaSegmentService(
 			.launchIn(coroutineScope)
 	}
 
-	private suspend fun fetchMediaSegments(entry: QueueEntry) {
+	internal suspend fun fetchMediaSegments(entry: QueueEntry) {
 		// Already has media segments!
 		if (entry.mediaSegments != null) return
 
@@ -43,8 +45,11 @@ class MediaSegmentService(
 		val baseItem = entry.baseItem ?: return
 
 		// Get via API
-		val mediaSegments by api.mediaSegmentsApi.getItemSegments(baseItem.id)
-		entry.mediaSegments = mediaSegments.items
+		try {
+			entry.mediaSegments = api.mediaSegmentsApi.getItemSegments(baseItem.id).content.items
+		} catch (error: ApiClientException) {
+			Timber.w(error, "Unable to load the media segments")
+		}
 	}
 
 	private fun createTimedEvents(entry: QueueEntry) {

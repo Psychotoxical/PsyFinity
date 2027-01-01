@@ -20,31 +20,31 @@ fun FragmentActivity.playFirstUnwatchedItem(parentId: UUID) {
 	val api by inject<ApiClient>()
 	val playbackHelper by inject<PlaybackHelper>()
 
-	lifecycleScope.launch(Dispatchers.IO) {
-		runCatching {
-			api.itemsApi.getItems(
-				parentId = parentId,
-				recursive = true,
-				isMissing = false,
-				sortBy = setOf(ItemSortBy.SORT_NAME),
-				sortOrder = setOf(SortOrder.ASCENDING),
-				limit = 1,
-				excludeItemTypes = setOf(),
-				filters = setOf(ItemFilter.IS_UNPLAYED),
-			)
+	lifecycleScope.launch {
+		runCatchingRequest {
+			withContext(Dispatchers.IO) {
+				api.itemsApi.getItems(
+					parentId = parentId,
+					recursive = true,
+					isMissing = false,
+					sortBy = setOf(ItemSortBy.SORT_NAME),
+					sortOrder = setOf(SortOrder.ASCENDING),
+					limit = 1,
+					excludeItemTypes = setOf(),
+					filters = setOf(ItemFilter.IS_UNPLAYED),
+				)
+			}
 		}.fold(
 			onSuccess = { response ->
 				val item = response.content.items?.firstOrNull()
-				withContext(Dispatchers.Main) {
-					if (item == null) {
-						Toast.makeText(
-							this@playFirstUnwatchedItem,
-							R.string.msg_no_items,
-							Toast.LENGTH_LONG
-						).show()
-					} else {
-						playbackHelper.retrieveAndPlay(item.id, false, this@playFirstUnwatchedItem)
-					}
+				if (item == null) {
+					Toast.makeText(
+						this@playFirstUnwatchedItem,
+						R.string.msg_no_items,
+						Toast.LENGTH_LONG
+					).show()
+				} else {
+					playbackHelper.retrieveAndPlay(item.id, false, this@playFirstUnwatchedItem)
 				}
 			},
 			onFailure = { error ->

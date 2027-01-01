@@ -4,6 +4,15 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+### Fixed
+
+- Player: films whose subtitle tracks are not numbered in order could crash the app when they started.
+- Player: a lost connection while jumping, changing the episode or loading intro markers no longer closes the app.
+- Player: a film sent from another device while one is already playing now starts instead of closing the player.
+- Playback started from another device: a list begins with the chosen title and its resume point. Titles that are gone show a message.
+- Music keeps playing when its lyrics cannot be loaded.
+- Adding a server works even if the look of its login screen cannot be loaded.
+
 ## [1.0.8] - 2027-01-01
 
 ### Added

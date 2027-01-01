@@ -8,7 +8,9 @@ import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.core.queue.queue
 import org.jellyfin.playback.jellyfin.queue.baseItem
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.extensions.lyricsApi
+import timber.log.Timber
 
 class LyricsPlayerService(
 	private val api: ApiClient,
@@ -21,7 +23,7 @@ class LyricsPlayerService(
 			.launchIn(coroutineScope)
 	}
 
-	private suspend fun fetchLyrics(entry: QueueEntry) {
+	internal suspend fun fetchLyrics(entry: QueueEntry) {
 		// Already has lyrics!
 		if (entry.lyrics != null) return
 
@@ -30,7 +32,10 @@ class LyricsPlayerService(
 		if (baseItem.hasLyrics != true) return
 
 		// Get via API
-		val lyrics by api.lyricsApi.getLyrics(baseItem.id)
-		entry.lyrics = lyrics
+		try {
+			entry.lyrics = api.lyricsApi.getLyrics(baseItem.id).content
+		} catch (error: ApiClientException) {
+			Timber.w(error, "Unable to load the lyrics")
+		}
 	}
 }

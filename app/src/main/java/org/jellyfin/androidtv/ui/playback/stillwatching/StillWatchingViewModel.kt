@@ -13,11 +13,13 @@ import org.jellyfin.androidtv.preference.constant.NextUpBehavior
 import org.jellyfin.androidtv.ui.InteractionTrackerViewModel
 import org.jellyfin.androidtv.util.apiclient.itemImages
 import org.jellyfin.androidtv.util.apiclient.parentImages
+import org.jellyfin.androidtv.util.runCatchingRequest
 import org.jellyfin.androidtv.util.sdk.getDisplayName
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.model.UUID
 import org.jellyfin.sdk.model.api.ImageType
+import timber.log.Timber
 
 class StillWatchingViewModel(
 	private val context: Context,
@@ -35,7 +37,12 @@ class StillWatchingViewModel(
 			_item.value = null
 			_state.value = StillWatchingState.NO_DATA
 		} else {
-			_item.value = loadItemData(id)
+			runCatchingRequest { loadItemData(id) }
+				.onSuccess { _item.value = it }
+				.onFailure { error ->
+					Timber.w(error, "Unable to load the next item")
+					_state.value = StillWatchingState.NO_DATA
+				}
 		}
 	}
 

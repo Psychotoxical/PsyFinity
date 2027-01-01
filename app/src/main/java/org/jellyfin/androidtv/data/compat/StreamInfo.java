@@ -71,9 +71,18 @@ public class StreamInfo {
     }
 
     public final org.jellyfin.sdk.model.api.SubtitleDeliveryMethod getSubtitleDeliveryMethod() {
+        if (MediaSource == null || MediaSource.getMediaStreams() == null) return SubtitleDeliveryMethod.DROP;
         Integer subtitleStreamIndex = MediaSource.getDefaultSubtitleStreamIndex();
-        if (subtitleStreamIndex == null || subtitleStreamIndex == -1) return SubtitleDeliveryMethod.DROP;
-        return MediaSource.getMediaStreams().get(subtitleStreamIndex).getDeliveryMethod();
+        if (subtitleStreamIndex == null || subtitleStreamIndex < 0) return SubtitleDeliveryMethod.DROP;
+
+        // The index is the number of the stream, which is not always its position in the list
+        for (MediaStream stream : MediaSource.getMediaStreams()) {
+            if (stream.getType() == MediaStreamType.SUBTITLE && stream.getIndex() == subtitleStreamIndex) {
+                SubtitleDeliveryMethod deliveryMethod = stream.getDeliveryMethod();
+                return deliveryMethod != null ? deliveryMethod : SubtitleDeliveryMethod.DROP;
+            }
+        }
+        return SubtitleDeliveryMethod.DROP;
     }
 
     private String PlaySessionId;

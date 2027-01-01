@@ -539,17 +539,9 @@ public class PlaybackController implements PlaybackControllerNotifiable {
             internalOptions.setSubtitleStreamIndex(forcedSubtitleIndex);
         }
         MediaSourceInfo currentMediaSource = getCurrentMediaSource();
-        boolean audioChosenByLanguage = false;
-        if (forcedAudioLanguage != null) {
-            // find the first audio stream with the requested language
-            for (MediaStream stream : currentMediaSource.getMediaStreams()) {
-                if (stream.getType() == MediaStreamType.AUDIO && forcedAudioLanguage.equals(stream.getLanguage())) {
-                    internalOptions.setAudioStreamIndex(stream.getIndex());
-                    audioChosenByLanguage = true;
-                    break;
-                }
-            }
-        }
+        Integer audioIndexByLanguage = org.jellyfin.androidtv.psy.player.PsyAudioChoiceKt.audioIndexForLanguage(currentMediaSource, forcedAudioLanguage);
+        boolean audioChosenByLanguage = audioIndexByLanguage != null;
+        if (audioChosenByLanguage) internalOptions.setAudioStreamIndex(audioIndexByLanguage);
         if (!isLiveTv && currentMediaSource != null) {
             internalOptions.setMediaSourceId(currentMediaSource.getId());
         }
@@ -728,7 +720,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                         }
                     }
                 }, videoStartDelay);
-            } else {
+            } else if (mVideoManager != null) {
                 mVideoManager.start();
             }
 

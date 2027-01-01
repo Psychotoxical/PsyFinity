@@ -42,6 +42,12 @@ fun preferredAudioIndex(tracks: List<PsyAudioCandidate>, defaultIndex: Int?, pas
 		?.first?.index
 }
 
+/** The first audio track in [language], or null when there is none or the streams are not known yet. */
+fun audioIndexForLanguage(source: MediaSourceInfo?, language: String?): Int? {
+	if (language == null) return null
+	return source?.mediaStreams?.firstOrNull { it.type == MediaStreamType.AUDIO && it.language == language }?.index
+}
+
 /** [preferredAudioIndex] for a media source on the output audio goes to right now; [startIndex] is the track that would play. */
 fun preferredAudioIndex(context: Context, source: MediaSourceInfo?, startIndex: Int?): Int? {
 	val tracks = source?.mediaStreams.orEmpty()
