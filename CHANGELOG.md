@@ -43,6 +43,10 @@ Every version has its own section. The section of a version becomes the text of 
 - The log of the device no longer contains addresses, keys, user names, search terms or titles.
 - Other apps on the device can no longer search the library or load images from any address through PsyFinity. The search of the TV still works.
 - PsyFinity no longer asks for the microphone, which it did not use.
+- Wishes: lists with more than 100 wishes are complete, and a wish whose details cannot be loaded stays in the list.
+- Wishes: picking 4K shows which seasons are there or wished in 4K. The wish can only be sent once the quality choices have loaded.
+- Wishes: changing the area clears the old list at once, so its titles can no longer be pressed by mistake.
+- Wishes: "Wish again" looks in Jellyfin once more before it deletes anything in Seerr, and says that the wishes of others are deleted too.
 
 ## [1.0.8] - 2027-01-01
 
