@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.playback.core.backend.PlayerBackendEvent
@@ -28,6 +30,8 @@ class QueueService internal constructor() : PlayerService(), Queue {
 	private var currentSupplierEntryIndex = 0
 	private val fetchedEntries: MutableList<QueueEntry> = mutableListOf()
 	private var removedEntries = 0
+	private var startIndex = 0
+	private val fetchMutex = Mutex()
 
 	private var defaultOrderIndexProvider = DefaultOrderIndexProvider()
 	private var orderIndexProvider: OrderIndexProvider = defaultOrderIndexProvider
@@ -76,14 +80,16 @@ class QueueService internal constructor() : PlayerService(), Queue {
 
 	// Entry management
 
-	override fun addSupplier(supplier: QueueSupplier) {
+	override fun addSupplier(supplier: QueueSupplier, startIndex: Int) {
 		// The queue has been played to its end: start with the new entries instead of playing the old ones again
 		if (_entryIndex.value == Queue.INDEX_NONE && currentQueueIndicesPlayed.isNotEmpty()) clear()
 
+		// A second supplier can arrive before the first entry is fetched and must not change where the queue starts
+		if (suppliers.isEmpty()) this.startIndex = startIndex
 		suppliers.add(supplier)
 
 		if (_entryIndex.value == Queue.INDEX_NONE) {
-			coroutineScope.launch { setIndex(0) }
+			coroutineScope.launch { setIndex(this@QueueService.startIndex) }
 		}
 	}
 
@@ -91,7 +97,8 @@ class QueueService internal constructor() : PlayerService(), Queue {
 		return suppliers.toList()
 	}
 
-	private suspend fun getOrSupplyEntry(index: Int): QueueEntry? {
+	/** One at a time: two fetches side by side would add the same entries twice. */
+	private suspend fun getOrSupplyEntry(index: Int): QueueEntry? = fetchMutex.withLock {
 		// Fetch additional entries from suppliers until we reach the desired index
 		var entriesChanged = false
 		while (index >= fetchedEntries.size) {
@@ -115,7 +122,7 @@ class QueueService internal constructor() : PlayerService(), Queue {
 		if (entriesChanged) _entries.value = fetchedEntries.toList()
 
 		// Return entry or null if not found
-		return if (index >= 0 && index < fetchedEntries.size) fetchedEntries[index]
+		if (index >= 0 && index < fetchedEntries.size) fetchedEntries[index]
 		else null
 	}
 
@@ -156,6 +163,7 @@ class QueueService internal constructor() : PlayerService(), Queue {
 		_entryIndex.value = Queue.INDEX_NONE
 		currentQueueIndicesPlayed.clear()
 		removedEntries = 0
+		startIndex = 0
 		orderIndexProvider.reset()
 	}
 
@@ -179,7 +187,12 @@ class QueueService internal constructor() : PlayerService(), Queue {
 
 	// Jumping
 
-	override suspend fun previous(): QueueEntry? = currentQueueIndicesPlayed.removeLastOrNull()?.let {
+	/** The entry played before, or the one in front of the current entry when the queue started in the middle. */
+	private fun getPreviousIndex(): Int? = currentQueueIndicesPlayed.lastOrNull()
+		?: (_entryIndex.value - 1).takeIf { it >= 0 && state.playbackOrder.value == PlaybackOrder.DEFAULT }
+
+	override suspend fun previous(): QueueEntry? = getPreviousIndex()?.let {
+		currentQueueIndicesPlayed.removeLastOrNull()
 		setIndex(it)
 	}
 
@@ -217,7 +230,7 @@ class QueueService internal constructor() : PlayerService(), Queue {
 
 	// Peeking
 
-	override suspend fun peekPrevious(): QueueEntry? = currentQueueIndicesPlayed.lastOrNull()?.let {
+	override suspend fun peekPrevious(): QueueEntry? = getPreviousIndex()?.let {
 		getOrSupplyEntry(it)
 	}
 

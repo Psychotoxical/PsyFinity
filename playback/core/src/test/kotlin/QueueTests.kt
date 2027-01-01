@@ -5,6 +5,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -13,6 +14,8 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.jellyfin.playback.core.model.PlaybackOrder
 import org.jellyfin.playback.core.model.RepeatMode
+import org.jellyfin.playback.core.queue.QueueEntry
+import org.jellyfin.playback.core.queue.supplier.QueueSupplier
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -74,5 +77,59 @@ class QueueTests : FunSpec({
 
 		playback.manager.state.setRepeatMode(RepeatMode.NONE)
 		playback.queue.peekNext(5) shouldContainExactly titles.drop(1)
+	}
+
+	test("a queue that starts in the middle keeps the titles in front and goes back to them") {
+		val playback = TestPlayback()
+		val album = entries(12)
+		playback.queue.addSupplier(ListSupplier(album), 4)
+		eventually(2.seconds) { playback.queue.entry.value shouldBe album[4] }
+
+		playback.queue.estimatedSize shouldBe 12
+		playback.queue.entryIndex.value shouldBe 4
+		playback.queue.next() shouldBe album[5]
+		playback.queue.previous() shouldBe album[4]
+		playback.queue.peekPrevious() shouldBe album[3]
+		playback.queue.previous() shouldBe album[3]
+		playback.queue.next() shouldBe album[4]
+
+		playback.queue.setIndex(0)
+		playback.queue.clear()
+		playback.queue.addSupplier(ListSupplier(album), 1)
+		eventually(2.seconds) { playback.queue.entry.value shouldBe album[1] }
+		playback.queue.previous() shouldBe album[0]
+		playback.queue.previous() shouldBe null
+		playback.queue.entry.value shouldBe album[0]
+	}
+
+	test("titles added while the first one is still being fetched do not change where the queue starts") {
+		val playback = TestPlayback()
+		val album = entries(5)
+		val fetched = CompletableDeferred<Unit>()
+		val slow = object : QueueSupplier {
+			override val size = album.size
+			override suspend fun getItem(index: Int): QueueEntry? {
+				fetched.await()
+				return album.getOrNull(index)
+			}
+		}
+		playback.queue.addSupplier(slow, 3)
+		playback.queue.addSupplier(ListSupplier(entries(5)))
+		fetched.complete(Unit)
+		eventually(2.seconds) { playback.queue.entry.value shouldBe album[3] }
+		delay(200.milliseconds)
+		playback.queue.entryIndex.value shouldBe 3
+	}
+
+	test("shuffling an album started in the middle plays the titles in front as well") {
+		val playback = TestPlayback()
+		val album = entries(8)
+		playback.queue.addSupplier(ListSupplier(album), 4)
+		eventually(2.seconds) { playback.queue.entry.value shouldBe album[4] }
+		delay(200.milliseconds)
+		playback.manager.state.setPlaybackOrder(PlaybackOrder.SHUFFLE)
+		delay(200.milliseconds)
+		playback.queue.peekNext(20) shouldContainExactlyInAnyOrder album - album[4]
+		playback.queue.peekPrevious() shouldBe null
 	}
 })
