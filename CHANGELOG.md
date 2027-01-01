@@ -4,6 +4,8 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+## [1.0.8] - 2027-01-01
+
 ### Added
 
 - Player: Up and Down jump to the next or previous chapter while the bar is hidden. The chapters are marked on the seek bar.
