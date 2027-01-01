@@ -39,6 +39,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.focus.focusProperties
@@ -227,7 +228,7 @@ fun PsyHomeScreen(viewModel: PsyHomeViewModel) {
 			) {
 				PsyWordmark(modifier = Modifier.padding(start = 22.dp, bottom = 12.dp), height = 37)
 				Row(
-					modifier = Modifier.padding(start = 22.dp, bottom = 16.dp),
+					modifier = Modifier.keepFocusFrom(FocusDirection.Up).padding(start = 22.dp, bottom = 16.dp),
 					horizontalArrangement = Arrangement.spacedBy(9.dp),
 				) {
 					val onTileFocus: (Int) -> Unit = { viewModel.focus = PsyHomeFocus.Tile(it) }
@@ -235,52 +236,53 @@ fun PsyHomeScreen(viewModel: PsyHomeViewModel) {
 					PsyIconTile(PsyIcons.settings, tr("Einstellungen", "Settings"), tileFocus[1], { onTileFocus(1) }) { settingsViewModel.show() }
 					PsyIconTile(PsyIcons.search, tr("Suche", "Search"), tileFocus[2], { onTileFocus(2) }) { navigationRepository.navigate(Destinations.psySearch()) }
 				}
-				menu.forEachIndexed { index, entry ->
-					PsyMenuItem(
-						entry = entry,
-						selected = index == menuIndex,
-						modifier = Modifier
-							.then(if (index == menuIndex) Modifier.focusRequester(menuFocus) else Modifier)
-							.focusProperties {
-								right = when (rightTarget) {
-									PsyHomeTarget.CONTINUE -> continueFocus
-									PsyHomeTarget.LATEST -> latestFocus
-									PsyHomeTarget.NONE -> FocusRequester.Cancel
-								}
+				PsyMenuScroll(modifier = Modifier.weight(1f)) {
+					menu.forEachIndexed { index, entry ->
+						PsyMenuItem(
+							entry = entry,
+							selected = index == menuIndex,
+							modifier = Modifier
+								.then(if (index == menuIndex) Modifier.focusRequester(menuFocus) else Modifier)
+								.focusProperties {
+									right = when (rightTarget) {
+										PsyHomeTarget.CONTINUE -> continueFocus
+										PsyHomeTarget.LATEST -> latestFocus
+										PsyHomeTarget.NONE -> FocusRequester.Cancel
+									}
+								},
+							onFocus = {
+								selectedMenu = index
+								viewModel.focus = PsyHomeFocus.Menu(index)
 							},
-						onFocus = {
-							selectedMenu = index
-							viewModel.focus = PsyHomeFocus.Menu(index)
-						},
-						onClick = {
-							navigationRepository.navigate(Destinations.psyLibrary(menuDestinationLevel(entry), entry.label))
-						},
-					)
-				}
-				if (wishesShown && menu.isNotEmpty()) {
-					PsyMenuLine(
-						icon = PsyIcons.heart,
-						label = tr("Wünsche", "Wishes"),
-						summary = null,
-						news = wishNews.any,
-						selected = false,
-						modifier = Modifier
-							.focusRequester(wishesFocus)
-							.focusProperties {
-								right = when (rightTarget) {
-									PsyHomeTarget.CONTINUE -> continueFocus
-									PsyHomeTarget.LATEST -> latestFocus
-									PsyHomeTarget.NONE -> FocusRequester.Cancel
-								}
+							onClick = {
+								navigationRepository.navigate(Destinations.psyLibrary(menuDestinationLevel(entry), entry.label))
 							},
-						onFocus = { viewModel.focus = PsyHomeFocus.Wishes },
-						onClick = { navigationRepository.navigate(Destinations.psyWishes()) },
-					)
+						)
+					}
+					if (wishesShown && menu.isNotEmpty()) {
+						PsyMenuLine(
+							icon = PsyIcons.heart,
+							label = tr("Wünsche", "Wishes"),
+							summary = null,
+							news = wishNews.any,
+							selected = false,
+							modifier = Modifier
+								.focusRequester(wishesFocus)
+								.focusProperties {
+									right = when (rightTarget) {
+										PsyHomeTarget.CONTINUE -> continueFocus
+										PsyHomeTarget.LATEST -> latestFocus
+										PsyHomeTarget.NONE -> FocusRequester.Cancel
+									}
+								},
+							onFocus = { viewModel.focus = PsyHomeFocus.Wishes },
+							onClick = { navigationRepository.navigate(Destinations.psyWishes()) },
+						)
+					}
 				}
 				// Music keeps playing after leaving the album: pause and stop from here (design 27).
-				Spacer(Modifier.weight(1f))
 				PsyMiniPlayer(
-					modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 14.dp),
+					modifier = Modifier.keepFocusFrom(FocusDirection.Down).padding(start = 10.dp, end = 10.dp, bottom = 14.dp),
 					onStopped = { runCatching { menuFocus.requestFocus() } },
 				)
 			}
@@ -442,7 +444,7 @@ private fun PsyMenuLine(
 	Row(
 		modifier = modifier
 			.fillMaxWidth()
-			.height(48.dp)
+			.height(PSY_MENU_LINE_HEIGHT)
 			.background(if (focused) PsyColors.mauve else PsyColors.crust.copy(alpha = 0f))
 			.clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
 			.padding(horizontal = 22.dp),
