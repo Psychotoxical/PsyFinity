@@ -63,6 +63,7 @@ Every version has its own section. The section of a version becomes the text of 
 - The position of the music keeps up while paused and while loading, and the screensaver timer survives closing a page.
 - Removed settings pages no menu led to and other unused code.
 - Music: an album or list started in the middle is queued as a whole. Playback begins with the chosen title, "Previous" goes back to the ones before it and shuffle includes them.
+- "Always ask for credentials" can only be turned off with the password of the signed-in account.
 
 ## [1.0.8] - 2027-01-01
 
