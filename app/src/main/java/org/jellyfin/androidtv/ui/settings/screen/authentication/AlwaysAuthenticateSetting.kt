@@ -32,12 +32,29 @@ import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.koin.compose.koinInject
 
-/** Switches on right away; switching off asks for the password below the entry first. */
+/** Switches on right away; switching off takes an administrator, whose password is asked for below the entry. */
 @Composable
 fun AlwaysAuthenticateSetting(authenticationPreferences: AuthenticationPreferences) {
 	var enabled by rememberPreference(authenticationPreferences, AuthenticationPreferences.alwaysAuthenticate)
 	var asking by remember { mutableStateOf(false) }
 	val switchFocus = remember { FocusRequester() }
+	val credentialPrompt = koinInject<CredentialPromptRepository>()
+	val scope = rememberCoroutineScope()
+	var refusal by remember { mutableStateOf<String?>(null) }
+	var rightsCheck by remember { mutableStateOf<Job?>(null) }
+
+	// Without the rights nobody has to type a password first
+	fun askForPassword() {
+		if (rightsCheck?.isActive == true) return
+		refusal = null
+		rightsCheck = scope.launch {
+			when (credentialPrompt.isAdministrator()) {
+				true -> asking = true
+				false -> refusal = notAdministrator()
+				null -> refusal = tr("Nicht abgeschaltet, der Server antwortet nicht.", "Not turned off, the server does not answer.")
+			}
+		}
+	}
 
 	// The form takes the focus with it when it goes
 	fun closeForm() {
@@ -49,14 +66,21 @@ fun AlwaysAuthenticateSetting(authenticationPreferences: AuthenticationPreferenc
 		ListButton(
 			headingContent = { Text(stringResource(R.string.always_authenticate)) },
 			trailingContent = { Checkbox(checked = enabled) },
-			captionContent = { Text(stringResource(R.string.always_authenticate_description)) },
-			onClick = { if (enabled) asking = !asking else enabled = true },
+			captionContent = { Text(refusal ?: stringResource(R.string.always_authenticate_description)) },
+			onClick = {
+				when {
+					!enabled -> enabled = true
+					asking -> asking = false
+					else -> askForPassword()
+				}
+			},
 			modifier = Modifier
 				.focusRequester(switchFocus)
 				.focusKey("always_authenticate")
 		)
 
 		if (asking) TurnOffForm(
+			credentialPrompt = credentialPrompt,
 			onTurnedOff = {
 				enabled = false
 				closeForm()
@@ -66,9 +90,10 @@ fun AlwaysAuthenticateSetting(authenticationPreferences: AuthenticationPreferenc
 	}
 }
 
+private fun notAdministrator() = tr("Abschalten kann das nur ein Administrator-Konto.", "Only an administrator account can turn this off.")
+
 @Composable
-private fun TurnOffForm(onTurnedOff: () -> Unit, onCancel: () -> Unit) {
-	val credentialPrompt = koinInject<CredentialPromptRepository>()
+private fun TurnOffForm(credentialPrompt: CredentialPromptRepository, onTurnedOff: () -> Unit, onCancel: () -> Unit) {
 	val scope = rememberCoroutineScope()
 	val submitFocus = remember { FocusRequester() }
 	var password by remember { mutableStateOf("") }
@@ -85,8 +110,11 @@ private fun TurnOffForm(onTurnedOff: () -> Unit, onCancel: () -> Unit) {
 			val result = credentialPrompt.turnOff(password)
 			if (result == PasswordCheck.CONFIRMED) return@launch onTurnedOff()
 			failed = true
-			status = if (result == PasswordCheck.REJECTED) tr("Falsches Passwort", "Wrong password")
-			else tr("Nicht abgeschaltet, das Passwort ließ sich nicht prüfen.", "Not turned off, the password could not be checked.")
+			status = when (result) {
+				PasswordCheck.REJECTED -> tr("Falsches Passwort", "Wrong password")
+				PasswordCheck.NOT_ADMINISTRATOR -> notAdministrator()
+				else -> tr("Nicht abgeschaltet, das Passwort ließ sich nicht prüfen.", "Not turned off, the password could not be checked.")
+			}
 		}
 	}
 
