@@ -17,6 +17,7 @@ import org.jellyfin.androidtv.data.compat.PlaybackException;
 import org.jellyfin.androidtv.data.compat.StreamInfo;
 import org.jellyfin.androidtv.data.compat.VideoOptions;
 import org.jellyfin.androidtv.data.model.DataRefreshService;
+import org.jellyfin.androidtv.psy.player.PsySeekQueue;
 import org.jellyfin.androidtv.preference.UserPreferences;
 import org.jellyfin.androidtv.preference.UserSettingPreferences;
 import org.jellyfin.androidtv.preference.constant.NextUpBehavior;
@@ -113,6 +114,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     // tmp position used when seeking
     private long mSeekPosition = -1;
     private boolean wasSeeking = false;
+    private final PsySeekQueue seekQueue = new PsySeekQueue();
     private boolean finishedInitialSeek = false;
 
     private LocalDateTime mCurrentProgramEnd = null;
@@ -952,6 +954,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         mSeekPosition = -1;
         finishedInitialSeek = false;
         wasSeeking = false;
+        seekQueue.reset();
         burningSubs = false;
         mCurrentStreamInfo = null;
     }
@@ -1008,14 +1011,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
             return;
         }
 
-        if (wasSeeking) {
-            Timber.d("Previous seek has not finished - cancelling seek from %s to %d", mCurrentPosition, pos);
-            if (isPaused()) {
-                refreshCurrentPosition();
-                play(mCurrentPosition);
-            }
-            return;
-        }
+        // A seek that is still loading is replaced by this one.
         wasSeeking = true;
 
         // Stop playback when the requested seek position is at the end of the video
@@ -1040,6 +1036,11 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         // rebuild the stream
         // if an older device uses exoplayer to play a transcoded stream but falls back to the generic http stream instead of hls, rebuild the stream
         if (!mVideoManager.isSeekable()) {
+            mCurrentPosition = pos;
+            if (!seekQueue.start(pos)) {
+                Timber.d("Seek method - stream is being rebuilt, %d follows", pos);
+                return;
+            }
             Timber.d("Seek method - rebuilding the stream");
             //mkv transcodes require re-start of stream for seek
             mVideoManager.stopPlayback();
@@ -1053,6 +1054,12 @@ public class PlaybackController implements PlaybackControllerNotifiable {
 
                     updateBurningSubs(response);
 
+                    long queuedPosition = seekQueue.finish();
+                    if (queuedPosition >= 0) {
+                        seek(queuedPosition);
+                        return;
+                    }
+
                     if (mVideoManager != null) {
                         mVideoManager.setMediaStreamInfo(api.getValue(), response);
                         mVideoManager.start();
@@ -1065,6 +1072,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                     if (mFragment != null)
                         Utils.showToast(mFragment.getContext(), R.string.msg_video_playback_error);
                     Timber.e(exception, "Error trying to seek transcoded stream");
+                    seekQueue.reset();
                     // call stop so playback can be retried by the user
                     stop();
                 }
@@ -1081,6 +1089,8 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                     Utils.showToast(mFragment.getContext(), mFragment.getString(R.string.seek_error));
                 pause();
             } else {
+                // The progress loop rests while the player loads, so the bar and the report need the new position now.
+                mCurrentPosition = pos;
                 mVideoManager.play();
                 mPlaybackState = PlaybackState.PLAYING;
                 if (mFragment != null) mFragment.setFadingEnabled(true);

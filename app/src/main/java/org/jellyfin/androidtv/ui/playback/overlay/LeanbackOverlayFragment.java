@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.ui.playback.overlay;
 import static org.koin.java.KoinJavaComponent.inject;
 
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.view.View;
 
 import androidx.annotation.NonNull;
@@ -23,6 +24,7 @@ import timber.log.Timber;
 public class LeanbackOverlayFragment extends PlaybackSupportFragment {
     private CustomPlaybackTransportControlGlue playerGlue;
     private VideoPlayerAdapter playerAdapter;
+    private PsySeekKeys seekKeys;
     private boolean shouldShowOverlay = true;
     private Lazy<PlaybackControllerContainer> playbackControllerContainer = inject(PlaybackControllerContainer.class);
     private final Lazy<UserSettingPreferences> userSettingPreferences = inject(UserSettingPreferences.class);
@@ -45,6 +47,12 @@ public class LeanbackOverlayFragment extends PlaybackSupportFragment {
         playerAdapter = new VideoPlayerAdapter(playbackController, this);
         playerGlue = new CustomPlaybackTransportControlGlue(getContext(), playerAdapter, playbackController);
         playerGlue.setHost(new CustomPlaybackFragmentGlueHost(this));
+        seekKeys = new PsySeekKeys(
+                playerAdapter,
+                playerGlue,
+                userSettingPreferences.getValue().get(UserSettingPreferences.Companion.getSkipForwardLength()),
+                userSettingPreferences.getValue().get(UserSettingPreferences.Companion.getSkipBackLength())
+        );
     }
 
     @Override
@@ -87,6 +95,10 @@ public class LeanbackOverlayFragment extends PlaybackSupportFragment {
         this.shouldShowOverlay = shouldShowOverlay;
     }
 
+    public boolean handleSeekKey(int keyCode, KeyEvent event, boolean barVisible) {
+        return seekKeys != null && seekKeys.onKey(keyCode, event, barVisible);
+    }
+
     public void hideOverlay() {
         hideControlsOverlay(true);
     }
@@ -103,7 +115,10 @@ public class LeanbackOverlayFragment extends PlaybackSupportFragment {
         playerGlue.setSeekEnabled(playerAdapter.canSeek());
 
         long skipForwardLength = userSettingPreferences.getValue().get(UserSettingPreferences.Companion.getSkipForwardLength()).longValue();
-        playerGlue.setSeekProvider(playerAdapter.canSeek() ? new CustomSeekProvider(playerAdapter, imageLoader.getValue(), api.getValue(), requireContext(), skipForwardLength) : null);
+        CustomSeekProvider seekProvider = playerAdapter.canSeek() ? new CustomSeekProvider(playerAdapter, imageLoader.getValue(), api.getValue(), requireContext(), skipForwardLength) : null;
+        playerGlue.setSeekProvider(seekProvider);
+        seekKeys.cancel();
+        playerGlue.setSeekPreviewProvider(seekProvider);
         recordingStateChanged();
         playerAdapter.updateDuration();
     }
@@ -115,6 +130,7 @@ public class LeanbackOverlayFragment extends PlaybackSupportFragment {
     @Override
     public void onPause() {
         super.onPause();
+        if (seekKeys != null) seekKeys.cancel();
         if (playerAdapter != null) {
             playerAdapter.getMasterOverlayFragment().onPause();
         }

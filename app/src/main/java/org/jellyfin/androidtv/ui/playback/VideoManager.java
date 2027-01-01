@@ -377,6 +377,7 @@ public class VideoManager {
 
         Timber.i("Exo length in seek is: %d", getDuration());
         mExoPlayer.seekTo(pos);
+        lastExoPlayerPosition = pos;
         return pos;
     }
 

@@ -4,6 +4,19 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+### Added
+
+- Player: Up and Down jump to the next or previous chapter while the bar is hidden. The chapters are marked on the seek bar.
+
+### Changed
+
+- Player: a short press on Left or Right jumps right away, without OK; several presses add up.
+- Player: holding Left or Right searches slowly at first and faster the longer it is held. Releasing jumps there, Back cancels.
+
+### Fixed
+
+- Player: a jump made while the previous one was still loading was lost.
+
 ## [1.0.7] - 2026-12-28
 
 ### Added
