@@ -128,11 +128,25 @@ class AuthenticationStore(context: Context) {
 
 	fun getUser(serverId: UUID, userId: UUID) = getUsers(serverId)?.get(userId)
 
+	@Synchronized
 	fun putServer(id: UUID, server: AuthenticationStoreServer): Boolean {
 		store[id] = server
 		return save()
 	}
 
+	/**
+	 * Changes the stored server as it is now, so users signed out or removed in the meantime stay that way.
+	 * Returns null when the server is no longer stored.
+	 */
+	@Synchronized
+	fun updateServer(id: UUID, change: (AuthenticationStoreServer) -> AuthenticationStoreServer): AuthenticationStoreServer? {
+		val server = store[id]?.let(change) ?: return null
+		store[id] = server
+		save()
+		return server
+	}
+
+	@Synchronized
 	fun putUser(server: UUID, userId: UUID, userInfo: AuthenticationStoreUser): Boolean {
 		val serverInfo = store[server] ?: return false
 
@@ -144,11 +158,13 @@ class AuthenticationStore(context: Context) {
 	/**
 	 * Removes the server and stored users from the credential store.
 	 */
+	@Synchronized
 	fun removeServer(server: UUID): Boolean {
 		store -= server
 		return save()
 	}
 
+	@Synchronized
 	fun removeUser(server: UUID, user: UUID): Boolean {
 		val serverInfo = store[server] ?: return false
 

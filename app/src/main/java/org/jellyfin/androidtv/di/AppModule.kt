@@ -12,8 +12,10 @@ import coil3.svg.SvgDecoder
 import coil3.util.Logger
 import org.jellyfin.androidtv.BuildConfig
 import org.jellyfin.androidtv.auth.repository.ServerRepository
+import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.auth.repository.UserRepositoryImpl
+import org.jellyfin.androidtv.auth.repository.accountKey
 import org.jellyfin.androidtv.data.eventhandling.SocketHandler
 import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.data.repository.CustomMessageRepository
@@ -155,9 +157,9 @@ val appModule = module {
 	single<SearchRepository> { SearchRepositoryImpl(get()) }
 	factory { PsyHomeRepository(get(), get(), get()) }
 	factory { PsyLibraryRepository(get(), get()) }
-	single { org.jellyfin.androidtv.psy.info.PsyCollectionIndex(get()) }
+	single { org.jellyfin.androidtv.psy.info.PsyCollectionIndex(get()) { get<SessionRepository>().accountKey } }
 	single { org.jellyfin.androidtv.psy.update.PsyUpdater(androidContext()) }
-	single { org.jellyfin.androidtv.psy.seerr.PsySeerrClient(androidContext(), get(), get()) }
+	single { org.jellyfin.androidtv.psy.seerr.PsySeerrClient(androidContext(), get(), get()) { get<SessionRepository>().accountKey } }
 	single { org.jellyfin.androidtv.psy.seerr.PsyWishWatch(androidContext(), get()) }
 	factory { PsyInfoRepository(get(), get()) }
 	factory { PsyContextActionRunner(get(), get(), get(), get(), get()) }

@@ -220,25 +220,24 @@ class ServerRepositoryImpl(
 		// Only update every 10 minutes
 		if (now - server.lastRefreshed < 600000 && server.version != null && !forceUpdate) return null
 
-		val newServer = withContext(Dispatchers.IO) {
+		return withContext(Dispatchers.IO) {
 			val api = jellyfin.createApi(server.address)
 
 			// Get login disclaimer
 			val branding = api.getBrandingOptionsOrNull()
 			val systemInfo by api.systemApi.getPublicSystemInfo()
 
-			server.copy(
-				name = systemInfo.serverName ?: server.name,
-				version = systemInfo.version ?: server.version,
-				loginDisclaimer = branding?.loginDisclaimer ?: server.loginDisclaimer,
-				splashscreenEnabled = branding?.splashscreenEnabled ?: server.splashscreenEnabled,
-				setupCompleted = systemInfo.startupWizardCompleted ?: server.setupCompleted,
-				lastRefreshed = now
-			)
+			authenticationStore.updateServer(id) { stored ->
+				stored.copy(
+					name = systemInfo.serverName ?: stored.name,
+					version = systemInfo.version ?: stored.version,
+					loginDisclaimer = branding?.loginDisclaimer ?: stored.loginDisclaimer,
+					splashscreenEnabled = branding?.splashscreenEnabled ?: stored.splashscreenEnabled,
+					setupCompleted = systemInfo.startupWizardCompleted ?: stored.setupCompleted,
+					lastRefreshed = now
+				)
+			}
 		}
-		authenticationStore.putServer(id, newServer)
-
-		return newServer
 	}
 
 	override suspend fun deleteServer(server: UUID): Boolean {

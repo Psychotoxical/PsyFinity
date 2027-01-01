@@ -5,38 +5,24 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.spyk
 import kotlinx.coroutines.flow.toList
 import org.jellyfin.androidtv.auth.model.ConnectedState
 import org.jellyfin.androidtv.auth.model.UnableToConnectState
 import org.jellyfin.androidtv.auth.repository.ServerRepositoryImpl
 import org.jellyfin.androidtv.auth.store.AuthenticationStore
 import org.jellyfin.androidtv.util.FakeApiClient
-import org.jellyfin.sdk.Jellyfin
-import org.jellyfin.sdk.JellyfinOptions
+import org.jellyfin.androidtv.util.fakeJellyfin
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.discovery.DiscoveryService
 import org.jellyfin.sdk.discovery.RecommendedServerInfo
 import org.jellyfin.sdk.discovery.RecommendedServerInfoScore
-import org.jellyfin.sdk.model.ClientInfo
-import org.jellyfin.sdk.model.DeviceInfo
 import org.jellyfin.sdk.model.api.PublicSystemInfo
 import java.util.UUID
 
 class ServerRepositoryTests : FunSpec({
 	fun repository(discovery: DiscoveryService): ServerRepositoryImpl {
-		val options = JellyfinOptions(
-			context = mockk(relaxed = true),
-			clientInfo = ClientInfo("test", "1"),
-			deviceInfo = DeviceInfo("test", "test"),
-			apiClientFactory = mockk(),
-			socketConnectionFactory = mockk(),
-			minimumServerVersion = Jellyfin.minimumVersion,
-		)
-		val jellyfin = spyk(Jellyfin(options)) {
-			every { this@spyk.discovery } returns discovery
-			every { createApi(any(), any(), any(), any(), any()) } returns FakeApiClient()
-		}
+		val jellyfin = fakeJellyfin(FakeApiClient())
+		every { jellyfin.discovery } returns discovery
 		return ServerRepositoryImpl(jellyfin, mockk<AuthenticationStore>(relaxed = true) {
 			every { getServer(any()) } returns null
 			every { getServers() } returns emptyMap()

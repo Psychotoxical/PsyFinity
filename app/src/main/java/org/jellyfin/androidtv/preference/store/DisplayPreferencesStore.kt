@@ -10,8 +10,6 @@ import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.extensions.displayPreferencesApi
 import org.jellyfin.sdk.model.api.DisplayPreferencesDto
-import org.jellyfin.sdk.model.api.ScrollDirection
-import org.jellyfin.sdk.model.api.SortOrder
 import timber.log.Timber
 
 @Suppress("TooManyFunctions")
@@ -20,22 +18,36 @@ abstract class DisplayPreferencesStore(
 	protected var app: String = "jellyfin-androidtv",
 	private val api: ApiClient,
 ) : AsyncPreferenceStore<Unit, Unit>() {
+	/** As last read from or written to the server, null until then. */
 	private var displayPreferencesDto: DisplayPreferencesDto? = null
-	private var cachedPreferences: MutableMap<String, String?> = mutableMapOf()
+
+	/** Local changes the server does not have yet; null removes the value. */
+	private val changes = mutableMapOf<String, String?>()
+
 	override val shouldUpdate: Boolean
 		get() = displayPreferencesDto == null
 
-	override suspend fun commit(): Boolean {
-		if (displayPreferencesDto == null) return false
+	private fun value(key: String): String? =
+		if (key in changes) changes[key] else displayPreferencesDto?.customPrefs?.get(key)
 
+	/**
+	 * Save the local changes on top of the values of the server. Without those values (the last [update] failed) they
+	 * are read first, so the defaults shown meanwhile never replace them.
+	 */
+	override suspend fun commit(): Boolean {
 		try {
+			val stored = displayPreferencesDto ?: load()
+			val saved = changes.toMap()
+			val updated = stored.copy(
+				customPrefs = (stored.customPrefs + saved).filterKeys { key -> key !in saved || saved[key] != null }
+			)
 			api.displayPreferencesApi.updateDisplayPreferences(
 				displayPreferencesId = displayPreferencesId,
 				client = app,
-				data = displayPreferencesDto!!.copy(
-					customPrefs = cachedPreferences
-				)
+				data = updated,
 			)
+			displayPreferencesDto = updated
+			for ((key, value) in saved) if (changes[key] == value) changes.remove(key)
 		} catch (err: ApiClientException) {
 			Timber.e(err, "Unable to save displaypreferences. (displayPreferencesId=$displayPreferencesId, app=$app)")
 			return false
@@ -44,83 +56,78 @@ abstract class DisplayPreferencesStore(
 		return true
 	}
 
+	/** Forget local changes the server does not have. */
+	fun discardChanges() = changes.clear()
+
 	/**
 	 * Clear local copy of display preferences and require an update for new modifications.
 	 */
-	fun clearCache(): Boolean {
-		if (displayPreferencesDto == null) return false
-
+	fun clearCache() {
 		displayPreferencesDto = null
-		cachedPreferences.clear()
+		changes.clear()
+	}
 
-		return true
+	private suspend fun load(): DisplayPreferencesDto = withContext(Dispatchers.IO) {
+		api.displayPreferencesApi.getDisplayPreferences(
+			displayPreferencesId = displayPreferencesId,
+			client = app
+		).content
 	}
 
 	override suspend fun update(): Boolean {
 		try {
-			val result = withContext(Dispatchers.IO) {
-				api.displayPreferencesApi.getDisplayPreferences(
-					displayPreferencesId = displayPreferencesId,
-					client = app
-				).content
-			}
-			displayPreferencesDto = result
-			cachedPreferences = result.customPrefs.toMutableMap()
+			displayPreferencesDto = load()
+			changes.clear()
 
 			return true
 		} catch (err: ApiClientException) {
 			Timber.e(err, "Unable to retrieve displaypreferences. (displayPreferencesId=$displayPreferencesId, app=$app)")
-
-			if (displayPreferencesDto == null) {
-				Timber.i("Creating an empty DisplayPreferencesDto for next commit.")
-				displayPreferencesDto = DisplayPreferencesDto.empty()
-			}
 
 			return false
 		}
 	}
 
 	override fun getInt(key: String, defaultValue: Int) =
-		cachedPreferences[key]?.toIntOrNull() ?: defaultValue
+		value(key)?.toIntOrNull() ?: defaultValue
 
 	override fun getLong(key: String, defaultValue: Long) =
-		cachedPreferences[key]?.toLongOrNull() ?: defaultValue
+		value(key)?.toLongOrNull() ?: defaultValue
 
 	override fun getFloat(key: String, defaultValue: Float) =
-		cachedPreferences[key]?.toFloatOrNull() ?: defaultValue
+		value(key)?.toFloatOrNull() ?: defaultValue
 
 	override fun getBool(key: String, defaultValue: Boolean) =
-		cachedPreferences[key]?.toBooleanStrictOrNull() ?: defaultValue
+		value(key)?.toBooleanStrictOrNull() ?: defaultValue
 
 	override fun getString(key: String, defaultValue: String) =
-		cachedPreferences[key] ?: defaultValue
+		value(key) ?: defaultValue
 
 	override fun setInt(key: String, value: Int) {
-		cachedPreferences[key] = value.toString()
+		changes[key] = value.toString()
 	}
 
 	override fun setLong(key: String, value: Long) {
-		cachedPreferences[key] = value.toString()
+		changes[key] = value.toString()
 	}
 
 	override fun setFloat(key: String, value: Float) {
-		cachedPreferences[key] = value.toString()
+		changes[key] = value.toString()
 	}
 
 	override fun setBool(key: String, value: Boolean) {
-		cachedPreferences[key] = value.toString()
+		changes[key] = value.toString()
 	}
 
 	override fun setString(key: String, value: String) {
-		cachedPreferences[key] = value
+		changes[key] = value
 	}
 
 	override fun <T : Any> delete(preference: Preference<T>) {
-		cachedPreferences.remove(preference.key)
+		changes[preference.key] = null
 	}
 
 	override fun <T : Enum<T>> getEnum(preference: Preference<T>): T {
-		val stringValue = cachedPreferences[preference.key]
+		val stringValue = value(preference.key)
 		return if (stringValue.isNullOrBlank()) preference.defaultValue
 		else preference.type.java.enumConstants?.find {
 			(it is PreferenceEnum && it.serializedName == stringValue) || it.name == stringValue
@@ -138,19 +145,4 @@ abstract class DisplayPreferencesStore(
 	override fun runMigrations(body: MigrationContext<Unit, Unit>.() -> Unit) {
 		TODO("The DisplayPreferencesStore does not support migrations")
 	}
-
-	/**
-	 * Create an empty [DisplayPreferencesDto] with default values.
-	 */
-	private fun DisplayPreferencesDto.Companion.empty() = DisplayPreferencesDto(
-		primaryImageHeight = 0,
-		primaryImageWidth = 0,
-		customPrefs = emptyMap(),
-		rememberIndexing = false,
-		scrollDirection = ScrollDirection.HORIZONTAL,
-		rememberSorting = false,
-		showBackdrop = false,
-		showSidebar = false,
-		sortOrder = SortOrder.ASCENDING
-	)
 }

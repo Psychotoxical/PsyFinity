@@ -28,12 +28,20 @@ class PreferencesRepository(
 		return store
 	}
 
+	/** Forget everything that belongs to the user of the session. */
+	fun clear() {
+		liveTvPreferences.clearCache()
+		userSettingPreferences.clearCache()
+		libraryPreferences.clear()
+	}
+
 	suspend fun onSessionChanged() {
+		// If loading fails below, the new user gets the defaults instead of the values of the previous one
+		clear()
+
 		// Note: Do not run parallel as the server can't deal with that
 		// Relevant server issue: https://github.com/jellyfin/jellyfin/issues/5261
 		liveTvPreferences.update()
 		userSettingPreferences.update()
-
-		libraryPreferences.clear()
 	}
 }
