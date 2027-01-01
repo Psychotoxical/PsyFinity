@@ -33,7 +33,7 @@ class MusicQueueTests : FunSpec({
 		}
 		val musicQueue = mockk<Queue>(relaxed = true) {
 			every { entry } returns MutableStateFlow(current)
-			every { addSupplier(any()) } answers { suppliers += firstArg<QueueSupplier>() }
+			every { addSupplier(any(), any()) } answers { suppliers += firstArg<QueueSupplier>() }
 			every { getSuppliers() } answers { suppliers.toList() }
 			every { clear() } answers { suppliers.clear() }
 		}
@@ -63,7 +63,15 @@ class MusicQueueTests : FunSpec({
 		val loaded = items(3)
 		val rest = items(4)
 		setup.manager.playNow(mockk(), loaded, 1, false) { rest }
-		setup.queued() shouldContainExactly loaded.drop(1) + rest
+		setup.queued() shouldContainExactly loaded + rest
+	}
+
+	test("an album started in the middle is queued as a whole and begins with the chosen title") {
+		val setup = Setup(null)
+		val album = items(12)
+		setup.manager.playNow(mockk(), album, 4, false, null)
+		setup.queued() shouldContainExactly album
+		verify(exactly = 1) { setup.musicQueue.addSupplier(any(), 4) }
 	}
 
 	test("the rest of a list is dropped when something else plays or the music was stopped") {

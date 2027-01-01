@@ -31,8 +31,10 @@ interface Queue {
 
 	/**
 	 * Add a supplier of queue items to the end of the queue. Will automatically fetch the first item if there is no current entry.
+	 *
+	 * @param startIndex The entry an empty queue starts with. The ones before it stay in the queue. Ignored when the queue has entries.
 	 */
-	fun addSupplier(supplier: QueueSupplier)
+	fun addSupplier(supplier: QueueSupplier, startIndex: Int = 0)
 
 	/**
 	 * Get all current suppliers of this queue.
@@ -45,7 +47,8 @@ interface Queue {
 	fun clear()
 
 	/**
-	 * Set the current entry to the previously played entry. Does nothing if there is no previous entry.
+	 * Set the current entry to the previously played entry. Without one, the default order goes back to the entry in front of the
+	 * current one. Does nothing if there is neither.
 	 */
 	suspend fun previous(): QueueEntry?
 

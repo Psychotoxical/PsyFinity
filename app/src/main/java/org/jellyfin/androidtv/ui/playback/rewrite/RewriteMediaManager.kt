@@ -165,14 +165,13 @@ class RewriteMediaManager(
 
 	override fun playNow(context: Context, items: List<BaseItemDto>, position: Int, shuffle: Boolean, moreItems: (suspend () -> List<BaseItemDto>)?) {
 		moreItemsJob?.cancel()
-		val filteredItems = items.drop(position)
 
 		playbackManager.state.setPlaybackOrder(if (shuffle) PlaybackOrder.SHUFFLE else PlaybackOrder.DEFAULT)
 		playbackManager.queue.clear()
 
-		if (filteredItems.isNotEmpty()) {
-			val supplier = BaseItemQueueSupplier(api, filteredItems, true)
-			playbackManager.queue.addSupplier(supplier)
+		if (items.isNotEmpty()) {
+			val supplier = BaseItemQueueSupplier(api, items, true)
+			playbackManager.queue.addSupplier(supplier, position.coerceIn(items.indices))
 			playbackManager.state.play()
 
 			if (moreItems != null) moreItemsJob = scope().launch { addMoreItems(supplier, moreItems) }
