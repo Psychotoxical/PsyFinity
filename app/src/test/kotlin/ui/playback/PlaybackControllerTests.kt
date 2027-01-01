@@ -41,6 +41,7 @@ import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.api.PlayMethod
+import org.jellyfin.sdk.model.api.SubtitleDeliveryMethod
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
@@ -137,15 +138,16 @@ private class Setup(nextUp: NextUpBehavior, stillWatching: StillWatchingBehavior
 	val items = List(3) { item() }
 	val controller = PlaybackController(items, fragment).apply { init(player, fragment) }
 
-	fun stream(method: PlayMethod = PlayMethod.DIRECT_PLAY) = StreamInfo().apply {
-		mediaSource = source
+	/** @param burnedIn The subtitle track the server burns into the picture. */
+	fun stream(method: PlayMethod = PlayMethod.DIRECT_PLAY, burnedIn: Int? = null) = StreamInfo().apply {
+		mediaSource = source(burnedIn)
 		mediaUrl = "http://localhost/video"
 		playMethod = method
 	}
 
 	/** The server answers the last request and the player starts at [at]. */
-	fun start(at: Long = 0) {
-		requests.last().answer.onResponse(stream())
+	fun start(at: Long = 0, stream: StreamInfo = stream()) {
+		requests.last().answer.onResponse(stream)
 		playing = true
 		position = at
 		controller.onPrepared()
@@ -161,11 +163,20 @@ private class Setup(nextUp: NextUpBehavior, stillWatching: StillWatchingBehavior
 			every { language } returns "ger"
 		}
 
-		val source = mockk<MediaSourceInfo>(relaxed = true) {
+		private fun burnedIn(number: Int) = mockk<MediaStream>(relaxed = true) {
+			every { index } returns number
+			every { type } returns MediaStreamType.SUBTITLE
+			every { language } returns "sub$number"
+			every { deliveryMethod } returns SubtitleDeliveryMethod.ENCODE
+		}
+
+		val source = source(null)
+
+		private fun source(subtitle: Int?) = mockk<MediaSourceInfo>(relaxed = true) {
 			every { id } returns "source"
-			every { mediaStreams } returns listOf(audio(0), audio(1))
+			every { mediaStreams } returns listOf(audio(0), audio(1), burnedIn(2), burnedIn(3))
 			every { defaultAudioStreamIndex } returns 0
-			every { defaultSubtitleStreamIndex } returns null
+			every { defaultSubtitleStreamIndex } returns subtitle
 			every { runTimeTicks } returns DURATION * 10_000
 		}
 
@@ -274,6 +285,70 @@ class PlaybackControllerTests : FunSpec({
 		requests.last().options.audioStreamIndex shouldBe 0
 	}
 
+	playerTest("another audio track of a transcoded stream keeps a paused video paused and plays when it goes on") {
+		controller.play(0)
+		start(at = 30_000, stream = stream(PlayMethod.TRANSCODE))
+		controller.pause()
+		controller.switchAudioStream(1)
+
+		controller.isPaused shouldBe true
+		playing shouldBe false
+		requests.size shouldBe 1
+		controller.audioStreamIndex shouldBe 1
+
+		controller.playPause()
+		requests.size shouldBe 2
+		requests.last().ticks shouldBe 30_000L * 10_000
+		requests.last().options.audioStreamIndex shouldBe 1
+		start(at = 30_000, stream = stream(PlayMethod.TRANSCODE))
+		controller.isPaused shouldBe false
+		playing shouldBe true
+	}
+
+	playerTest("burned-in subtitles picked, changed and switched off in a pause wait until playback goes on") {
+		fun pick(index: Int, answer: StreamInfo) {
+			val before = requests.size
+			controller.pause()
+			controller.setSubtitleIndex(index)
+			controller.isPaused shouldBe true
+			playing shouldBe false
+			requests.size shouldBe before
+
+			controller.playPause()
+			requests.size shouldBe before + 1
+			requests.last().ticks shouldBe 30_000L * 10_000
+			requests.last().options.subtitleStreamIndex shouldBe index
+			start(at = 30_000, stream = answer)
+			playing shouldBe true
+		}
+		controller.play(0)
+		start(at = 30_000)
+		pick(2, stream(PlayMethod.TRANSCODE, burnedIn = 2))
+		pick(3, stream(PlayMethod.TRANSCODE, burnedIn = 3))
+		pick(-1, stream())
+	}
+
+	playerTest("a jump after picking a track in a pause decides where playback goes on") {
+		controller.play(0)
+		start(at = 30_000, stream = stream(PlayMethod.TRANSCODE))
+		controller.pause()
+		controller.switchAudioStream(1)
+		controller.seek(60_000)
+		controller.isPaused shouldBe true
+
+		controller.playPause()
+		requests.last().ticks shouldBe 60_000L * 10_000
+		requests.last().options.audioStreamIndex shouldBe 1
+	}
+
+	playerTest("another audio track of a transcoded stream loads right away while the video plays") {
+		controller.play(0)
+		start(at = 30_000, stream = stream(PlayMethod.TRANSCODE))
+		controller.switchAudioStream(1)
+		requests.size shouldBe 2
+		requests.last().ticks shouldBe 30_000L * 10_000
+	}
+
 	playerTest("the next episode starts directly when neither screen is due", stillWatching = StillWatchingBehavior.DEFAULT) {
 		controller.play(0)
 		start()
@@ -326,7 +401,7 @@ class PlaybackControllerTests : FunSpec({
 		start()
 		queue.getLastPlayedSubtitleLanguageIsoCode() shouldBe null
 		// a track that is missing in the stream
-		controller.setSubtitleIndex(3, true)
+		controller.setSubtitleIndex(9, true)
 		queue.getLastPlayedSubtitleLanguageIsoCode() shouldBe null
 	}
 
