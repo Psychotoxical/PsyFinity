@@ -3,8 +3,12 @@ package org.jellyfin.playback.core
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import org.jellyfin.playback.core.backend.BackendService
 import org.jellyfin.playback.core.backend.PlayerBackend
+import org.jellyfin.playback.core.mediastream.MediaStreamFailure
 import org.jellyfin.playback.core.plugin.PlayerService
 import timber.log.Timber
 import kotlin.reflect.KClass
@@ -15,6 +19,11 @@ class PlaybackManager internal constructor(
 	val options: PlaybackManagerOptions,
 	parentJob: Job? = null,
 ) {
+	internal val mutableStreamFailures = MutableSharedFlow<MediaStreamFailure>(extraBufferCapacity = 16)
+
+	/** Entries that could not be started, for a message to the user. */
+	val streamFailures: SharedFlow<MediaStreamFailure> = mutableStreamFailures.asSharedFlow()
+
 	internal val backendService = BackendService().also { service ->
 		service.switchBackend(backend)
 	}

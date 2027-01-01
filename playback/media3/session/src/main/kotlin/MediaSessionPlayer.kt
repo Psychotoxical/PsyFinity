@@ -21,7 +21,6 @@ import kotlinx.coroutines.withContext
 import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.core.model.PlaybackOrder
-import org.jellyfin.playback.core.model.RepeatMode
 import org.jellyfin.playback.core.queue.metadata
 import org.jellyfin.playback.core.queue.queue
 import timber.log.Timber
@@ -39,9 +38,11 @@ internal class MediaSessionPlayer(
 		// Invalidate mediasession state when certain player state changes
 		manager.queue.entry.invalidateStateOnEach(scope)
 		state.playState.invalidateStateOnEach(scope)
+		state.buffering.invalidateStateOnEach(scope)
 		state.videoSize.invalidateStateOnEach(scope)
 		state.speed.invalidateStateOnEach(scope)
 		state.playbackOrder.invalidateStateOnEach(scope)
+		state.repeatMode.invalidateStateOnEach(scope)
 	}
 
 	// Little helper function for the init block
@@ -52,18 +53,18 @@ internal class MediaSessionPlayer(
 	}.launchIn(scope)
 
 	override fun getState(): State = State.Builder().apply {
+		val (previous, next) = runBlocking {
+			if (manager.queue.entry.value == null) null to null
+			else manager.queue.peekPrevious() to manager.queue.peekNext()
+		}
+
 		setAvailableCommands(Commands.Builder().apply {
 			add(COMMAND_PLAY_PAUSE)
 			add(COMMAND_PREPARE)
 			add(COMMAND_STOP)
 			add(COMMAND_SEEK_TO_DEFAULT_POSITION)
 			add(COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
-			val allowPrevious = manager.queue.entryIndex.value > 0
-			addIf(COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM, allowPrevious)
-			addIf(COMMAND_SEEK_TO_PREVIOUS, allowPrevious)
-			val allowNext = manager.queue.entryIndex.value < (manager.queue.estimatedSize - 1)
-			addIf(COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, allowNext)
-			addIf(COMMAND_SEEK_TO_NEXT, allowNext)
+			skipCommands(previous, next).forEach(::add)
 			// add(COMMAND_SEEK_TO_MEDIA_ITEM)
 			add(COMMAND_SEEK_BACK)
 			add(COMMAND_SEEK_FORWARD)
@@ -88,13 +89,10 @@ internal class MediaSessionPlayer(
 			// add(COMMAND_GET_TRACKS)
 		}.build())
 
-		runBlocking {
+		run {
 			val current = manager.queue.entry.value
 
 			if (current != null) {
-				val previous = manager.queue.peekPrevious()
-				val next = manager.queue.peekNext()
-
 				val playlist = listOfNotNull(previous, current, next)
 					.distinctBy { it.metadata.mediaId }
 					.map {
@@ -105,12 +103,16 @@ internal class MediaSessionPlayer(
 					}
 				setPlaylist(playlist)
 
-				setPlaybackState(when (state.playState.value) {
-					PlayState.STOPPED -> STATE_IDLE
-					PlayState.PLAYING -> STATE_READY
-					PlayState.PAUSED -> STATE_READY
-					PlayState.ERROR -> STATE_ENDED
-				})
+				setPlaybackState(
+					when (state.playState.value) {
+						PlayState.STOPPED -> STATE_IDLE
+
+						PlayState.PLAYING,
+						PlayState.PAUSED -> if (state.buffering.value) STATE_BUFFERING else STATE_READY
+
+						PlayState.ERROR -> STATE_ENDED
+					}
+				)
 
 				setCurrentMediaItemIndex(if (previous == null || playlist.size <= 1) 0 else 1)
 			} else {
@@ -125,7 +127,7 @@ internal class MediaSessionPlayer(
 		setPlayWhenReady(state.playState.value == PlayState.PLAYING, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
 		setPlaybackParameters(PlaybackParameters(state.speed.value))
 		setShuffleModeEnabled(state.playbackOrder.value != PlaybackOrder.DEFAULT)
-		setRepeatMode(if (state.repeatMode.value == RepeatMode.NONE) REPEAT_MODE_OFF else REPEAT_MODE_ALL)
+		setRepeatMode(state.repeatMode.value.toSessionRepeatMode())
 		setVideoSize(state.videoSize.value.let { VideoSize(it.width, it.height) })
 		@Suppress("MagicNumber")
 		setDeviceVolume((state.volume.volume * 100).toInt())
@@ -195,13 +197,7 @@ internal class MediaSessionPlayer(
 
 	override fun handleSetRepeatMode(repeatMode: Int): ListenableFuture<*> {
 		Timber.d("handleSetRepeatMode(repeatMode=${repeatMode})")
-		val mode = when (repeatMode) {
-			REPEAT_MODE_ONE,
-			REPEAT_MODE_ALL -> RepeatMode.REPEAT_ENTRY_INFINITE
-
-			else -> RepeatMode.NONE
-		}
-		state.setRepeatMode(mode)
+		state.setRepeatMode(repeatModeFromSession(repeatMode))
 		return Futures.immediateVoidFuture()
 	}
 

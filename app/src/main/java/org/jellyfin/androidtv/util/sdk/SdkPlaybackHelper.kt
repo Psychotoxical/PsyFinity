@@ -13,8 +13,11 @@ import org.jellyfin.androidtv.data.repository.ItemRepository
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.playback.PlaybackControllerContainer
 import org.jellyfin.androidtv.ui.playback.PlaybackLauncher
+import org.jellyfin.androidtv.util.LoadedPage
+import org.jellyfin.androidtv.util.MUSIC_QUEUE_LIMIT
 import org.jellyfin.androidtv.util.PlaybackHelper
 import org.jellyfin.androidtv.util.apiclient.Response
+import org.jellyfin.androidtv.util.loadPages
 import org.jellyfin.androidtv.util.runCatchingRequest
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.instantMixApi
@@ -151,56 +154,28 @@ class SdkPlaybackHelper(
 			}
 
 			BaseItemKind.MUSIC_ALBUM -> {
-				val response by api.itemsApi.getItems(
-					isMissing = false,
-					mediaTypes = listOf(MediaType.AUDIO),
-					filters = listOf(ItemFilter.IS_NOT_FOLDER),
-					sortBy = if (shuffle) listOf(ItemSortBy.RANDOM) else listOf(
-						ItemSortBy.ALBUM,
-						ItemSortBy.PARENT_INDEX_NUMBER,
-						ItemSortBy.INDEX_NUMBER,
-						ItemSortBy.SORT_NAME
-					),
-					recursive = true,
-					limit = ITEM_QUERY_LIMIT,
-					fields = ItemRepository.itemFields,
-					albumIds = listOf(mainItem.id)
-				)
-
-				response.items
+				getTracks(shuffle, albumIds = listOf(mainItem.id))
 			}
 
 			BaseItemKind.MUSIC_ARTIST -> {
-				val response by api.itemsApi.getItems(
-					isMissing = false,
-					mediaTypes = listOf(MediaType.AUDIO),
-					filters = listOf(ItemFilter.IS_NOT_FOLDER),
-					sortBy = if (shuffle) listOf(ItemSortBy.RANDOM) else listOf(
-						ItemSortBy.ALBUM,
-						ItemSortBy.PARENT_INDEX_NUMBER,
-						ItemSortBy.INDEX_NUMBER,
-						ItemSortBy.SORT_NAME
-					),
-					recursive = true,
-					limit = ITEM_QUERY_LIMIT,
-					fields = ItemRepository.itemFields,
-					artistIds = listOf(mainItem.id)
-				)
-
-				response.items
+				getTracks(shuffle, artistIds = listOf(mainItem.id))
 			}
 
 			BaseItemKind.PLAYLIST -> {
-				val response by api.itemsApi.getItems(
-					parentId = mainItem.id,
-					isMissing = false,
-					sortBy = if (shuffle) listOf(ItemSortBy.RANDOM) else null,
-					recursive = true,
-					limit = ITEM_QUERY_LIMIT,
-					fields = ItemRepository.itemFields
-				)
+				val items = loadPages(limit = if (mainItem.mediaType == MediaType.AUDIO) MUSIC_QUEUE_LIMIT else ITEM_QUERY_LIMIT) { startIndex, limit ->
+					val response by api.itemsApi.getItems(
+						parentId = mainItem.id,
+						isMissing = false,
+						recursive = true,
+						startIndex = startIndex,
+						limit = limit,
+						enableTotalRecordCount = true,
+						fields = ItemRepository.itemFields
+					)
+					LoadedPage(response.items, response.totalRecordCount)
+				}
 
-				response.items
+				if (shuffle) items.shuffled() else items
 			}
 
 			BaseItemKind.PROGRAM -> {
@@ -248,6 +223,37 @@ class SdkPlaybackHelper(
 				}
 			}
 		}
+	}
+
+	/** Shuffles here instead of on the server, which would return the same track on several pages. */
+	private suspend fun getTracks(
+		shuffle: Boolean,
+		albumIds: Collection<UUID>? = null,
+		artistIds: Collection<UUID>? = null,
+	): List<BaseItemDto> {
+		val tracks = loadPages { startIndex, limit ->
+			val response by api.itemsApi.getItems(
+				isMissing = false,
+				mediaTypes = listOf(MediaType.AUDIO),
+				filters = listOf(ItemFilter.IS_NOT_FOLDER),
+				sortBy = listOf(
+					ItemSortBy.ALBUM,
+					ItemSortBy.PARENT_INDEX_NUMBER,
+					ItemSortBy.INDEX_NUMBER,
+					ItemSortBy.SORT_NAME
+				),
+				recursive = true,
+				startIndex = startIndex,
+				limit = limit,
+				enableTotalRecordCount = true,
+				fields = ItemRepository.itemFields,
+				albumIds = albumIds,
+				artistIds = artistIds,
+			)
+			LoadedPage(response.items, response.totalRecordCount)
+		}
+
+		return if (shuffle) tracks.shuffled() else tracks
 	}
 
 	private suspend fun getParts(item: BaseItemDto): List<BaseItemDto> = buildList {

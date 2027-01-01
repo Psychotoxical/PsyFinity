@@ -344,12 +344,11 @@ fun pageLimitFor(index: Int): Int = (index.coerceAtLeast(0) / PSY_LIBRARY_PAGE_S
 
 /** Appends a page; lines already loaded (the list shifted on the server) are skipped, keys stay unique. */
 fun appendLines(loaded: List<PsyLibraryLine>, page: List<PsyLibraryLine>): List<PsyLibraryLine> {
-	val ids = loaded.mapTo(HashSet()) { it.item.id }
-	return loaded + page.filter { ids.add(it.item.id) }
+	val keys = loaded.mapTo(HashSet()) { it.listKey }
+	return loaded + page.filter { keys.add(it.listKey) }
 }
 
-fun shouldLoadMore(focusedIndex: Int, loaded: Int, total: Int): Boolean =
-	loaded < total && focusedIndex >= loaded - LOAD_AHEAD
+fun shouldLoadMore(focusedIndex: Int, loaded: Int): Boolean = focusedIndex >= loaded - LOAD_AHEAD
 
 /** Key of a line in a lazy list: a playlist can hold the same track twice, its entries differ by playlist item id. */
 val PsyLibraryLine.listKey: Any get() = item.playlistItemId ?: item.id

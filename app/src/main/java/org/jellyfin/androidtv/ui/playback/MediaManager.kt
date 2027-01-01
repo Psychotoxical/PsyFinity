@@ -23,7 +23,7 @@ interface MediaManager {
 	fun addToAudioQueue(items: List<BaseItemDto>)
 	fun removeFromAudioQueue(entry: QueueEntry)
 	val isPlayingAudio: Boolean
-	fun playNow(context: Context, items: List<BaseItemDto>, position: Int, shuffle: Boolean)
+	fun playNow(context: Context, items: List<BaseItemDto>, position: Int, shuffle: Boolean, moreItems: (suspend () -> List<BaseItemDto>)? = null)
 	fun playFrom(entry: QueueEntry): Boolean
 	fun shuffleAudioQueue()
 	fun hasNextAudioItem(): Boolean

@@ -29,6 +29,17 @@ Every version has its own section. The section of a version becomes the text of 
 - Resuming a film no longer reports the position 0 to the server first.
 - Pause and continue from another device no longer toggle a video that is already paused or playing.
 - Music: "Previous" goes back to the title heard before, also after choosing one in the queue.
+- Music: long playlists, albums and artists are queued completely (up to 2000 titles), also when started before the list has loaded to its end.
+- Music: a song that is in a playlist several times is shown and played every time.
+- Music: shuffle plays every title once, follows the preview and no longer ends early after repeating a title or changing the album.
+- Music: "Add to queue" leaves paused music paused. After the end of a queue it starts with the added title instead of the old album.
+- Music: a title skipped while it loads no longer starts.
+- Music: a title that cannot be played is skipped with a message. When the server does not answer, the queue waits, and Play tries again.
+- Music: loading in between is no longer reported as a pause, and the server gets the position regularly and after jumps.
+- Music: playback errors and the repetition of a single title are reported to the server as what they are.
+- Media controls of the device: previous and next follow shuffle and history, and "Repeat one" works. "Repeat all" no longer repeats a single title.
+- Media controls of the device show the artist of the title instead of "Various Artists".
+- Media keys work while the screensaver is showing.
 
 ## [1.0.8] - 2027-01-01
 

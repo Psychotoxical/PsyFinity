@@ -130,8 +130,9 @@ class PsyLibraryModelsTests : FunSpec({
 	}
 
 	test("next page loads sixty lines before the end, so a held key does not run into the gap") {
-		shouldLoadMore(39, 100, 439) shouldBe false
-		shouldLoadMore(40, 100, 439) shouldBe true
-		shouldLoadMore(430, 439, 439) shouldBe false
+		shouldLoadMore(39, 100) shouldBe false
+		shouldLoadMore(40, 100) shouldBe true
+		PsyLibraryState.Ready(emptyList(), total = 439, received = 438).hasMore shouldBe true
+		PsyLibraryState.Ready(emptyList(), total = 439, received = 439).hasMore shouldBe false
 	}
 })

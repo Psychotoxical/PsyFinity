@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.ui.playback.rewrite
 import android.content.Context
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -14,6 +15,7 @@ import org.jellyfin.androidtv.integration.dream.visibleInScreensaver
 import org.jellyfin.androidtv.ui.playback.AudioEventListener
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.playback.PlaybackController
+import org.jellyfin.androidtv.util.runCatchingRequest
 import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.core.model.PlaybackOrder
@@ -26,11 +28,13 @@ import org.jellyfin.playback.jellyfin.queue.createBaseItemQueueEntry
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.MediaType
+import timber.log.Timber
 
 @Suppress("TooManyFunctions")
 class RewriteMediaManager(
 	private val api: ApiClient,
 	private val playbackManager: PlaybackManager,
+	private val scope: () -> CoroutineScope = { ProcessLifecycleOwner.get().lifecycleScope },
 ) : MediaManager {
 	override fun hasAudioQueueItems(): Boolean = playbackManager.queue.estimatedSize > 0 && currentAudioItem != null
 
@@ -71,6 +75,7 @@ class RewriteMediaManager(
 
 	private val audioListeners = mutableListOf<AudioEventListener>()
 	private var audioListenersJob: Job? = null
+	private var moreItemsJob: Job? = null
 
 	override fun addAudioEventListener(listener: AudioEventListener) {
 		audioListeners.add(listener)
@@ -142,10 +147,13 @@ class RewriteMediaManager(
 	override fun addToAudioQueue(items: List<BaseItemDto>) {
 		if (items.isEmpty()) return
 
+		// Only start by itself when nothing was playing, paused music stays paused
+		val start = playbackManager.queue.entry.value == null
+
 		playbackManager.queue.addSupplier(BaseItemQueueSupplier(api, items, true))
 		playbackManager.state.setPlaybackOrder(if (isShuffleMode) PlaybackOrder.SHUFFLE else PlaybackOrder.DEFAULT)
 
-		if (playbackManager.state.playState.value != PlayState.PLAYING) playbackManager.state.play()
+		if (start) playbackManager.state.play()
 	}
 
 	override fun removeFromAudioQueue(entry: QueueEntry) {
@@ -155,16 +163,29 @@ class RewriteMediaManager(
 	override val isPlayingAudio: Boolean
 		get() = playbackManager.state.playState.value == PlayState.PLAYING
 
-	override fun playNow(context: Context, items: List<BaseItemDto>, position: Int, shuffle: Boolean) {
+	override fun playNow(context: Context, items: List<BaseItemDto>, position: Int, shuffle: Boolean, moreItems: (suspend () -> List<BaseItemDto>)?) {
+		moreItemsJob?.cancel()
 		val filteredItems = items.drop(position)
 
 		playbackManager.state.setPlaybackOrder(if (shuffle) PlaybackOrder.SHUFFLE else PlaybackOrder.DEFAULT)
 		playbackManager.queue.clear()
 
 		if (filteredItems.isNotEmpty()) {
-			playbackManager.queue.addSupplier(BaseItemQueueSupplier(api, filteredItems, true))
+			val supplier = BaseItemQueueSupplier(api, filteredItems, true)
+			playbackManager.queue.addSupplier(supplier)
 			playbackManager.state.play()
+
+			if (moreItems != null) moreItemsJob = scope().launch { addMoreItems(supplier, moreItems) }
 		}
+	}
+
+	/** Adds the rest of a list behind [first], unless that queue has been replaced or stopped in the meantime. */
+	private suspend fun addMoreItems(first: QueueSupplier, load: suspend () -> List<BaseItemDto>) {
+		val items = runCatchingRequest { load() }
+			.onFailure { Timber.w(it, "Failed to load the rest of the queue") }
+			.getOrDefault(emptyList())
+
+		if (items.isNotEmpty() && first in playbackManager.queue.getSuppliers()) addToAudioQueue(items)
 	}
 
 	override fun playFrom(entry: QueueEntry): Boolean {

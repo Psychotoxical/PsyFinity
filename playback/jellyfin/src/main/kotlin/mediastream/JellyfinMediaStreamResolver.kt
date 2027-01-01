@@ -2,11 +2,14 @@ package org.jellyfin.playback.jellyfin.mediastream
 
 import org.jellyfin.playback.core.mediastream.MediaConversionMethod
 import org.jellyfin.playback.core.mediastream.MediaStreamResolver
+import org.jellyfin.playback.core.mediastream.MediaStreamUnreachableException
 import org.jellyfin.playback.core.mediastream.PlayableMediaStream
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.jellyfin.queue.baseItem
 import org.jellyfin.playback.jellyfin.queue.mediaSourceId
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.exception.ApiClientException
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.api.client.extensions.audioApi
 import org.jellyfin.sdk.api.client.extensions.mediaInfoApi
 import org.jellyfin.sdk.api.client.extensions.videosApi
@@ -22,6 +25,10 @@ class JellyfinMediaStreamResolver(
 ) : MediaStreamResolver {
 	companion object {
 		private val supportedMediaTypes = arrayOf(MediaType.VIDEO, MediaType.AUDIO)
+
+		/** Login rejected or server (or the proxy in front of it) not available. */
+		@Suppress("MagicNumber")
+		private val unavailableStatuses = setOf(401, 502, 503, 504)
 	}
 
 	override suspend fun getStream(queueEntry: QueueEntry): PlayableMediaStream? {
@@ -83,19 +90,25 @@ class JellyfinMediaStreamResolver(
 		mediaSourceId: String? = null,
 	): MediaInfo {
 		val profile = deviceProfileBuilder()
-		val response by api.mediaInfoApi.getPostedPlaybackInfo(
-			itemId = item.id,
-			data = PlaybackInfoDto(
-				mediaSourceId = mediaSourceId,
-				deviceProfile = profile,
-				enableDirectPlay = true,
-				enableDirectStream = true,
-				enableTranscoding = true,
-				allowVideoStreamCopy = true,
-				allowAudioStreamCopy = true,
-				autoOpenLiveStream = false,
-			)
-		)
+		val response = try {
+			api.mediaInfoApi.getPostedPlaybackInfo(
+				itemId = item.id,
+				data = PlaybackInfoDto(
+					mediaSourceId = mediaSourceId,
+					deviceProfile = profile,
+					enableDirectPlay = true,
+					enableDirectStream = true,
+					enableTranscoding = true,
+					allowVideoStreamCopy = true,
+					allowAudioStreamCopy = true,
+					autoOpenLiveStream = false,
+				)
+			).content
+		} catch (error: ApiClientException) {
+			// Any other status is an answer about this item, like a file that is gone
+			if (error is InvalidStatusException && error.status !in unavailableStatuses) throw error
+			throw MediaStreamUnreachableException(error)
+		}
 
 		if (response.errorCode != null) {
 			error("Failed to get media info for item ${item.id} source ${mediaSourceId}: ${response.errorCode}")
