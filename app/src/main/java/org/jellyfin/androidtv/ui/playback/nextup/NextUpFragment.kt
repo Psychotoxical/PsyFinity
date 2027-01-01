@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.ui.playback.nextup
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -30,6 +31,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -76,22 +78,28 @@ fun NextUpScreen(
 		viewModel.setItemId(itemId)
 	}
 
-	val item by viewModel.item.collectAsState()
-	if (item == null) return
-
-	LaunchedEffect(item?.baseItem) {
-		backgroundService.setBackground(item?.baseItem)
-	}
-
+	val context = LocalContext.current
 	LaunchedEffect(state) {
 		when (state) {
 			// Open next item
 			NextUpState.PLAY_NEXT -> navigationRepository.navigate(Destinations.videoPlayer(0), true)
 			// Close activity
 			NextUpState.CLOSE -> navigationRepository.goBack()
+			// The next item could not be loaded
+			NextUpState.NO_DATA -> {
+				Toast.makeText(context, R.string.server_connection_failed, Toast.LENGTH_LONG).show()
+				navigationRepository.goBack()
+			}
 			// Unknown state
 			else -> Unit
 		}
+	}
+
+	val item by viewModel.item.collectAsState()
+	if (item == null) return
+
+	LaunchedEffect(item?.baseItem) {
+		backgroundService.setBackground(item?.baseItem)
 	}
 
 	val focusRequester = remember { FocusRequester() }

@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncherHelper
 import org.jellyfin.androidtv.ui.navigation.Destinations
@@ -21,6 +22,7 @@ import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.playback.PlaybackControllerContainer
 import org.jellyfin.androidtv.ui.playback.setSubtitleIndex
 import org.jellyfin.androidtv.util.PlaybackHelper
+import org.jellyfin.androidtv.util.runCatchingRequest
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.extensions.sessionApi
@@ -216,7 +218,7 @@ class SocketHandler(
 		}
 	}
 
-	private suspend fun onDisplayContent(itemId: UUID, itemKind: BaseItemKind) = withContext(Dispatchers.Main) {
+	internal suspend fun onDisplayContent(itemId: UUID, itemKind: BaseItemKind) = withContext(Dispatchers.Main) {
 		val playbackController = playbackControllerContainer.playbackController
 
 		if (playbackController?.isPlaying == true || playbackController?.isPaused == true) {
@@ -229,8 +231,14 @@ class SocketHandler(
 		when (itemKind) {
 			BaseItemKind.USER_VIEW,
 			BaseItemKind.COLLECTION_FOLDER -> {
-				val item = withContext(Dispatchers.IO) { api.userLibraryApi.getItem(itemId = itemId).content }
-				navigationRepository.navigate(ItemLauncherHelper.getUserViewDestination(item))
+				runCatchingRequest {
+					withContext(Dispatchers.IO) { api.userLibraryApi.getItem(itemId = itemId).content }
+				}.onSuccess { item ->
+					navigationRepository.navigate(ItemLauncherHelper.getUserViewDestination(item))
+				}.onFailure { error ->
+					Timber.w(error, "Unable to open $itemId")
+					Toast.makeText(context, R.string.server_connection_failed, Toast.LENGTH_LONG).show()
+				}
 			}
 
 			else -> navigationRepository.navigate(Destinations.itemDetails(itemId))

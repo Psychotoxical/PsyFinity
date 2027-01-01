@@ -3,6 +3,11 @@ package org.jellyfin.androidtv.psy.player
 import androidx.media3.common.MimeTypes
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import io.mockk.every
+import io.mockk.mockk
+import org.jellyfin.sdk.model.api.MediaSourceInfo
+import org.jellyfin.sdk.model.api.MediaStream
+import org.jellyfin.sdk.model.api.MediaStreamType
 
 private fun track(index: Int, codec: String, profile: String? = null, language: String? = "eng") =
 	PsyAudioCandidate(index = index, codec = codec, profile = profile, language = language)
@@ -62,5 +67,23 @@ class PsyAudioChoiceTests : FunSpec({
 
 	test("without a default the first audio track counts as default") {
 		preferredAudioIndex(atmosFilm, defaultIndex = null) { it != MimeTypes.AUDIO_TRUEHD } shouldBe 2
+	}
+
+	test("the remembered language picks its first track, and nothing while the streams are unknown") {
+		fun stream(number: Int, code: String, kind: MediaStreamType) = mockk<MediaStream> {
+			every { index } returns number
+			every { language } returns code
+			every { type } returns kind
+		}
+		val source = mockk<MediaSourceInfo> {
+			every { mediaStreams } returns listOf(
+				stream(1, "ger", MediaStreamType.SUBTITLE), stream(3, "eng", MediaStreamType.AUDIO), stream(5, "ger", MediaStreamType.AUDIO),
+			)
+		}
+		audioIndexForLanguage(source, "ger") shouldBe 5
+		audioIndexForLanguage(source, "fre") shouldBe null
+		audioIndexForLanguage(source, null) shouldBe null
+		audioIndexForLanguage(null, "ger") shouldBe null
+		audioIndexForLanguage(mockk { every { mediaStreams } returns null }, "ger") shouldBe null
 	}
 })

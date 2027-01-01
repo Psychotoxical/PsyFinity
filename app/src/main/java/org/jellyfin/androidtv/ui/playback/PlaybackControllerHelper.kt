@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentAction
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepository
+import org.jellyfin.androidtv.util.runCatchingRequest
 import org.jellyfin.androidtv.util.sdk.end
 import org.jellyfin.androidtv.util.sdk.start
 import org.jellyfin.sdk.api.client.ApiClient
@@ -177,11 +178,15 @@ fun PlaybackController.applyMediaSegments(
 ) {
 	val mediaSegmentRepository by fragment.inject<MediaSegmentRepository>()
 
-	fragment?.clearSkipOverlay()
-	fragment.lifecycleScope.launch {
-		val mediaSegments = runCatching {
+	val player = fragment
+	player?.clearSkipOverlay()
+	player?.viewLifecycleOwnerLiveData?.value?.lifecycleScope?.launch {
+		val mediaSegments = runCatchingRequest {
 			mediaSegmentRepository.getSegmentsForItem(item)
 		}.getOrNull().orEmpty()
+
+		// The player may have been closed while the segments were loading
+		if (fragment !== player || !hasInitializedVideoManager()) return@launch
 
 		for (mediaSegment in mediaSegments) {
 			val action = mediaSegmentRepository.getMediaSegmentAction(mediaSegment)
@@ -204,7 +209,7 @@ private fun PlaybackController.addSkipAction(mediaSegment: MediaSegmentDto) {
 			// We can't seek directly on the ExoPlayer instance as not all media is seekable
 			// the seek function in the PlaybackController checks this and optionally starts a transcode
 			// at the requested position
-			fragment.lifecycleScope.launch(Dispatchers.Main) {
+			fragment?.lifecycleScope?.launch(Dispatchers.Main) {
 				seek(mediaSegment.end.inWholeMilliseconds, true)
 			}
 		}

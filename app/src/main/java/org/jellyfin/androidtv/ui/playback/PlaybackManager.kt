@@ -9,6 +9,7 @@ import org.jellyfin.androidtv.data.compat.PlaybackException
 import org.jellyfin.androidtv.data.compat.StreamInfo
 import org.jellyfin.androidtv.data.compat.VideoOptions
 import org.jellyfin.androidtv.util.apiclient.Response
+import org.jellyfin.androidtv.util.runCatchingRequest
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.hlsSegmentApi
 import org.jellyfin.sdk.api.client.extensions.mediaInfoApi
@@ -16,6 +17,7 @@ import org.jellyfin.sdk.api.client.extensions.videosApi
 import org.jellyfin.sdk.model.api.PlayMethod
 import org.jellyfin.sdk.model.api.PlaybackInfoDto
 import org.jellyfin.sdk.model.api.PlaybackInfoResponse
+import timber.log.Timber
 
 private fun createStreamInfo(
 	api: ApiClient,
@@ -81,9 +83,12 @@ class PlaybackManager(
 		callback: Response<StreamInfo>
 	) = lifecycleOwner.lifecycleScope.launch {
 		if (stream.playSessionId != null && stream.playMethod != PlayMethod.DIRECT_PLAY) {
-			withContext(Dispatchers.IO) {
-				api.hlsSegmentApi.stopEncodingProcess(api.deviceInfo.id, stream.playSessionId)
-			}
+			// The server ends the old transcode by itself after a while, so a failure must not stop the new stream
+			runCatchingRequest {
+				withContext(Dispatchers.IO) {
+					api.hlsSegmentApi.stopEncodingProcess(api.deviceInfo.id, stream.playSessionId)
+				}
+			}.onFailure { Timber.w(it, "Unable to stop the previous transcode") }
 		}
 
 		getVideoStreamInfoInternal(options, startTimeTicks).fold(
@@ -95,7 +100,7 @@ class PlaybackManager(
 	private suspend fun getVideoStreamInfoInternal(
 		options: VideoOptions,
 		startTimeTicks: Long
-	) = runCatching {
+	) = runCatchingRequest {
 		val response = withContext(Dispatchers.IO) {
 			api.mediaInfoApi.getPostedPlaybackInfo(
 				itemId = requireNotNull(options.itemId) { "Item id cannot be null" },

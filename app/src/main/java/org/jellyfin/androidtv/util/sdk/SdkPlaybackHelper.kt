@@ -15,6 +15,7 @@ import org.jellyfin.androidtv.ui.playback.PlaybackControllerContainer
 import org.jellyfin.androidtv.ui.playback.PlaybackLauncher
 import org.jellyfin.androidtv.util.PlaybackHelper
 import org.jellyfin.androidtv.util.apiclient.Response
+import org.jellyfin.androidtv.util.runCatchingRequest
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.instantMixApi
 import org.jellyfin.sdk.api.client.extensions.itemsApi
@@ -28,6 +29,7 @@ import org.jellyfin.sdk.model.api.ItemFilter
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.MediaType
 import org.jellyfin.sdk.model.extensions.ticks
+import timber.log.Timber
 import java.util.UUID
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -259,7 +261,7 @@ class SdkPlaybackHelper(
 	}
 
 	override fun retrieveAndPlay(itemId: UUID, shuffle: Boolean, context: Context) {
-		getScope(context).launch {
+		launchRequest(context) {
 			val resumeSubtractDuration =
 				userPreferences[UserPreferences.resumeSubtractDuration].toIntOrNull()?.seconds
 					?: Duration.ZERO
@@ -286,20 +288,27 @@ class SdkPlaybackHelper(
 	}
 
 	override fun retrieveAndPlay(itemIds: List<UUID>, shuffle: Boolean, position: Long?, index: Int?, context: Context) {
-		getScope(context).launch {
+		launchRequest(context) {
 			val resumeSubtractDuration =
 				userPreferences[UserPreferences.resumeSubtractDuration].toIntOrNull()?.seconds
 					?: Duration.ZERO
 
-			val items = withContext(Dispatchers.IO) {
+			// Start with the wanted title, so its resume position counts and a long list stays within the limit
+			val ids = itemIds.drop(index?.coerceAtLeast(0) ?: 0).take(ITEM_QUERY_LIMIT)
+			val items = if (ids.isEmpty()) emptyList() else withContext(Dispatchers.IO) {
 				val response by api.itemsApi.getItems(
-					ids = itemIds,
+					ids = ids,
 					fields = ItemRepository.itemFields,
 				)
 				response.items
 			}
 
-			val pos = position?.ticks ?: items[0].userData?.playbackPositionTicks?.ticks?.minus(
+			if (items.isEmpty()) {
+				Toast.makeText(context, R.string.msg_no_playable_items, Toast.LENGTH_LONG).show()
+				return@launchRequest
+			}
+
+			val pos = position?.ticks ?: items.first().userData?.playbackPositionTicks?.ticks?.minus(
 				resumeSubtractDuration
 			) ?: Duration.ZERO
 
@@ -308,14 +317,14 @@ class SdkPlaybackHelper(
 				items,
 				pos.inWholeMilliseconds.toInt(),
 				playbackControllerContainer.playbackController?.hasFragment() == true,
-				index ?: 0,
+				0,
 				shuffle,
 			)
 		}
 	}
 
 	override fun playInstantMix(context: Context, item: BaseItemDto) {
-		getScope(context).launch {
+		launchRequest(context) {
 			val response = withContext(Dispatchers.IO) {
 				api.instantMixApi.getInstantMixFromItem(
 					itemId = item.id,
@@ -329,6 +338,13 @@ class SdkPlaybackHelper(
 			} else {
 				Toast.makeText(context, R.string.msg_no_playable_items, Toast.LENGTH_LONG).show()
 			}
+		}
+	}
+
+	private fun launchRequest(context: Context, block: suspend () -> Unit) = getScope(context).launch {
+		runCatchingRequest { block() }.onFailure { error ->
+			Timber.e(error, "Unable to start playback")
+			Toast.makeText(context, R.string.msg_cannot_play, Toast.LENGTH_LONG).show()
 		}
 	}
 

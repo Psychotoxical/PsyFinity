@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -20,7 +21,6 @@ import org.jellyfin.androidtv.util.sdk.toServer
 import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
-import org.jellyfin.sdk.api.client.exception.InvalidContentException
 import org.jellyfin.sdk.api.client.extensions.brandingApi
 import org.jellyfin.sdk.api.client.extensions.systemApi
 import org.jellyfin.sdk.discovery.RecommendedServerInfo
@@ -141,24 +141,25 @@ class ServerRepositoryImpl(
 
 			// Get branding info
 			val api = jellyfin.createApi(chosenRecommendation.address)
-			val branding = api.getBrandingOptionsOrDefault()
+			val branding = api.getBrandingOptionsOrNull()
 
 			val id = systemInfo.id!!.toUUID()
 
-			val server = authenticationStore.getServer(id)?.copy(
+			val storedServer = authenticationStore.getServer(id)
+			val server = storedServer?.copy(
 				name = systemInfo.serverName ?: "Jellyfin Server",
 				address = chosenRecommendation.address,
 				version = systemInfo.version,
-				loginDisclaimer = branding.loginDisclaimer,
-				splashscreenEnabled = branding.splashscreenEnabled,
+				loginDisclaimer = if (branding != null) branding.loginDisclaimer else storedServer.loginDisclaimer,
+				splashscreenEnabled = branding?.splashscreenEnabled ?: storedServer.splashscreenEnabled,
 				setupCompleted = systemInfo.startupWizardCompleted ?: true,
 				lastUsed = Instant.now().toEpochMilli()
 			) ?: AuthenticationStoreServer(
 				name = systemInfo.serverName ?: "Jellyfin Server",
 				address = chosenRecommendation.address,
 				version = systemInfo.version,
-				loginDisclaimer = branding.loginDisclaimer,
-				splashscreenEnabled = branding.splashscreenEnabled,
+				loginDisclaimer = branding?.loginDisclaimer,
+				splashscreenEnabled = branding?.splashscreenEnabled ?: false,
 				setupCompleted = systemInfo.startupWizardCompleted ?: true,
 			)
 
@@ -173,6 +174,10 @@ class ServerRepositoryImpl(
 				.mapValues { (_, entry) -> entry.flatMap { server -> server.issues } }
 			emit(UnableToConnectState(addressCandidatesWithIssues))
 		}
+	}.catch { error ->
+		if (error !is ApiClientException) throw error
+		Timber.w(error, "Connection lost while adding a server")
+		emit(UnableToConnectState(mapOf(address to emptyList())))
 	}.flowOn(Dispatchers.IO)
 
 	override suspend fun getServer(id: UUID, eagerUpdate: Boolean): Server? {
@@ -219,14 +224,14 @@ class ServerRepositoryImpl(
 			val api = jellyfin.createApi(server.address)
 
 			// Get login disclaimer
-			val branding = api.getBrandingOptionsOrDefault()
+			val branding = api.getBrandingOptionsOrNull()
 			val systemInfo by api.systemApi.getPublicSystemInfo()
 
 			server.copy(
 				name = systemInfo.serverName ?: server.name,
 				version = systemInfo.version ?: server.version,
-				loginDisclaimer = branding.loginDisclaimer ?: server.loginDisclaimer,
-				splashscreenEnabled = branding.splashscreenEnabled,
+				loginDisclaimer = branding?.loginDisclaimer ?: server.loginDisclaimer,
+				splashscreenEnabled = branding?.splashscreenEnabled ?: server.splashscreenEnabled,
 				setupCompleted = systemInfo.startupWizardCompleted ?: server.setupCompleted,
 				lastRefreshed = now
 			)
@@ -255,17 +260,13 @@ class ServerRepositoryImpl(
 	)
 
 	/**
-	 * Try to retrieve the branding options. If the response JSON is invalid it will return a default value.
-	 * This makes sure we can still work with older Jellyfin versions.
+	 * Try to retrieve the branding options. They only change the look of the login screen, so a failed request
+	 * (an older Jellyfin version, a broken connection) returns null instead of stopping the caller.
 	 */
-	private suspend fun ApiClient.getBrandingOptionsOrDefault() = try {
+	private suspend fun ApiClient.getBrandingOptionsOrNull(): BrandingOptionsDto? = try {
 		brandingApi.getBrandingOptions().content
-	} catch (exception: InvalidContentException) {
-		Timber.w(exception, "Invalid branding options response, using default value")
-		BrandingOptionsDto(
-			loginDisclaimer = null,
-			customCss = null,
-			splashscreenEnabled = false,
-		)
+	} catch (exception: ApiClientException) {
+		Timber.w(exception, "Unable to load the branding options")
+		null
 	}
 }
