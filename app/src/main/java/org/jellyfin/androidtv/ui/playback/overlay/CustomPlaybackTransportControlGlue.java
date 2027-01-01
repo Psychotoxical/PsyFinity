@@ -81,6 +81,8 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
     private LinearLayout mButtonRef;
     private TextView mActionLabel;
     private View mRowView;
+    private PsySeekPreview mSeekPreview;
+    private CustomSeekProvider mSeekPreviewProvider;
 
     // PsyFinity: the name of the focused button above the bar, like the Estuary help text.
     private final android.view.ViewTreeObserver.OnGlobalFocusChangeListener mFocusLabel = (oldFocus, newFocus) -> {
@@ -155,6 +157,8 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
                     mButtonRef = (LinearLayout) controlsDock.getChildAt(0);
                 mActionLabel = view.findViewById(R.id.psy_action_label);
                 mRowView = view;
+                mSeekPreview = new PsySeekPreview(view);
+                mSeekPreview.setProvider(mSeekPreviewProvider);
 
                 return vh;
             }
@@ -169,6 +173,7 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
             protected void onBindRowViewHolder(RowPresenter.ViewHolder vh, Object item) {
                 super.onBindRowViewHolder(vh, item);
                 vh.setOnKeyListener(CustomPlaybackTransportControlGlue.this);
+                updateChapterMarks();
                 vh.view.getViewTreeObserver().addOnGlobalFocusChangeListener(mFocusLabel);
             }
 
@@ -323,6 +328,32 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
         if (adapter.indexOf(action) >= 0) {
             adapter.notifyArrayItemRangeChanged(adapter.indexOf(action), 1);
         }
+    }
+
+    void setSeekPreviewProvider(CustomSeekProvider provider) {
+        mSeekPreviewProvider = provider;
+        if (mSeekPreview != null) mSeekPreview.setProvider(provider);
+        updateChapterMarks();
+    }
+
+    private void updateChapterMarks() {
+        if (mSeekPreview != null) mSeekPreview.setChapters(PsySeekKeysKt.getChapters(getPlayerAdapter()), getPlayerAdapter().getDuration());
+    }
+
+    boolean isSeekBarFocused() {
+        return mSeekPreview != null && mSeekPreview.isSeekBarFocused();
+    }
+
+    void focusSeekBar() {
+        if (mSeekPreview != null) mSeekPreview.focusSeekBar();
+    }
+
+    void showSeekPreview(long position, String chapterName) {
+        if (mSeekPreview != null) mSeekPreview.show(position, getPlayerAdapter().getDuration(), chapterName);
+    }
+
+    void hideSeekPreview() {
+        if (mSeekPreview != null) mSeekPreview.hide();
     }
 
     void setInitialPlaybackDrawable() {

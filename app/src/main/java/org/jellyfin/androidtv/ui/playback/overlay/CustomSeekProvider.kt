@@ -72,15 +72,28 @@ class CustomSeekProvider(
 		val currentRequest = imageRequests[index]
 		if (currentRequest?.isDisposed == false) currentRequest.dispose()
 
+		loadThumbnail(
+			currentTimeMs = currentSeekPositions[index],
+			onPlaceholder = { callback.onThumbnailLoaded(it, index) },
+			onLoaded = { callback.onThumbnailLoaded(it, index) },
+		)?.let { imageRequests[index] = it }
+	}
+
+	/** Loads the preview picture at [currentTimeMs]; returns null when the server has none for this video. */
+	fun loadThumbnail(
+		currentTimeMs: Long,
+		onPlaceholder: (Bitmap) -> Unit,
+		onLoaded: (Bitmap) -> Unit,
+		onFailed: () -> Unit = {},
+	): Disposable? {
 		val item = videoPlayerAdapter.currentlyPlayingItem
 		val mediaSource = videoPlayerAdapter.currentMediaSource
 		val mediaSourceId = mediaSource?.id?.toUUIDOrNull()
-		if (item == null || mediaSource == null || mediaSourceId == null) return
+		if (item == null || mediaSource == null || mediaSourceId == null) return null
 
 		val trickPlayResolutions = item.trickplay?.get(mediaSource.id)
-		val trickPlayInfo = trickPlayResolutions?.values?.firstOrNull() ?: return
+		val trickPlayInfo = trickPlayResolutions?.values?.firstOrNull() ?: return null
 
-		val currentTimeMs = currentSeekPositions[index]
 		val currentTile = currentTimeMs.floorDiv(trickPlayInfo.interval).toInt()
 
 		val tileSize = trickPlayInfo.tileWidth * trickPlayInfo.tileHeight
@@ -101,7 +114,7 @@ class CustomSeekProvider(
 
 		val placeholderThumbnail = getPlaceholderThumbnail(trickPlayInfo.width, trickPlayInfo.height)
 
-		imageRequests[index] = imageLoader.enqueue(ImageRequest.Builder(context).apply {
+		return imageLoader.enqueue(ImageRequest.Builder(context).apply {
 			data(url)
 			size(Size.ORIGINAL)
 			maxBitmapSize(Size(Dimension.Undefined, Dimension.Undefined))
@@ -121,12 +134,12 @@ class CustomSeekProvider(
 			transformations(SubsetTransformation(offsetX, offsetY, trickPlayInfo.width, trickPlayInfo.height))
 
 			target(
-				onStart = { _ -> callback.onThumbnailLoaded(placeholderThumbnail, index) },
-				onError = { _ -> callback.onThumbnailLoaded(placeholderThumbnail, index) },
-				onSuccess = { image ->
-					val bitmap = image.toBitmap()
-					callback.onThumbnailLoaded(bitmap, index)
-				}
+				onStart = { _ -> onPlaceholder(placeholderThumbnail) },
+				onError = { _ ->
+					onPlaceholder(placeholderThumbnail)
+					onFailed()
+				},
+				onSuccess = { image -> onLoaded(image.toBitmap()) }
 			)
 		}.build())
 	}

@@ -19,6 +19,7 @@ public class VideoPlayerAdapter extends PlayerAdapter {
     private final PlaybackController playbackController;
     private CustomPlaybackOverlayFragment customPlaybackOverlayFragment;
     private LeanbackOverlayFragment leanbackOverlayFragment;
+    private long scrubPosition = -1;
 
     VideoPlayerAdapter(PlaybackController playbackController, LeanbackOverlayFragment leanbackOverlayFragment) {
         this.playbackController = playbackController;
@@ -74,7 +75,13 @@ public class VideoPlayerAdapter extends PlayerAdapter {
 
     @Override
     public long getCurrentPosition() {
-        return playbackController.getCurrentPosition();
+        return scrubPosition >= 0 ? scrubPosition : playbackController.getCurrentPosition();
+    }
+
+    // Shows a searched position in the bar without seeking; -1 returns to the real position.
+    void setScrubPosition(long position) {
+        scrubPosition = position;
+        if (getCallback() != null) updateCurrentPosition();
     }
 
     @Override

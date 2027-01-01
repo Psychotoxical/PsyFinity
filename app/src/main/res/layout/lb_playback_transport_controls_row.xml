@@ -43,6 +43,16 @@
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"
             android:layout_marginBottom="@dimen/lb_playback_transport_thumbs_bottom_margin" />
+        <!-- Preview picture over the searched position, moved along by PsySeekPreview -->
+        <ImageView
+            android:id="@+id/psy_seek_preview"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/lb_playback_transport_hero_thumbs_height"
+            android:layout_gravity="bottom|left"
+            android:adjustViewBounds="true"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:visibility="invisible" />
     </FrameLayout>
 
     <androidx.leanback.widget.PlaybackTransportRowView
@@ -82,12 +92,23 @@
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="14dp"
                 style="?attr/playbackControlsTimeStyle" />
-            <androidx.leanback.widget.SeekBar
-                android:id="@+id/playback_progress"
+            <FrameLayout
                 android:layout_width="0dp"
                 android:layout_weight="1"
                 android:layout_height="@dimen/lb_playback_transport_progressbar_height"
-                android:focusable="true" />
+                android:clipChildren="false">
+                <androidx.leanback.widget.SeekBar
+                    android:id="@+id/playback_progress"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:focusable="true" />
+                <org.jellyfin.androidtv.ui.playback.overlay.PsyChapterMarks
+                    android:id="@+id/psy_chapter_marks"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:focusable="false"
+                    android:importantForAccessibility="no" />
+            </FrameLayout>
             <TextView
                 android:id="@+id/psy_ends_time"
                 android:layout_width="wrap_content"

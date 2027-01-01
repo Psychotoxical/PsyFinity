@@ -474,6 +474,12 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
     private View.OnKeyListener keyListener = new View.OnKeyListener() {
         @Override
         public boolean onKey(View v, int keyCode, KeyEvent event) {
+            if (!mGuideVisible && !mPopupPanelVisible && leanbackOverlayFragment.handleSeekKey(keyCode, event, mIsVisible)) {
+                leanbackOverlayFragment.setShouldShowOverlay(true);
+                setFadingEnabled(true);
+                return true;
+            }
+
             if (event.getAction() == KeyEvent.ACTION_DOWN) {
                 if (!mGuideVisible)
                     leanbackOverlayFragment.setShouldShowOverlay(true);
