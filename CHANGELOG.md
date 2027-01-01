@@ -61,6 +61,7 @@ Every version has its own section. The section of a version becomes the text of 
 - Sign-in: refreshed server details are shown right away, and a new search no longer lists servers that are gone.
 - Crash reports are no longer sent with the login of an account that has signed out.
 - The position of the music keeps up while paused and while loading, and the screensaver timer survives closing a page.
+- Removed settings pages no menu led to and other unused code.
 
 ## [1.0.8] - 2027-01-01
 
