@@ -179,7 +179,7 @@ fun PsyWishesScreen(viewModel: PsyWishesViewModel) {
 		PsyTopBar(
 			title = "${tr("Wünsche", "Wishes")} / ${areaLabel(area)}",
 			subtitle = note ?: when (val s = state) {
-				is PsyWishesState.Ready -> if (s.lines.size == 1) tr("1 Eintrag", "1 entry") else tr("${s.lines.size} Einträge", "${s.lines.size} entries")
+				is PsyWishesState.Ready -> if (s.total == 1) tr("1 Eintrag", "1 entry") else tr("${s.total} Einträge", "${s.total} entries")
 				PsyWishesState.Loading -> tr("Lädt …", "Loading …")
 				else -> null
 			},
@@ -255,7 +255,7 @@ fun PsyWishesScreen(viewModel: PsyWishesViewModel) {
 									onClick = { press(line) },
 									onFocus = {
 										focused = index
-										viewModel.focusedRow = index
+										viewModel.onFocused(index)
 									},
 									modifier = Modifier
 										.fillMaxWidth()
@@ -381,7 +381,7 @@ private fun PsyStateChip(state: PsyWishState, focused: Boolean) {
 @Composable
 private fun PsyWishDialog(
 	line: PsyWishLine,
-	loadSeasons: suspend () -> Map<Int, PsyWishState>,
+	loadSeasons: suspend () -> PsySeasonStates,
 	loadQuality: suspend () -> List<PsyQualityVariant>,
 	onWish: (List<Int>, PsyWishQuality) -> Unit,
 	onDismiss: () -> Unit,
@@ -390,6 +390,9 @@ private fun PsyWishDialog(
 	var variants by remember { mutableStateOf<List<PsyQualityVariant>>(emptyList()) }
 	var variantIndex by remember { mutableIntStateOf(0) }
 	var profileId by remember { mutableStateOf<Int?>(null) }
+	// Until the choices are there, OK would wish for the default quality unasked.
+	var qualityLoading by remember { mutableStateOf(true) }
+	var qualityFailed by remember { mutableStateOf(false) }
 	LaunchedEffect(line) {
 		try {
 			variants = loadQuality()
@@ -398,18 +401,19 @@ private fun PsyWishDialog(
 			throw error
 		} catch (error: Exception) {
 			Timber.w(error, "Quality choices failed")
+			qualityFailed = true
 		}
+		qualityLoading = false
 	}
 	val variant = variants.getOrNull(variantIndex)
-	var seasons by remember { mutableStateOf<Map<Int, PsyWishState>?>(null) }
+	var seasons by remember { mutableStateOf<PsySeasonStates?>(null) }
+	val known = seasons?.of(variant?.is4k == true)
 	var picked by remember { mutableStateOf(setOf<Int>()) }
 	var failed by remember { mutableStateOf(false) }
 	LaunchedEffect(line) {
 		if (!line.isTv) return@LaunchedEffect
 		try {
-			val loaded = loadSeasons()
-			seasons = loaded
-			picked = loaded.filterValues { it == PsyWishState.WISHABLE }.keys
+			seasons = loadSeasons()
 		} catch (error: CancellationException) {
 			throw error
 		} catch (error: Exception) {
@@ -417,6 +421,8 @@ private fun PsyWishDialog(
 			failed = true
 		}
 	}
+	val wishable = known.orEmpty().filterValues { it == PsyWishState.WISHABLE }.keys
+	LaunchedEffect(wishable) { picked = wishable }
 	val mainFocus = remember { FocusRequester() }
 
 	Dialog(onDismissRequest = onDismiss) {
@@ -429,15 +435,14 @@ private fun PsyWishDialog(
 			if (again) {
 				Text(
 					tr(
-						"Nicht mehr in Jellyfin, Seerr führt den Titel aber noch als vorhanden. Neu wünschen setzt ihn in Seerr zurück und schickt den Wunsch gleich ab.",
-						"No longer in Jellyfin, but Seerr still lists it as available. Wishing again resets it in Seerr and sends the wish right away.",
+						"Nicht mehr in Jellyfin, Seerr führt den Titel aber noch als vorhanden. Neu wünschen löscht ihn dort samt allen bisherigen Wünschen, auch denen von anderen.",
+						"No longer in Jellyfin, but Seerr still lists it as available. Wishing again deletes it there with all earlier wishes, also those of others.",
 					),
 					color = PsyColors.subtext0,
 					fontSize = 13.sp,
 				)
 			}
 			if (line.isTv) {
-				val known = seasons
 				when {
 					failed -> Text(tr("Staffeln ließen sich nicht laden.", "Could not load the seasons."), color = PsyColors.red, fontSize = 13.sp)
 					known == null -> Text(tr("Lädt Staffeln …", "Loading seasons …"), color = PsyColors.subtext0, fontSize = 13.sp)
@@ -457,6 +462,10 @@ private fun PsyWishDialog(
 				}
 			} else if (!again) {
 				Text(tr("Der Wunsch geht an Seerr, der Admin genehmigt ihn.", "The wish goes to Seerr, the admin approves it."), color = PsyColors.subtext0, fontSize = 13.sp)
+			}
+			when {
+				qualityLoading -> Text(tr("Lädt Qualität …", "Loading quality …"), color = PsyColors.subtext0, fontSize = 13.sp)
+				qualityFailed -> Text(tr("Qualität ließ sich nicht laden, Seerr nimmt den Standard.", "Could not load the quality choices, Seerr uses its default."), color = PsyColors.subtext0, fontSize = 13.sp)
 			}
 			if (variants.size > 1 || variant?.profiles?.isNotEmpty() == true) {
 				Text(tr("Qualität", "Quality"), color = PsyColors.subtext0, fontSize = 13.sp)
@@ -479,10 +488,11 @@ private fun PsyWishDialog(
 				}
 			}
 			Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
-				val ready = !line.isTv || picked.isNotEmpty()
+				val chosen = picked.intersect(wishable)
+				val ready = !qualityLoading && (!line.isTv || chosen.isNotEmpty())
 				PsyButton(
 					if (again) tr("Neu wünschen", "Wish again") else tr("Wünschen", "Wish"),
-					onClick = { if (ready) onWish(picked.sorted(), variant?.let { qualityFor(it, profileId) } ?: PsyWishQuality()) },
+					onClick = { if (ready) onWish(chosen.sorted(), variant?.let { qualityFor(it, profileId) } ?: PsyWishQuality()) },
 					primary = true,
 					enabled = ready,
 					modifier = Modifier.focusRequester(mainFocus),
@@ -491,7 +501,7 @@ private fun PsyWishDialog(
 			}
 		}
 	}
-	LaunchedEffect(seasons != null || !line.isTv) { runCatching { mainFocus.requestFocus() } }
+	LaunchedEffect(!qualityLoading && (seasons != null || !line.isTv)) { runCatching { mainFocus.requestFocus() } }
 }
 
 @Composable

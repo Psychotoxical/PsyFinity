@@ -11,7 +11,7 @@ import kotlinx.serialization.json.Json
 internal val seerrJson = Json { ignoreUnknownKeys = true; explicitNulls = false }
 
 @Serializable
-data class SeerrSeasonStatus(val seasonNumber: Int, val status: Int = 1)
+data class SeerrSeasonStatus(val seasonNumber: Int, val status: Int = 1, val status4k: Int = 1)
 
 @Serializable
 data class SeerrMediaInfo(
@@ -223,18 +223,23 @@ fun canManageRequests(permissions: Int): Boolean = permissions and (PERMISSION_A
 fun canRequest(permissions: Int): Boolean =
 	permissions and (PERMISSION_ADMIN or PERMISSION_REQUEST or PERMISSION_REQUEST_MOVIE or PERMISSION_REQUEST_TV) != 0
 
-/** Status of each regular season (specials left out), from what Seerr knows. */
-fun seasonStates(tv: SeerrTvDetails): Map<Int, PsyWishState> {
-	val known = tv.mediaInfo?.seasons.orEmpty().associate { it.seasonNumber to it.status }
+/** Status of each regular season (specials left out), from what Seerr knows about the normal or the 4K copies. */
+fun seasonStates(tv: SeerrTvDetails, is4k: Boolean = false): Map<Int, PsyWishState> {
+	val known = tv.mediaInfo?.seasons.orEmpty().associate { it.seasonNumber to if (is4k) it.status4k else it.status }
 	// Seasons of running wishes (not declined, not finished) count as wished, as Seerr counts them; 4K wishes apart.
 	val wished = tv.mediaInfo?.requests.orEmpty()
-		.filter { !it.is4k && (it.status == 1 || it.status == 2) }
+		.filter { it.is4k == is4k && (it.status == 1 || it.status == 2) }
 		.flatMap { request -> request.seasons.map { it.seasonNumber to if (request.status == 1) PsyWishState.REQUESTED else PsyWishState.APPROVED } }
 		.toMap()
 	return tv.seasons.map { it.seasonNumber }.filter { it > 0 }.sorted().associateWith { number ->
 		val state = wishState(SeerrMediaInfo(status = known[number] ?: 1))
 		if (state == PsyWishState.WISHABLE) wished[number] ?: state else state
 	}
+}
+
+/** The seasons of a series, apart for both qualities: what is there in one can still be wished in the other. */
+data class PsySeasonStates(val normal: Map<Int, PsyWishState>, val in4k: Map<Int, PsyWishState>) {
+	fun of(is4k: Boolean) = if (is4k) in4k else normal
 }
 
 fun parseTvDetails(text: String): SeerrTvDetails = seerrJson.decodeFromString(text)

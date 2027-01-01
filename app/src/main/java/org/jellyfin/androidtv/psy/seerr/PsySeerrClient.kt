@@ -17,6 +17,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 private const val TIMEOUT_MS = 15_000
+private const val REQUEST_PAGE = 100
 private const val QUICK_CONNECT_POLL_MS = 1_000L
 private const val QUICK_CONNECT_TRIES = 20
 private const val SESSION_FILE = "psy_seerr"
@@ -125,7 +126,15 @@ class PsySeerrClient(
 	/** The user's own requests, newest first; with [all] (managers only) everybody's open ones. */
 	suspend fun requests(all: Boolean, userId: Int?): List<PsySeerrWish> {
 		val filter = if (all) "filter=pending" else "filter=all&requestedBy=${userId ?: 0}"
-		return parseRequests(call("GET", "/api/v1/request?take=100&sort=added&$filter"))
+		val wishes = mutableListOf<PsySeerrWish>()
+		var skip = 0
+		do {
+			val page = seerrJson.decodeFromString<SeerrRequestPage>(call("GET", "/api/v1/request?take=$REQUEST_PAGE&skip=$skip&sort=added&$filter"))
+			wishes += page.results.mapNotNull(::wishOf)
+			skip += REQUEST_PAGE
+		} while (page.results.size == REQUEST_PAGE)
+		// A wish added in between moves the others on by one.
+		return wishes.distinctBy { it.requestId }
 	}
 
 	suspend fun movie(tmdbId: Int): SeerrMovieDetails = seerrJson.decodeFromString(call("GET", "/api/v1/movie/$tmdbId?language=$language"))
@@ -146,19 +155,27 @@ class PsySeerrClient(
 	 */
 	suspend fun qualityVariants(isTv: Boolean): List<PsyQualityVariant> {
 		val kind = if (isTv) "sonarr" else "radarr"
-		val servers = runCatching { seerrJson.decodeFromString<List<SeerrService>>(call("GET", "/api/v1/service/$kind")) }.getOrDefault(emptyList())
+		val servers = orEmptyIfRefused { seerrJson.decodeFromString<List<SeerrService>>(call("GET", "/api/v1/service/$kind")) }
 		val settings = parsePublicSettings(call("GET", "/api/v1/settings/public", auth = false))
 		val with4k = canRequest4k(permissions, isTv) && (if (isTv) settings.series4kEnabled else settings.movie4kEnabled)
 		val advanced = canRequestAdvanced(permissions)
 		return listOfNotNull(false, true.takeIf { with4k }).map { is4k ->
 			val server = pickServer(servers, is4k)
 			val profiles = if (advanced && server != null) {
-				runCatching { parseServiceDetails(call("GET", "/api/v1/service/$kind/${server.id}")).profiles }.getOrDefault(emptyList())
+				orEmptyIfRefused { parseServiceDetails(call("GET", "/api/v1/service/$kind/${server.id}")).profiles }
 			} else {
 				emptyList()
 			}
 			PsyQualityVariant(is4k, server, profiles)
 		}
+	}
+
+	/** Seerr answers, but not with the list: then there is nothing to pick. A lost connection is an error. */
+	private inline fun <T> orEmptyIfRefused(load: () -> List<T>): List<T> = try {
+		load()
+	} catch (error: PsySeerrException) {
+		if (error.code == 0) throw error
+		emptyList()
 	}
 
 	suspend fun approve(requestId: Int) {
