@@ -69,6 +69,9 @@ fun SessionRepository.destroySessionOf(serverId: UUID, userId: UUID? = null): Bo
 	return true
 }
 
+/** Servers restored from the same backup share the ids of their users. */
+private fun Session.isAccount(serverId: UUID, userId: UUID) = this.serverId == serverId && this.userId == userId
+
 /** Answers of the server to a login it does not accept (anymore). */
 private val rejectedLoginStatuses = setOf(HttpURLConnection.HTTP_UNAUTHORIZED, HttpURLConnection.HTTP_FORBIDDEN)
 
@@ -133,7 +136,7 @@ class SessionRepositoryImpl(
 
 	private suspend fun switchSession(serverId: UUID, userId: UUID): Boolean {
 		// No change in user - don't switch
-		if (currentSession.value?.userId == userId) {
+		if (currentSession.value?.isAccount(serverId, userId) == true) {
 			Timber.d("Current session user is the same as the requested user")
 			return false
 		}
@@ -159,6 +162,9 @@ class SessionRepositoryImpl(
 		clearCurrentSession()
 		// The address stays, screens that are still closing build image links with it
 		userApiClient.update(baseUrl = userApiClient.baseUrl, accessToken = null, deviceInfo = defaultDeviceInfo)
+		// A crash from now on must not be reported with the login of this account
+		telemetryPreferences[TelemetryPreferences.crashReportUrl] = ""
+		telemetryPreferences[TelemetryPreferences.crashReportToken] = ""
 		preferencesRepository.clear()
 	}
 
@@ -174,7 +180,7 @@ class SessionRepositoryImpl(
 
 		if (session != null) {
 			// No change in session - don't switch
-			if (currentSession.value?.userId == session.userId) return true
+			if (currentSession.value?.isAccount(session.serverId, session.userId) == true) return true
 
 			// Update last active user
 			authenticationPreferences[AuthenticationPreferences.lastServerId] = session.serverId.toString()

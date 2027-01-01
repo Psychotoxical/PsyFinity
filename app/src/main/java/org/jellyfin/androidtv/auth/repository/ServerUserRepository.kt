@@ -5,6 +5,7 @@ import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.auth.model.PrivateUser
 import org.jellyfin.androidtv.auth.model.PublicUser
 import org.jellyfin.androidtv.auth.model.Server
+import org.jellyfin.androidtv.auth.store.AuthenticationPreferences
 import org.jellyfin.androidtv.auth.store.AuthenticationStore
 import org.jellyfin.androidtv.util.sdk.toPublicUser
 import org.jellyfin.sdk.Jellyfin
@@ -22,12 +23,14 @@ interface ServerUserRepository {
 	fun getStoredServerUsers(server: Server): List<PrivateUser>
 	suspend fun getPublicServerUsers(server: Server): List<PublicUser>
 
-	fun deleteStoredUser(user: PrivateUser)
+	/** Returns false when the account is still there because the change could not be stored. */
+	fun deleteStoredUser(user: PrivateUser): Boolean
 }
 
 class ServerUserRepositoryImpl(
 	private val jellyfin: Jellyfin,
 	private val authenticationStore: AuthenticationStore,
+	private val authenticationPreferences: AuthenticationPreferences,
 ) : ServerUserRepository {
 	override fun getStoredServerUsers(server: Server) = authenticationStore.getUsers(server.id)
 		?.mapNotNull { (userId, userInfo) ->
@@ -60,8 +63,10 @@ class ServerUserRepositoryImpl(
 		}
 	}
 
-	override fun deleteStoredUser(user: PrivateUser) {
+	override fun deleteStoredUser(user: PrivateUser): Boolean {
 		// Remove user info from store
-		authenticationStore.removeUser(user.serverId, user.id)
+		val removed = authenticationStore.removeUser(user.serverId, user.id)
+		if (removed) authenticationPreferences.forgetAutoLogin(user.serverId, user.id)
+		return removed
 	}
 }

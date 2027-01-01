@@ -154,8 +154,8 @@ fun PsyMiniPlayer(
 
 		Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally)) {
 			MiniButton(PsyIcons.skipBack, tr("Zurück", "Previous")) { if (mediaManager.hasPrevAudioItem()) mediaManager.prevAudioItem() }
-			MiniButton(if (playState == PlayState.PLAYING) PsyIcons.pause else PsyIcons.play, "Pause") { mediaManager.togglePlayPause() }
-			MiniButton(PsyIcons.stop, "Stopp") {
+			MiniButton(if (playState == PlayState.PLAYING) PsyIcons.pause else PsyIcons.play, if (playState == PlayState.PLAYING) "Pause" else tr("Abspielen", "Play")) { mediaManager.togglePlayPause() }
+			MiniButton(PsyIcons.stop, tr("Stopp", "Stop")) {
 				onStopped()
 				mediaManager.stopAudio(true)
 			}

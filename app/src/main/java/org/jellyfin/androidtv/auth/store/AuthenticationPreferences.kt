@@ -7,6 +7,8 @@ import org.jellyfin.preference.booleanPreference
 import org.jellyfin.preference.enumPreference
 import org.jellyfin.preference.store.SharedPreferenceStore
 import org.jellyfin.preference.stringPreference
+import org.jellyfin.sdk.model.serializer.toUUIDOrNull
+import java.util.UUID
 
 class AuthenticationPreferences(context: Context) : SharedPreferenceStore(
 	sharedPreferences = context.getSharedPreferences("authentication", Context.MODE_PRIVATE)
@@ -23,6 +25,17 @@ class AuthenticationPreferences(context: Context) : SharedPreferenceStore(
 		// Persistent state
 		val lastServerId = stringPreference("last_server_id", "")
 		val lastUserId = stringPreference("last_user_id", "")
+	}
+
+	/** Turns the automatic sign-in off when it was set to this account, or to any account of the server. */
+	fun forgetAutoLogin(serverId: UUID, userId: UUID? = null) {
+		if (this[autoLoginUserBehavior] != UserSelectBehavior.SPECIFIC_USER) return
+		if (this[autoLoginServerId].toUUIDOrNull() != serverId) return
+		if (userId != null && this[autoLoginUserId].toUUIDOrNull() != userId) return
+
+		this[autoLoginUserBehavior] = UserSelectBehavior.DISABLED
+		this[autoLoginServerId] = ""
+		this[autoLoginUserId] = ""
 	}
 
 	init {

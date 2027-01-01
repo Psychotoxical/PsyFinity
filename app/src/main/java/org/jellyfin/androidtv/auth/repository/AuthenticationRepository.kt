@@ -206,12 +206,9 @@ class AuthenticationRepositoryImpl(
 	}
 
 	override fun logout(user: User): Boolean {
-		val authStoreUser = authenticationStore
-			.getUser(user.serverId, user.id)
-			?.copy(accessToken = null)
-
-		return if (authStoreUser != null) authenticationStore.putUser(user.serverId, user.id, authStoreUser)
-		else false
+		val signedOut = authenticationStore.signOut(user.serverId, user.id)
+		if (signedOut) authenticationPreferences.forgetAutoLogin(user.serverId, user.id)
+		return signedOut
 	}
 
 	override fun getUserImageUrl(server: Server, user: User): String? = user.imageTag?.let { primaryImageTag ->

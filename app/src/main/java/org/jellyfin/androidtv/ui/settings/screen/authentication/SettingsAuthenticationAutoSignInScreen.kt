@@ -83,9 +83,12 @@ fun SettingsAuthenticationAutoSignInScreen() {
 		}
 
 		for (server in storedServers) {
+			// Without a stored login the server asks for the password
+			val users = serverUserRepository.getStoredServerUsers(server).filter { it.accessToken != null }
+			if (users.isEmpty()) continue
+
 			item { ListSection(headingContent = { Text(server.name) }) }
 
-			val users = serverUserRepository.getStoredServerUsers(server)
 			val serverId = server.id.toString()
 			items(users) { user ->
 				val userId = user.id.toString()

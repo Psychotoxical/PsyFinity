@@ -198,11 +198,11 @@ fun PsyFullscreenPlayer(
 					PsyRoundButton(PsyIcons.skipBack, tr("Zurück", "Previous"), enabled = mediaManager.hasPrevAudioItem()) { mediaManager.prevAudioItem() }
 					PsyRoundButton(
 						if (playState == PlayState.PLAYING) PsyIcons.pause else PsyIcons.play,
-						"Pause",
+						if (playState == PlayState.PLAYING) "Pause" else tr("Abspielen", "Play"),
 						modifier = Modifier.focusRequester(playFocus),
 						size = 54.dp,
 					) { mediaManager.togglePlayPause() }
-					PsyRoundButton(PsyIcons.stop, "Stop") {
+					PsyRoundButton(PsyIcons.stop, tr("Stopp", "Stop")) {
 						onClose()
 						mediaManager.stopAudio(true)
 					}

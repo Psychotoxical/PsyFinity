@@ -97,9 +97,12 @@ class DreamViewModel(
 		emitDelay: Duration,
 		noItemsDelay: Duration,
 		errorDelay: Duration,
-	): Flow<DreamContent.LibraryShowcase?> = flow {
-		while (true) {
-			val items = try {
+	): Flow<DreamContent.LibraryShowcase?> = showcaseFlow(
+		emitDelay = emitDelay,
+		noItemsDelay = noItemsDelay,
+		errorDelay = errorDelay,
+		load = {
+			try {
 				withContext(Dispatchers.IO) {
 					val response by api.itemsApi.getItems(
 						includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
@@ -116,23 +119,9 @@ class DreamViewModel(
 				Timber.e(err)
 				null
 			}
-
-			if (items == null) {
-				emit(null)
-				delay(errorDelay)
-			} else if (items.isEmpty()) {
-				emit(null)
-				delay(noItemsDelay)
-			} else {
-				for (item in items) {
-					if (item.itemBackdropImages.isEmpty()) continue
-					val showcase = item.asLibraryShowcase() ?: continue
-					emit(showcase)
-					delay(emitDelay)
-				}
-			}
-		}
-	}.cancellable()
+		},
+		show = { item -> if (item.itemBackdropImages.isEmpty()) null else item.asLibraryShowcase() },
+	)
 
 	private suspend fun BaseItemDto.asLibraryShowcase(): DreamContent.LibraryShowcase? = withContext(Dispatchers.IO) {
 		val logoUrl = itemImages[ImageType.LOGO]?.getUrl(api)
@@ -158,3 +147,30 @@ class DreamViewModel(
 		else DreamContent.LibraryShowcase(this@asLibraryShowcase, backdrop, logo?.await())
 	}
 }
+
+/**
+ * Shows what [load] returns, one after the other and then from the start. Waits when nothing was loaded and also when
+ * [show] could not show any of it, so a library without pictures is not asked for over and over.
+ */
+internal fun <T, R : Any> showcaseFlow(
+	emitDelay: Duration,
+	noItemsDelay: Duration,
+	errorDelay: Duration,
+	load: suspend () -> List<T>?,
+	show: suspend (T) -> R?,
+): Flow<R?> = flow {
+	while (true) {
+		val items = load()
+		var shown = false
+		for (item in items.orEmpty()) {
+			emit(show(item) ?: continue)
+			shown = true
+			delay(emitDelay)
+		}
+
+		if (!shown) {
+			emit(null)
+			delay(if (items == null) errorDelay else noItemsDelay)
+		}
+	}
+}.cancellable()

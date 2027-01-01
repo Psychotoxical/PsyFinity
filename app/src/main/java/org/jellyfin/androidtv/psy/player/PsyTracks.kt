@@ -67,8 +67,8 @@ fun trackLine(stream: MediaStream): PsyTrackLine {
 		if (stream.isDefault) add(tr("Standard", "Default"))
 		if (stream.isForced) add(tr("Erzwungen", "Forced"))
 		if (stream.isHearingImpaired) add(tr("Hörgeschädigt", "SDH"))
-		if (isCommentary(titleText)) add("Kommentar")
-		if (isDescription(titleText)) add("Hörfilm")
+		if (isCommentary(titleText)) add(tr("Kommentar", "Commentary"))
+		if (isDescription(titleText)) add(tr("Hörfilm", "Audio description"))
 		if ("original" in titleText) add("Original")
 	}
 	val detail = when (stream.type) {

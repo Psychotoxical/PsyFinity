@@ -47,6 +47,20 @@ Every version has its own section. The section of a version becomes the text of 
 - Wishes: picking 4K shows which seasons are there or wished in 4K. The wish can only be sent once the quality choices have loaded.
 - Wishes: changing the area clears the old list at once, so its titles can no longer be pressed by mistake.
 - Wishes: "Wish again" looks in Jellyfin once more before it deletes anything in Seerr, and says that the wishes of others are deleted too.
+- A failed search for updates says so instead of calling the installed version the newest one. A failed update leaves no files behind.
+- Back works on the first try after a page was opened from the TV home screen.
+- Info page: every button can be reached, long lists of extras can be scrolled, and trailers, extras and playback say when nothing could be loaded. Without a local trailer the one from YouTube plays.
+- Trailers: the play and pause keys no longer do the opposite.
+- "Commentary", "Audio description", "Stop" and "Play" follow the language of the app.
+- Titles taken out of "Watch next" on the TV home screen stay out until they are watched again.
+- Player: the reason a server gives for refusing a title is shown, the chapter list opens at the first chapter too, and a chapter name no longer clears the label of a button.
+- Playing in another app works for titles whose file has its own ID.
+- The server is told which file of a song is playing.
+- The screensaver no longer asks the server all the time when a library has no pictures, and stops asking in the background.
+- Signing out or removing an account that could not be saved is reported, and the account stays in the list. The automatic sign-in only offers accounts that are signed in and ends with its account.
+- Sign-in: refreshed server details are shown right away, and a new search no longer lists servers that are gone.
+- Crash reports are no longer sent with the login of an account that has signed out.
+- The position of the music keeps up while paused and while loading, and the screensaver timer survives closing a page.
 
 ## [1.0.8] - 2027-01-01
 

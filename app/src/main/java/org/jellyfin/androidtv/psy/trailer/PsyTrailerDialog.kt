@@ -65,9 +65,6 @@ import org.jellyfin.androidtv.psy.theme.PsyType
 import org.jellyfin.androidtv.ui.base.Text
 import kotlin.time.Duration.Companion.seconds
 
-/** Seconds the remote jumps with Left and Right. */
-private const val SEEK_SECONDS = 10
-
 /** YouTube player state "ended" (IFrame API). */
 private const val YT_ENDED = 0
 
@@ -164,13 +161,9 @@ fun PsyTrailerDialog(videoIds: List<String>, title: String, onDismiss: () -> Uni
 				.onPreviewKeyEvent { event ->
 					// With the note on screen the keys belong to its buttons.
 					if (event.type != KeyEventType.KeyDown || refusal != null) return@onPreviewKeyEvent false
-					when (event.key) {
-						Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause, Key.Spacebar -> webView.evaluateJavascript("psyToggle()", null)
-						Key.DirectionLeft, Key.MediaRewind -> webView.evaluateJavascript("psySeek(-$SEEK_SECONDS)", null)
-						Key.DirectionRight, Key.MediaFastForward -> webView.evaluateJavascript("psySeek($SEEK_SECONDS)", null)
-						Key.DirectionUp, Key.DirectionDown -> Unit
-						else -> return@onPreviewKeyEvent false
-					}
+					val command = trailerCommand(event.key)
+					if (command != null) webView.evaluateJavascript(command, null)
+					else if (event.key != Key.DirectionUp && event.key != Key.DirectionDown) return@onPreviewKeyEvent false
 					keys++
 					true
 				},

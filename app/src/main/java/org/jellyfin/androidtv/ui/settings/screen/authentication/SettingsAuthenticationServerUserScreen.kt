@@ -7,6 +7,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -14,6 +15,8 @@ import androidx.lifecycle.lifecycleScope
 import java.util.UUID
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import org.jellyfin.androidtv.psy.components.tr
+import org.jellyfin.androidtv.psy.components.showNote
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.repository.AuthenticationRepository
 import org.jellyfin.androidtv.auth.repository.ServerRepository
@@ -58,6 +61,8 @@ fun SettingsAuthenticationServerUserScreen(serverId: UUID, userId: UUID) {
 		}
 	}
 
+	val context = LocalContext.current
+
 	SettingsColumn {
 		item {
 			ListSection(
@@ -73,7 +78,7 @@ fun SettingsAuthenticationServerUserScreen(serverId: UUID, userId: UUID) {
 				captionContent = { Text(stringResource(R.string.lbl_sign_out_content)) },
 				onClick = {
 					lifecycleScope.launch {
-						if (user != null) authenticationRepository.logout(user)
+						if (user != null && !authenticationRepository.logout(user)) showNote(context, tr("Die Änderung ließ sich nicht speichern", "Could not save the change"))
 						leave()
 					}
 				},
@@ -88,7 +93,7 @@ fun SettingsAuthenticationServerUserScreen(serverId: UUID, userId: UUID) {
 				captionContent = { Text(stringResource(R.string.lbl_remove_user_content)) },
 				onClick = {
 					lifecycleScope.launch {
-						if (user != null) serverUserRepository.deleteStoredUser(user)
+						if (user != null && !serverUserRepository.deleteStoredUser(user)) showNote(context, tr("Die Änderung ließ sich nicht speichern", "Could not save the change"))
 						leave()
 					}
 				},

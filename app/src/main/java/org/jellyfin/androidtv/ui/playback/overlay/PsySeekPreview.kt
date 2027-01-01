@@ -22,7 +22,9 @@ class PsySeekPreview(private val row: View) {
 	private var loading = false
 	private var wanted: Long? = null
 	private var active = false
-	private val clearName = Runnable { label.text = "" }
+	private var shownName = ""
+	// The label also names the focused button: only take away what was put there
+	private val clearName = Runnable { if (label.text.toString() == shownName) label.text = "" }
 
 	val isSeekBarFocused get() = seekBar.isFocused
 
@@ -35,7 +37,8 @@ class PsySeekPreview(private val row: View) {
 	fun show(position: Long, duration: Long, chapterName: String?) {
 		active = true
 		label.removeCallbacks(clearName)
-		label.text = chapterName.orEmpty()
+		shownName = chapterName.orEmpty()
+		label.text = shownName
 		if (!chapterName.isNullOrEmpty()) label.postDelayed(clearName, CHAPTER_NAME_MS)
 		moveTo(position.toFloat() / duration.coerceAtLeast(1))
 		load(position)

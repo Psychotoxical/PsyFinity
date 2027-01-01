@@ -160,8 +160,8 @@ class AuthenticationStore(context: Context) {
 	 */
 	@Synchronized
 	fun removeServer(server: UUID): Boolean {
-		store -= server
-		return save()
+		val previous = store.remove(server) ?: return false
+		return saveRemoval(server, previous)
 	}
 
 	@Synchronized
@@ -170,6 +170,24 @@ class AuthenticationStore(context: Context) {
 
 		store[server] = serverInfo.copy(users = serverInfo.users - user)
 
-		return save()
+		return saveRemoval(server, serverInfo)
+	}
+
+	/** Forgets the login of the user, the account stays in the list. */
+	@Synchronized
+	fun signOut(server: UUID, user: UUID): Boolean {
+		val serverInfo = store[server] ?: return false
+		val userInfo = serverInfo.users[user] ?: return false
+
+		store[server] = serverInfo.copy(users = serverInfo.users + (user to userInfo.copy(accessToken = null)))
+
+		return saveRemoval(server, serverInfo)
+	}
+
+	/** What could not be written would be back after a restart, so it also stays in the list now. */
+	private fun saveRemoval(server: UUID, previous: AuthenticationStoreServer): Boolean {
+		if (save()) return true
+		store[server] = previous
+		return false
 	}
 }

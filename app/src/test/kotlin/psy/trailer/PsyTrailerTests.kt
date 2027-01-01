@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.psy.trailer
 
+import androidx.compose.ui.input.key.Key
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -42,5 +43,14 @@ class PsyTrailerTests : FunSpec({
 		trailerRefusal(153) shouldBe PsyTrailerRefusal.EMBEDDING
 		trailerRefusal(100) shouldBe PsyTrailerRefusal.GONE
 		trailerRefusal(5) shouldBe PsyTrailerRefusal.OTHER
+	}
+
+	test("play and pause do what they say, only the combined key switches") {
+		trailerCommand(Key.MediaPlay) shouldBe "psyPlay()"
+		trailerCommand(Key.MediaPause) shouldBe "psyPause()"
+		trailerCommand(Key.MediaPlayPause) shouldBe "psyToggle()"
+		trailerCommand(Key.DirectionUp) shouldBe null
+		val page = trailerPage("abcdefghijk", "https://example.org")
+		listOf("psyPlay()", "psyPause()", "psyToggle()").forEach { page.contains("function $it") shouldBe true }
 	}
 })

@@ -1,5 +1,9 @@
 package org.jellyfin.androidtv.auth
 
+import org.jellyfin.sdk.model.api.ServerDiscoveryInfo
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.emptyFlow
+import io.kotest.matchers.shouldBe
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.coEvery
@@ -54,5 +58,16 @@ class ServerRepositoryTests : FunSpec({
 		}
 
 		repository(discovery).addServer("localhost").toList().last().shouldBeInstanceOf<UnableToConnectState>()
+	}
+
+	test("a search without an answer empties the list of the last one") {
+		val found = ServerDiscoveryInfo(address = "http://localhost", id = UUID.randomUUID().toString(), name = "Server", endpointAddress = null)
+		val discovery = mockk<DiscoveryService> { every { discoverLocalServers(any(), any()) } returnsMany listOf(flowOf(found), emptyFlow()) }
+		val repository = repository(discovery)
+
+		repository.loadDiscoveryServers()
+		repository.discoveredServers.value.size shouldBe 1
+		repository.loadDiscoveryServers()
+		repository.discoveredServers.value shouldBe emptyList()
 	}
 })

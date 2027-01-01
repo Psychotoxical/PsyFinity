@@ -24,6 +24,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import org.jellyfin.androidtv.psy.components.tr
+import org.jellyfin.androidtv.psy.components.showNote
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.model.ApiClientErrorLoginState
 import org.jellyfin.androidtv.auth.model.AuthenticatedState
@@ -120,8 +122,9 @@ class ServerFragment : Fragment() {
 					),
 					onDismiss = { menuUser = null },
 					onChoose = { index ->
-						if (signedIn && index == 0) authenticationRepository.logout(user)
+						val saved = if (signedIn && index == 0) authenticationRepository.logout(user)
 						else serverUserRepository.deleteStoredUser(user)
+						if (!saved) showNote(requireContext(), tr("Die Änderung ließ sich nicht speichern", "Could not save the change"))
 						startupViewModel.loadUsers(current)
 					},
 				)

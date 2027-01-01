@@ -1,5 +1,10 @@
 package org.jellyfin.androidtv.auth
 
+import org.jellyfin.androidtv.util.FakeSharedPreferences
+import org.jellyfin.androidtv.preference.constant.UserSelectBehavior
+import org.jellyfin.androidtv.preference.TelemetryPreferences
+import org.jellyfin.androidtv.auth.repository.ServerUserRepositoryImpl
+import android.content.Context
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -115,5 +120,45 @@ class SessionRepositoryTests : FunSpec({
 
 	test("switching reports a failed request instead of a refused login") {
 		shouldThrow<ApiClientException> { sessions(FakeApiClient()).switchCurrentSession(serverId, userId) }
+	}
+
+	test("the same user id on another server is another account") {
+		val api = FakeApiClient { """{"Id":"$userId","Name":"user","HasPassword":true,"HasConfiguredPassword":true,"HasConfiguredEasyPassword":false}""" }
+		val otherId = UUID.randomUUID()
+		every { store.getServer(otherId) } returns mockk(relaxed = true) { every { address } returns "http://other" }
+		every { store.getUser(otherId, userId) } returns AuthenticationStoreUser(name = "user", accessToken = "other token")
+		val repository = SessionRepositoryImpl(
+			preferences, store, api, settings, device, mockk(relaxed = true),
+			mockk(relaxed = true) { io.mockk.coEvery { getServer(any(), any()) } returns server }, mockk(relaxed = true),
+		)
+
+		repository.switchCurrentSession(serverId, userId) shouldBe true
+		repository.switchCurrentSession(otherId, userId) shouldBe true
+		repository.currentSession.value?.serverId shouldBe otherId
+	}
+
+	test("crash reports do not use the login of an ended session") {
+		val telemetry = mockk<TelemetryPreferences>(relaxed = true)
+		SessionRepositoryImpl(preferences, store, FakeApiClient(accessToken = "token"), settings, device, mockk(relaxed = true), mockk(relaxed = true), telemetry)
+			.destroyCurrentSession()
+
+		verify { telemetry[TelemetryPreferences.crashReportToken] = "" }
+		verify { telemetry[TelemetryPreferences.crashReportUrl] = "" }
+	}
+
+	test("the automatic sign-in ends with the account it was set to") {
+		val context = mockk<Context> { every { getSharedPreferences(any(), any()) } returns FakeSharedPreferences(mutableMapOf()) }
+		val automatic = AuthenticationPreferences(context)
+		automatic[AuthenticationPreferences.autoLoginUserBehavior] = UserSelectBehavior.SPECIFIC_USER
+		automatic[AuthenticationPreferences.autoLoginServerId] = serverId.toString()
+		automatic[AuthenticationPreferences.autoLoginUserId] = userId.toString()
+
+		automatic.forgetAutoLogin(serverId, UUID.randomUUID())
+		automatic[AuthenticationPreferences.autoLoginUserBehavior] shouldBe UserSelectBehavior.SPECIFIC_USER
+
+		every { store.removeUser(serverId, userId) } returns true
+		ServerUserRepositoryImpl(mockk(), store, automatic).deleteStoredUser(user) shouldBe true
+		automatic[AuthenticationPreferences.autoLoginUserBehavior] shouldBe UserSelectBehavior.DISABLED
+		automatic[AuthenticationPreferences.autoLoginUserId] shouldBe ""
 	}
 })
