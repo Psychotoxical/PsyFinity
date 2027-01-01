@@ -76,7 +76,8 @@ fun chapterTarget(starts: List<Long>, position: Long, direction: Int): Long? =
 
 /** Lets one stream rebuild run at a time and remembers the last position asked for meanwhile. */
 class PsySeekQueue {
-	private var running = false
+	var running = false
+		private set
 	private var next = -1L
 
 	/** Returns true when the rebuild for [position] may start now; otherwise it is kept for later. */

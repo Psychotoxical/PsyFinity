@@ -169,7 +169,9 @@ class RewriteMediaManager(
 
 	override fun playFrom(entry: QueueEntry): Boolean {
 		val index = playbackManager.queue.indexOf(entry) ?: return false
-		return runBlocking { playbackManager.queue.setIndex(index) != null }
+		// "Previous" goes back through the history, so a jump has to be part of it
+		val saveHistory = index != playbackManager.queue.entryIndex.value
+		return runBlocking { playbackManager.queue.setIndex(index, saveHistory) != null }
 	}
 
 	override fun shuffleAudioQueue() {
@@ -185,7 +187,9 @@ class RewriteMediaManager(
 		playbackManager.queue.peekNext() != null
 	}
 
-	override fun hasPrevAudioItem(): Boolean = playbackManager.queue.entryIndex.value > 0
+	override fun hasPrevAudioItem(): Boolean = runBlocking {
+		playbackManager.queue.peekPrevious() != null
+	}
 
 	override fun nextAudioItem(): Int {
 		runBlocking { playbackManager.queue.next() }

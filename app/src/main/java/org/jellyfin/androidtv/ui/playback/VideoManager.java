@@ -381,13 +381,6 @@ public class VideoManager {
         return pos;
     }
 
-    private int getSubtitleSelectionFlags(MediaStream mediaStream) {
-        int flags = 0;
-        if (mediaStream.isDefault()) flags &= C.SELECTION_FLAG_DEFAULT;
-        if (mediaStream.isForced()) flags &= C.SELECTION_FLAG_FORCED;
-        return flags;
-    }
-
     public void setMediaStreamInfo(ApiClient api, StreamInfo streamInfo) {
         String path = streamInfo.getMediaUrl();
         if (path == null) {
@@ -409,7 +402,7 @@ public class VideoManager {
                             .setMimeType(VideoManagerHelperKt.getSubtitleMediaStreamCodec(mediaStream))
                             .setLanguage(mediaStream.getLanguage())
                             .setLabel(mediaStream.getDisplayTitle())
-                            .setSelectionFlags(getSubtitleSelectionFlags(mediaStream))
+                            .setSelectionFlags(VideoManagerHelperKt.getSubtitleSelectionFlags(mediaStream))
                             .build();
                     Timber.i("Adding subtitle track %s of type %s", subtitleConfiguration.uri, subtitleConfiguration.mimeType);
                     subtitleConfigurations.add(subtitleConfiguration);

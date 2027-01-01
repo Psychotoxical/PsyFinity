@@ -79,8 +79,10 @@ class InteractionTrackerViewModel(
 	}
 
 	fun onEpisodeWatched() {
-		if (!episodeWasInterrupted) episodeCount++
-		watchTime += playbackControllerContainer.playbackController?.duration ?: 0
+		if (!episodeWasInterrupted) {
+			episodeCount++
+			watchTime += playbackControllerContainer.playbackController?.duration ?: 0
+		}
 		episodeWasInterrupted = false
 	}
 

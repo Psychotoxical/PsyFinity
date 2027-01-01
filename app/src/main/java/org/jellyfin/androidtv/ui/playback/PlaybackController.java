@@ -51,6 +51,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.UUID;
 
 import kotlin.Lazy;
 import timber.log.Timber;
@@ -116,6 +117,14 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     private boolean wasSeeking = false;
     private final PsySeekQueue seekQueue = new PsySeekQueue();
     private boolean finishedInitialSeek = false;
+    // Counts up whenever a stream ends. Answers that were requested for an earlier stream are dropped.
+    private int streamGeneration = 0;
+    // A paused video that needs a new stream stays paused and gets it when playback goes on.
+    private boolean restartOnResume = false;
+    // The audio track picked by the user, kept when the same item is loaded again
+    @Nullable
+    private UUID chosenAudioItemId = null;
+    private int chosenAudioIndex = -1;
 
     private LocalDateTime mCurrentProgramEnd = null;
     private LocalDateTime mCurrentProgramStart = null;
@@ -147,6 +156,23 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         if (refreshRateSwitchingBehavior != RefreshRateSwitchingBehavior.DISABLED)
             getDisplayModes();
 
+    }
+
+    int getStreamGeneration() {
+        return streamGeneration;
+    }
+
+    /** An answer that only counts while the stream it was requested for is still wanted. */
+    private abstract class StreamResponse extends Response<StreamInfo> {
+        private final int generation = streamGeneration;
+
+        StreamResponse() {
+            super(mFragment.getLifecycle());
+        }
+
+        boolean isWanted() {
+            return isActive() && generation == streamGeneration;
+        }
     }
 
     public boolean hasFragment() {
@@ -434,6 +460,10 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                 if (!hasInitializedVideoManager()) {
                     return;
                 }
+                if (restartOnResume) {
+                    restartStream();
+                    break;
+                }
                 // just resume
                 mVideoManager.play();
                 mPlaybackState = PlaybackState.PLAYING; // won't get another onPrepared call
@@ -448,7 +478,8 @@ public class PlaybackController implements PlaybackControllerNotifiable {
 
                 // set mSeekPosition so the seekbar will not default to 0:00
                 mSeekPosition = position;
-                mCurrentPosition = 0;
+                // also the first progress report is sent before the player has reached the position
+                mCurrentPosition = position;
 
                 mFragment.setFadingEnabled(false);
 
@@ -539,7 +570,10 @@ public class PlaybackController implements PlaybackControllerNotifiable {
             internalOptions.setSubtitleStreamIndex(forcedSubtitleIndex);
         }
         MediaSourceInfo currentMediaSource = getCurrentMediaSource();
-        Integer audioIndexByLanguage = org.jellyfin.androidtv.psy.player.PsyAudioChoiceKt.audioIndexForLanguage(currentMediaSource, forcedAudioLanguage);
+        boolean keepChosenAudio = item.getId().equals(chosenAudioItemId)
+                && org.jellyfin.androidtv.psy.player.PsyAudioChoiceKt.hasAudioTrack(currentMediaSource, chosenAudioIndex);
+        if (keepChosenAudio) internalOptions.setAudioStreamIndex(chosenAudioIndex);
+        Integer audioIndexByLanguage = keepChosenAudio ? null : org.jellyfin.androidtv.psy.player.PsyAudioChoiceKt.audioIndexForLanguage(currentMediaSource, forcedAudioLanguage);
         boolean audioChosenByLanguage = audioIndexByLanguage != null;
         if (audioChosenByLanguage) internalOptions.setAudioStreamIndex(audioIndexByLanguage);
         if (!isLiveTv && currentMediaSource != null) {
@@ -571,10 +605,10 @@ public class PlaybackController implements PlaybackControllerNotifiable {
             TvManager.setLastLiveTvChannel(item.getId());
             //internal/exo player
             Timber.i("Using internal player for Live TV");
-            playbackManager.getValue().getVideoStreamInfo(mFragment, internalOptions, position * 10000, new Response<StreamInfo>(mFragment.getLifecycle()) {
+            playbackManager.getValue().getVideoStreamInfo(mFragment, internalOptions, position * 10000, new StreamResponse() {
                 @Override
                 public void onResponse(StreamInfo response) {
-                    if (!isActive()) return;
+                    if (!isWanted()) return;
                     if (mVideoManager == null)
                         return;
                     mCurrentOptions = internalOptions;
@@ -583,15 +617,15 @@ public class PlaybackController implements PlaybackControllerNotifiable {
 
                 @Override
                 public void onError(Exception exception) {
-                    if (!isActive()) return;
+                    if (!isWanted()) return;
                     handlePlaybackInfoError(exception);
                 }
             });
         } else {
-            playbackManager.getValue().getVideoStreamInfo(mFragment, internalOptions, position * 10000, new Response<StreamInfo>(mFragment.getLifecycle()) {
+            playbackManager.getValue().getVideoStreamInfo(mFragment, internalOptions, position * 10000, new StreamResponse() {
                 @Override
                 public void onResponse(StreamInfo internalResponse) {
-                    if (!isActive()) return;
+                    if (!isWanted()) return;
                     Timber.i("Internal player would %s", internalResponse.getPlayMethod().equals(PlayMethod.TRANSCODE) ? "transcode" : "direct stream");
                     if (mVideoManager == null)
                         return;
@@ -602,7 +636,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
 
                 @Override
                 public void onError(Exception exception) {
-                    if (!isActive()) return;
+                    if (!isWanted()) return;
                     Timber.e(exception, "Unable to get stream info for internal player");
                     if (mVideoManager == null)
                         return;
@@ -712,10 +746,11 @@ public class PlaybackController implements PlaybackControllerNotifiable {
             // Set video start delay
             long videoStartDelay = userPreferences.getValue().get(UserPreferences.Companion.getVideoStartDelay());
             if (videoStartDelay > 0) {
+                int generation = streamGeneration;
                 mHandler.postDelayed(new Runnable() {
                     @Override
                     public void run() {
-                        if (mVideoManager != null) {
+                        if (mVideoManager != null && generation == streamGeneration) {
                             mVideoManager.start();
                         }
                     }
@@ -810,7 +845,17 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         Timber.d("default audio index set to %s", mDefaultAudioIndex);
     }
 
+    /** Plays the audio track picked by the user. */
     public void switchAudioStream(int index) {
+        BaseItemDto item = getCurrentlyPlayingItem();
+        if ((isPlaying() || isPaused()) && item != null) {
+            chosenAudioItemId = item.getId();
+            chosenAudioIndex = index;
+        }
+        selectAudioStream(index);
+    }
+
+    private void selectAudioStream(int index) {
         if (!(isPlaying() || isPaused()) || index < 0)
             return;
 
@@ -891,8 +936,14 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         }
     }
 
+    /** Pauses or continues; does nothing when the video is already in that state. */
+    public void setPaused(boolean paused) {
+        if ((mPlaybackState == PlaybackState.PLAYING) == paused) playPause();
+    }
+
     public void stop() {
         refreshCurrentPosition();
+        streamGeneration++;
         Timber.i("stop called at %s", mCurrentPosition);
         stopReportLoop();
         if (mPlaybackState != PlaybackState.IDLE && mPlaybackState != PlaybackState.UNDEFINED) {
@@ -909,6 +960,14 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     }
 
     public void refreshStream() {
+        if (isPaused()) {
+            restartOnResume = true;
+            return;
+        }
+        restartStream();
+    }
+
+    private void restartStream() {
         // get current timestamp first
         refreshCurrentPosition();
 
@@ -947,6 +1006,9 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         finishedInitialSeek = false;
         wasSeeking = false;
         seekQueue.reset();
+        mHandler.removeCallbacks(skipRunnable);
+        currentSkipPos = 0;
+        restartOnResume = false;
         burningSubs = false;
         mCurrentStreamInfo = null;
     }
@@ -1029,6 +1091,11 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         // if an older device uses exoplayer to play a transcoded stream but falls back to the generic http stream instead of hls, rebuild the stream
         if (!mVideoManager.isSeekable()) {
             mCurrentPosition = pos;
+            if (isPaused() && !seekQueue.getRunning()) {
+                restartOnResume = true;
+                showPausedPosition();
+                return;
+            }
             if (!seekQueue.start(pos)) {
                 Timber.d("Seek method - stream is being rebuilt, %d follows", pos);
                 return;
@@ -1038,10 +1105,10 @@ public class PlaybackController implements PlaybackControllerNotifiable {
             mVideoManager.stopPlayback();
             mPlaybackState = PlaybackState.BUFFERING;
 
-            playbackManager.getValue().changeVideoStream(mFragment, mCurrentStreamInfo, mCurrentOptions, pos * 10000, new Response<StreamInfo>(mFragment.getLifecycle()) {
+            playbackManager.getValue().changeVideoStream(mFragment, mCurrentStreamInfo, mCurrentOptions, pos * 10000, new StreamResponse() {
                 @Override
                 public void onResponse(StreamInfo response) {
-                    if (!isActive()) return;
+                    if (!isWanted()) return;
                     mCurrentStreamInfo = response;
 
                     updateBurningSubs(response);
@@ -1060,7 +1127,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
 
                 @Override
                 public void onError(Exception exception) {
-                    if (!isActive()) return;
+                    if (!isWanted()) return;
                     if (mFragment != null)
                         Utils.showToast(mFragment.getContext(), R.string.msg_video_playback_error);
                     Timber.e(exception, "Error trying to seek transcoded stream");
@@ -1073,13 +1140,19 @@ public class PlaybackController implements PlaybackControllerNotifiable {
             // use the same approach to directplay seeking as setOnProgressListener
             // set state to SEEKING
             // if seek succeeds call play and mirror the logic in play() for unpausing. if fails call pause()
+            // a paused video stays paused at the new position
             // stopProgressLoop() being called at the beginning of startProgressLoop keeps this from breaking. otherwise it would start twice
             // if seek() is called from skip()
+            boolean wasPaused = isPaused();
             mPlaybackState = PlaybackState.SEEKING;
             if (mVideoManager.seekTo(pos) < 0) {
                 if (mFragment != null)
                     Utils.showToast(mFragment.getContext(), mFragment.getString(R.string.seek_error));
                 pause();
+            } else if (wasPaused) {
+                mCurrentPosition = pos;
+                mPlaybackState = PlaybackState.PAUSED;
+                showPausedPosition();
             } else {
                 // The progress loop rests while the player loads, so the bar and the report need the new position now.
                 mCurrentPosition = pos;
@@ -1089,6 +1162,12 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                 startReportLoop();
             }
         }
+    }
+
+    // The progress loop rests during a pause, so the bar and the server learn about a new position here.
+    private void showPausedPosition() {
+        if (mFragment != null) mFragment.setCurrentTime(mCurrentPosition);
+        startPauseReportLoop();
     }
 
     private long currentSkipPos = 0;
@@ -1234,16 +1313,19 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         Timber.i("Moving to next queue item. Index: %s", (mCurrentIndex + 1));
         boolean stillWatchingEnabled = userPreferences.getValue().get(UserPreferences.Companion.getStillWatchingBehavior()) != StillWatchingBehavior.DISABLED;
         boolean nextUpEnabled = userPreferences.getValue().get(UserPreferences.Companion.getNextUpBehavior()) != NextUpBehavior.DISABLED;
-        if ((stillWatchingEnabled || nextUpEnabled) && curItem.getType() != BaseItemKind.TRAILER) {
+        boolean isTrailer = curItem.getType() == BaseItemKind.TRAILER;
+        boolean showStillWatching = !isTrailer && stillWatchingEnabled && interactionTracker.getShowStillWatching();
+        boolean showNextUp = !isTrailer && nextUpEnabled;
+        if (showStillWatching || showNextUp) {
             mCurrentIndex++;
             videoQueueManager.getValue().setCurrentMediaPosition(mCurrentIndex);
             spinnerOff = false;
 
             if (mFragment != null) {
-                if (stillWatchingEnabled && interactionTracker.getShowStillWatching()) {
+                if (showStillWatching) {
                     // Show "Still Watching" fragment
                     mFragment.showStillWatching(nextItem.getId());
-                } else if (nextUpEnabled) {
+                } else {
                     // Show "Next Up" fragment
                     mFragment.showNextUp(nextItem.getId());
                 }
@@ -1299,7 +1381,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
             } else if (getCurrentMediaSource().getDefaultAudioStreamIndex() != null) {
                 eligibleAudioTrack = getCurrentMediaSource().getDefaultAudioStreamIndex();
             }
-            switchAudioStream(eligibleAudioTrack);
+            selectAudioStream(eligibleAudioTrack);
         }
     }
 

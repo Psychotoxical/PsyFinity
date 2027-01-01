@@ -69,13 +69,23 @@ fun SkipOverlayComposable(
 	}
 }
 
+/** A segment that can be skipped. Every offer is an object of its own, so a repeated one shows for the full time again. */
+class SkipOffer(start: Duration, val end: Duration) {
+	// The player reports whole milliseconds
+	private val startMs = start.inWholeMilliseconds
+
+	/** Before the segment (after jumping back) and right at its end there is nothing to skip. */
+	fun appliesAt(position: Duration): Boolean =
+		position.inWholeMilliseconds >= startMs && position <= end - MediaSegmentRepository.SkipMinDuration
+}
+
 class SkipOverlayView @JvmOverloads constructor(
 	context: Context,
 	attrs: AttributeSet? = null,
 	defStyle: Int = 0
 ) : AbstractComposeView(context, attrs, defStyle) {
 	private val _currentPosition = MutableStateFlow(Duration.ZERO)
-	private val _targetPosition = MutableStateFlow<Duration?>(null)
+	private val _offer = MutableStateFlow<SkipOffer?>(null)
 	private val _skipUiEnabled = MutableStateFlow(true)
 
 	var currentPosition: Duration
@@ -90,17 +100,14 @@ class SkipOverlayView @JvmOverloads constructor(
 			_currentPosition.value = value.milliseconds
 		}
 
-	var targetPosition: Duration?
-		get() = _targetPosition.value
+	var offer: SkipOffer?
+		get() = _offer.value
 		set(value) {
-			_targetPosition.value = value
+			_offer.value = value
 		}
 
-	var targetPositionMs: Long?
-		get() = _targetPosition.value?.inWholeMilliseconds
-		set(value) {
-			_targetPosition.value = value?.milliseconds
-		}
+	val targetPositionMs: Long?
+		get() = _offer.value?.end?.inWholeMilliseconds
 
 	var skipUiEnabled: Boolean
 		get() = _skipUiEnabled.value
@@ -109,28 +116,22 @@ class SkipOverlayView @JvmOverloads constructor(
 		}
 
 	val visible: Boolean
-		get() {
-			val enabled = _skipUiEnabled.value
-			val targetPosition = _targetPosition.value
-			val currentPosition = _currentPosition.value
-
-			return enabled && targetPosition != null && currentPosition <= (targetPosition - MediaSegmentRepository.SkipMinDuration)
-		}
+		get() = _skipUiEnabled.value && _offer.value?.appliesAt(_currentPosition.value) == true
 
 	@Composable
 	override fun Content() {
 		val skipUiEnabled by _skipUiEnabled.collectAsState()
 		val currentPosition by _currentPosition.collectAsState()
-		val targetPosition by _targetPosition.collectAsState()
+		val offer by _offer.collectAsState()
 
-		val visible by remember(skipUiEnabled, currentPosition, targetPosition) {
+		val visible by remember(skipUiEnabled, currentPosition, offer) {
 			derivedStateOf { visible }
 		}
 
 		// Auto hide
-		LaunchedEffect(skipUiEnabled, targetPosition) {
+		LaunchedEffect(skipUiEnabled, offer) {
 			delay(MediaSegmentRepository.AskToSkipAutoHideDuration)
-			_targetPosition.value = null
+			_offer.value = null
 		}
 
 		SkipOverlayComposable(visible)
