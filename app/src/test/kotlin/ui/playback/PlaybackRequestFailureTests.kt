@@ -17,6 +17,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
+import org.jellyfin.androidtv.data.compat.PlaybackException
 import org.jellyfin.androidtv.data.compat.StreamInfo
 import org.jellyfin.androidtv.data.compat.VideoOptions
 import org.jellyfin.androidtv.ui.playback.nextup.NextUpState
@@ -28,6 +29,7 @@ import org.jellyfin.androidtv.util.FakeApiClient
 import org.jellyfin.androidtv.util.apiclient.Response
 import org.jellyfin.sdk.model.api.MediaSegmentDto
 import org.jellyfin.sdk.model.api.PlayMethod
+import org.jellyfin.sdk.model.api.PlaybackErrorCode
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
@@ -66,6 +68,23 @@ class PlaybackRequestFailureTests : FunSpec({
 
 		withTimeout(5_000) { result.await() }.shouldBeInstanceOf<Exception>()
 		api.requests.size shouldBe 2
+	}
+
+	test("the reason the server gives for refusing a stream reaches the player") {
+		val result = CompletableDeferred<Exception>()
+		PlaybackManager(FakeApiClient { """{"MediaSources":[],"ErrorCode":"NotAllowed"}""" }).getVideoStreamInfo(
+			TestOwner(),
+			VideoOptions().apply { itemId = UUID.randomUUID() },
+			0,
+			object : Response<StreamInfo>() {
+				override fun onResponse(response: StreamInfo) = Unit
+				override fun onError(exception: Exception) {
+					result.complete(exception)
+				}
+			},
+		).join()
+
+		withTimeout(5_000) { result.await() }.shouldBeInstanceOf<PlaybackException>().errorCode shouldBe PlaybackErrorCode.NOT_ALLOWED
 	}
 
 	test("the next episode screen reports missing data when the server is gone") {

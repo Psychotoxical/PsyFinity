@@ -308,7 +308,7 @@ fun PsyNowPlayingScreen() {
 					PsyRoundButton(PsyIcons.rewind, tr("Zurückspulen", "Rewind")) { mediaManager.rewind() }
 					PsyRoundButton(
 						if (playState == PlayState.PLAYING) PsyIcons.pause else PsyIcons.play,
-						"Pause",
+						if (playState == PlayState.PLAYING) "Pause" else tr("Abspielen", "Play"),
 						modifier = Modifier.focusRequester(playFocus),
 					) { mediaManager.togglePlayPause() }
 					PsyRoundButton(PsyIcons.fastForward, tr("Vorspulen", "Fast forward")) { mediaManager.fastForward() }

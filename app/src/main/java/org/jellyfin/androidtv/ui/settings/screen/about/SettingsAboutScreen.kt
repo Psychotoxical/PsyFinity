@@ -83,6 +83,7 @@ fun SettingsAboutScreen(launchedFromLogin: Boolean = false) {
 				state is PsyUpdateState.UpToDate -> tr("Das ist die neueste Version", "This is the newest version")
 				state is PsyUpdateState.Available -> tr("${(state as PsyUpdateState.Available).release.version} ist da: OK zum Installieren", "${(state as PsyUpdateState.Available).release.version} is here: OK to install")
 				state is PsyUpdateState.Downloading || state is PsyUpdateState.Installing -> tr("Aktualisiert …", "Updating …")
+				state == PsyUpdateState.Failed(null) -> tr("Suche fehlgeschlagen: OK für neuen Versuch", "Check failed: OK to try again")
 				else -> tr("Bei GitHub nachsehen", "Look on GitHub")
 			}
 			ListButton(
@@ -90,7 +91,7 @@ fun SettingsAboutScreen(launchedFromLogin: Boolean = false) {
 				headingContent = { Text(tr("Nach Updates suchen", "Check for updates")) },
 				captionContent = { Text(caption) },
 				onClick = {
-					if (state is PsyUpdateState.Available || state is PsyUpdateState.Failed) dialogOpen = true else updater.check()
+					if (state is PsyUpdateState.Available || (state as? PsyUpdateState.Failed)?.release != null) dialogOpen = true else updater.check()
 				},
 				modifier = Modifier.focusKey("psy_update")
 			)

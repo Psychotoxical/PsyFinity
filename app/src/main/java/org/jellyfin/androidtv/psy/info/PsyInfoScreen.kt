@@ -1,5 +1,7 @@
 package org.jellyfin.androidtv.psy.info
 
+import org.jellyfin.androidtv.psy.components.noAnswer
+import org.jellyfin.androidtv.psy.components.showNote
 import org.jellyfin.androidtv.psy.components.tr
 import android.content.ActivityNotFoundException
 import android.widget.ImageView
@@ -10,6 +12,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,10 +21,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -92,6 +98,7 @@ import org.jellyfin.androidtv.ui.playback.PlaybackLauncher
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.util.KeyProcessor
 import org.jellyfin.androidtv.util.apiclient.Response
+import org.jellyfin.androidtv.util.runCatchingRequest
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import org.jellyfin.androidtv.util.PlaybackHelper
 import org.jellyfin.androidtv.util.apiclient.getUrl
@@ -219,33 +226,42 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto, colle
 	fun play(positionMs: Int, fromStart: Boolean) {
 		playbackHelper.getItemsToPlay(context, item, fromStart && item.type == BaseItemKind.MOVIE, false, object : Response<List<BaseItemDto>>(lifecycle) {
 			override fun onResponse(response: List<BaseItemDto>) {
-				if (!isActive || response.isEmpty()) return
+				if (!isActive) return
+				if (response.isEmpty()) return showNote(context, tr("Nichts zum Abspielen gefunden", "Nothing to play"))
 				// As upstream: resets the "still watching" counter for the new queue.
 				interactionTracker.notifyStartSession(item, response)
 				playbackLauncher.launch(context, response, positionMs, false, 0, false)
 			}
+
+			override fun onError(exception: Exception) {
+				Timber.w(exception, "Failed to load the items to play")
+				if (isActive) showNote(context, noAnswer())
+			}
 		})
 	}
 
-	fun trailer() {
-		if ((item.localTrailerCount ?: 0) > 0) scope.launch {
-			try {
-				val trailers = viewModel.localTrailers()
-				if (trailers.isNotEmpty()) playbackLauncher.launch(context, trailers, 0)
-			} catch (error: CancellationException) {
-				throw error
-			} catch (error: Exception) {
-				Timber.w(error, "Failed to load trailers")
-			}
-		} else if (youtubeTrailers.isNotEmpty()) {
-			// YouTube trailers play inside the app; the YouTube app stays the fallback.
+	fun otherTrailer() {
+		// YouTube trailers play inside the app; the YouTube app stays the fallback.
+		if (youtubeTrailers.isNotEmpty()) {
 			playingTrailer = youtubeTrailers
-		} else {
-			try {
-				TrailerUtils.getExternalTrailerIntent(context, item)?.let(context::startActivity)
-			} catch (error: ActivityNotFoundException) {
-				Timber.w(error, "No app for the external trailer")
-			}
+			return
+		}
+		val intent = TrailerUtils.getExternalTrailerIntent(context, item)
+		try {
+			if (intent != null) context.startActivity(intent) else showNote(context, tr("Trailer nicht gefunden", "Trailer not found"))
+		} catch (error: ActivityNotFoundException) {
+			Timber.w(error, "No app for the external trailer")
+			showNote(context, tr("Keine App für diesen Trailer", "No app for this trailer"))
+		}
+	}
+
+	fun trailer() {
+		if ((item.localTrailerCount ?: 0) == 0) return otherTrailer()
+		scope.launch {
+			val trailers = runCatchingRequest { viewModel.localTrailers() }
+				.onFailure { Timber.w(it, "Failed to load trailers") }
+				.getOrDefault(emptyList())
+			if (trailers.isNotEmpty()) playbackLauncher.launch(context, trailers, 0) else otherTrailer()
 		}
 	}
 
@@ -258,11 +274,12 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto, colle
 		PsyInfoButton.EXTRAS -> scope.launch {
 			try {
 				extras = viewModel.extras()
-				if (extras.isNotEmpty()) dialog = PsyInfoDialog.EXTRAS
+				if (extras.isNotEmpty()) dialog = PsyInfoDialog.EXTRAS else showNote(context, tr("Keine Extras gefunden", "No extras found"))
 			} catch (error: CancellationException) {
 				throw error
 			} catch (error: Exception) {
 				Timber.w(error, "Failed to load extras")
+				showNote(context, noAnswer())
 			}
 		}
 		PsyInfoButton.SAME_DIRECTOR -> {
@@ -384,7 +401,7 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto, colle
 
 		// Buttons
 		Row(
-			modifier = Modifier.offset(x = 310.dp, y = 426.dp).width(620.dp),
+			modifier = Modifier.offset(x = 310.dp, y = 426.dp).width(620.dp).horizontalScroll(rememberScrollState()),
 			horizontalArrangement = Arrangement.spacedBy(6.dp),
 		) {
 			buttons.forEachIndexed { index, button ->
@@ -584,17 +601,19 @@ private fun PsyPickDialog(title: String, entries: List<String>, onPick: (Int) ->
 	Dialog(onDismissRequest = onDismiss) {
 		Column(modifier = Modifier.width(360.dp).clip(RoundedCornerShape(6.dp)).background(PsyColors.mantle).padding(bottom = 5.dp)) {
 			Text(title, color = PsyColors.text, fontSize = 15.sp, fontFamily = PsyType.display, fontWeight = FontWeight.Medium, modifier = Modifier.fillMaxWidth().background(PsyColors.surface0).padding(horizontal = 14.dp, vertical = 11.dp))
-			entries.forEachIndexed { index, entry ->
-				PsyListRow(
-					headline = entry,
-					onClick = { onPick(index) },
-					modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 2.dp).then(if (index == checked.coerceAtLeast(0)) Modifier.focusRequester(focus) else Modifier),
-					leading = if (checked >= 0) { focused ->
-						Box(modifier = Modifier.size(12.dp), contentAlignment = Alignment.Center) {
-							if (index == checked) Image(imageVector = PsyIcons.check, contentDescription = null, colorFilter = ColorFilter.tint(if (focused) PsyColors.crust else PsyColors.green), modifier = Modifier.size(12.dp))
-						}
-					} else null,
-				)
+			Column(modifier = Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+				entries.forEachIndexed { index, entry ->
+					PsyListRow(
+						headline = entry,
+						onClick = { onPick(index) },
+						modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 2.dp).then(if (index == checked.coerceAtLeast(0)) Modifier.focusRequester(focus) else Modifier),
+						leading = if (checked >= 0) { focused ->
+							Box(modifier = Modifier.size(12.dp), contentAlignment = Alignment.Center) {
+								if (index == checked) Image(imageVector = PsyIcons.check, contentDescription = null, colorFilter = ColorFilter.tint(if (focused) PsyColors.crust else PsyColors.green), modifier = Modifier.size(12.dp))
+							}
+						} else null,
+					)
+				}
 			}
 		}
 	}

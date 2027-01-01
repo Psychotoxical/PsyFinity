@@ -100,7 +100,7 @@ class ExternalPlayerActivity : FragmentActivity() {
 	private fun playNext(position: Duration = Duration.ZERO) {
 		val currentPosition = videoQueueManager.getCurrentMediaPosition()
 		val item = videoQueueManager.getCurrentVideoQueue().getOrNull(currentPosition) ?: return finish()
-		val mediaSource = item.mediaSources?.firstOrNull { it.id?.toUUIDOrNull() == item.id }
+		val mediaSource = item.mediaSources?.let { sources -> sources.firstOrNull { it.id?.toUUIDOrNull() == item.id } ?: sources.firstOrNull() }
 
 		if (mediaSource == null) {
 			Toast.makeText(this, R.string.msg_no_playable_items, Toast.LENGTH_LONG).show()

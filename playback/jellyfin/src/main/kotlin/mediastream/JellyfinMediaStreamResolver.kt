@@ -36,6 +36,7 @@ class JellyfinMediaStreamResolver(
 		if (baseItem == null || !supportedMediaTypes.contains(baseItem.mediaType)) return null
 
 		val mediaInfo = getPlaybackInfo(baseItem, queueEntry.mediaSourceId)
+		queueEntry.mediaSource = mediaInfo.mediaSource
 
 		return when {
 			// Direct play video

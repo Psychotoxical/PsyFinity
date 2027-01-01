@@ -22,6 +22,7 @@ import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.BuildConfig
 import timber.log.Timber
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -33,6 +34,7 @@ sealed interface PsyUpdateState {
 	data class Available(val release: PsyRelease) : PsyUpdateState
 	data class Downloading(val release: PsyRelease, val progress: Float) : PsyUpdateState
 	data class Installing(val release: PsyRelease) : PsyUpdateState
+	/** Without a [release] the check itself failed. */
 	data class Failed(val release: PsyRelease?) : PsyUpdateState
 }
 
@@ -63,11 +65,11 @@ class PsyUpdater(private val context: Context) {
 		job = scope.launch {
 			_state.value = PsyUpdateState.Checking
 			_state.value = try {
-				val release = withContext(Dispatchers.IO) { fetchLatest() }
-				if (release != null && isNewer(release.version, currentVersion)) PsyUpdateState.Available(release) else PsyUpdateState.UpToDate
+				val release = withContext(Dispatchers.IO) { fetchRelease(LATEST_URL, currentVersion) }
+				if (isNewer(release.version, currentVersion)) PsyUpdateState.Available(release) else PsyUpdateState.UpToDate
 			} catch (error: Exception) {
 				Timber.w(error, "Update check failed")
-				PsyUpdateState.Idle
+				PsyUpdateState.Failed(null)
 			}
 		}
 	}
@@ -108,6 +110,9 @@ class PsyUpdater(private val context: Context) {
 			} catch (error: Exception) {
 				Timber.w(error, "Update failed")
 				_state.value = PsyUpdateState.Failed(release)
+			} finally {
+				// The installer has its own copy
+				withContext(Dispatchers.IO) { apkFile.delete() }
 			}
 		}
 	}
@@ -122,23 +127,10 @@ class PsyUpdater(private val context: Context) {
 		}
 	}
 
-	private fun fetchLatest(): PsyRelease? {
-		val connection = URL(LATEST_URL).openConnection() as HttpURLConnection
-		connection.connectTimeout = TIMEOUT_MS
-		connection.readTimeout = TIMEOUT_MS
-		connection.setRequestProperty("Accept", "application/vnd.github+json")
-		connection.setRequestProperty("User-Agent", "PsyFinity/$currentVersion")
-		return try {
-			if (connection.responseCode != HttpURLConnection.HTTP_OK) null
-			else parseRelease(connection.inputStream.bufferedReader().use { it.readText() })
-		} finally {
-			connection.disconnect()
-		}
-	}
+	private val apkFile get() = File(File(context.cacheDir, "updates"), PSY_APK_NAME)
 
 	private fun download(release: PsyRelease, onProgress: (Float) -> Unit): File {
-		val dir = File(context.cacheDir, "updates").apply { mkdirs() }
-		val file = File(dir, PSY_APK_NAME)
+		val file = apkFile.apply { parentFile?.mkdirs() }
 		val connection = URL(release.apkUrl).openConnection() as HttpURLConnection
 		connection.connectTimeout = TIMEOUT_MS
 		connection.readTimeout = TIMEOUT_MS
@@ -175,8 +167,7 @@ class PsyUpdater(private val context: Context) {
 			setAppPackageName(context.packageName)
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
 		}
-		val id = installer.createSession(params)
-		installer.openSession(id).use { session ->
+		installer.handOver(params) { id, session ->
 			session.openWrite(PSY_APK_NAME, 0, apk.length()).use { out ->
 				apk.inputStream().use { it.copyTo(out) }
 				session.fsync(out)
@@ -194,6 +185,33 @@ class PsyUpdater(private val context: Context) {
 			}
 			session.commit(PendingIntent.getActivity(context, id, intent, flags, options).intentSender)
 		}
+	}
+}
+
+/** The newest release on GitHub. Fails when GitHub refuses or the release has no APK (yet). */
+internal fun fetchRelease(url: String, currentVersion: String): PsyRelease {
+	val connection = URL(url).openConnection() as HttpURLConnection
+	connection.connectTimeout = TIMEOUT_MS
+	connection.readTimeout = TIMEOUT_MS
+	connection.setRequestProperty("Accept", "application/vnd.github+json")
+	connection.setRequestProperty("User-Agent", "PsyFinity/$currentVersion")
+	return try {
+		if (connection.responseCode != HttpURLConnection.HTTP_OK) throw IOException("GitHub answered ${connection.responseCode}")
+		parseRelease(connection.inputStream.bufferedReader().use { it.readText() }) ?: throw IOException("The release has no $PSY_APK_NAME")
+	} finally {
+		connection.disconnect()
+	}
+}
+
+/** Fills an install session with [block], which also commits it. When that fails, nothing of it stays on the device. */
+@Suppress("TooGenericExceptionCaught")
+internal fun PackageInstaller.handOver(params: PackageInstaller.SessionParams, block: (Int, PackageInstaller.Session) -> Unit) {
+	val id = createSession(params)
+	try {
+		openSession(id).use { block(id, it) }
+	} catch (error: Exception) {
+		runCatching { abandonSession(id) }
+		throw error
 	}
 }
 

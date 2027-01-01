@@ -1,5 +1,6 @@
 package org.jellyfin.playback.jellyfin
 
+import org.jellyfin.playback.jellyfin.mediastream.mediaSource
 import android.content.Context
 import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.core.spec.style.FunSpec
@@ -168,5 +169,14 @@ class PlaySessionTests : FunSpec({
 		eventually(2.seconds) { setup.api.reports.filterIsInstance<PlaybackStopInfo>().size shouldBe 1 }
 		delay(200.milliseconds)
 		setup.api.reports.filterIsInstance<PlaybackStopInfo>().single().failed shouldBe true
+	}
+
+	test("the reports name the media source that plays") {
+		val setup = Setup(50.milliseconds)
+		setup.entry.mediaSource = mockk { every { id } returns "source" }
+		setup.start()
+		eventually(2.seconds) { setup.progress().size shouldBeGreaterThan 0 }
+		setup.api.reports.filterIsInstance<PlaybackStartInfo>().single().mediaSourceId shouldBe "source"
+		setup.progress().first().mediaSourceId shouldBe "source"
 	}
 })

@@ -91,6 +91,9 @@ class ServerRepositoryImpl(
 				servers += server
 				_discoveredServers.emit(servers.toList())
 			}
+
+		// Without any answer the servers of the last search would stay in the list
+		_discoveredServers.emit(servers.toList())
 	}
 
 	override fun setCurrentServer(server: Server?) {
@@ -202,7 +205,9 @@ class ServerRepositoryImpl(
 		val serverInfo = authenticationStore.getServer(server.id) ?: return false
 
 		return try {
-			updateServerInternal(server.id, serverInfo, force) != null
+			val updated = updateServerInternal(server.id, serverInfo, force) != null
+			if (updated) loadStoredServers()
+			updated
 		} catch (err: ApiClientException) {
 			Timber.e(err, "Unable to update server")
 

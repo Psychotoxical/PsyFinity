@@ -1,5 +1,13 @@
 package org.jellyfin.androidtv.psy.update
 
+import java.net.InetSocketAddress
+import java.io.IOException
+import io.mockk.verify
+import io.mockk.mockk
+import io.mockk.every
+import io.kotest.assertions.throwables.shouldThrow
+import com.sun.net.httpserver.HttpServer
+import android.content.pm.PackageInstaller
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 
@@ -35,5 +43,37 @@ class PsyUpdateTests : FunSpec({
 
 	test("the release text is shortened to its bullet points for the dialog") {
 		releaseSummary("## Added\n\n- Update checker.\n- Wordmarks.\n\n## Download\n\n| a | b |") shouldBe listOf("Update checker.", "Wordmarks.")
+	}
+
+	test("a refused check or a release without the APK is an error, not the newest version") {
+		var status = 403
+		var body = "{}"
+		val server = HttpServer.create(InetSocketAddress("localhost", 0), 0).apply {
+			createContext("/") { exchange ->
+				exchange.sendResponseHeaders(status, body.length.toLong())
+				exchange.responseBody.use { it.write(body.toByteArray()) }
+			}
+			start()
+		}
+		val url = "http://localhost:${server.address.port}/"
+		try {
+			shouldThrow<IOException> { fetchRelease(url, "1.0.0") }
+			status = 200
+			body = """{"tag_name": "v1.1.0", "assets": []}"""
+			shouldThrow<IOException> { fetchRelease(url, "1.0.0") }
+			body = """{"tag_name": "v1.1.0", "assets": [{"name": "PsyFinity.apk", "browser_download_url": "https://example.org/PsyFinity.apk"}]}"""
+			fetchRelease(url, "1.0.0").version shouldBe "1.1.0"
+		} finally {
+			server.stop(0)
+		}
+	}
+
+	test("an install session that could not be filled is given up") {
+		val installer = mockk<PackageInstaller>(relaxed = true) { every { createSession(any()) } returns 7 }
+		installer.handOver(mockk()) { _, _ -> }
+		verify(exactly = 0) { installer.abandonSession(any()) }
+
+		shouldThrow<IOException> { installer.handOver(mockk()) { _, _ -> throw IOException("no space left") } }
+		verify { installer.abandonSession(7) }
 	}
 })

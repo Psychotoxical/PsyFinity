@@ -28,6 +28,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.auth.repository.SessionRepository
+import org.jellyfin.androidtv.auth.repository.accountKey
 import org.jellyfin.androidtv.data.repository.ItemRepository
 import org.jellyfin.androidtv.data.repository.UserViewsRepository
 import org.jellyfin.androidtv.integration.provider.ImageProvider
@@ -94,6 +96,7 @@ class LeanbackChannelWorker(
 	}
 
 	private val api by inject<ApiClient>()
+	private val sessionRepository by inject<SessionRepository>()
 	private val userPreferences by inject<UserPreferences>()
 	private val userViewsRepository by inject<UserViewsRepository>()
 	private val imageHelper by inject<ImageHelper>()
@@ -427,6 +430,9 @@ class LeanbackChannelWorker(
 	 */
 	@SuppressLint("RestrictedApi")
 	private fun updateWatchNext(nextUpItems: List<BaseItemDto>) {
+		val hidden = hiddenByUser()
+			.keepHidden(removed = getCurrentWatchNext().filter { !it.isBrowsable }.mapNotNull { it.internalProviderId }.toSet(), nextUpItems)
+			.also(::storeHidden)
 		deletePrograms(nextUpItems)
 
 		// Get current watch next state
@@ -434,12 +440,20 @@ class LeanbackChannelWorker(
 
 		// Create all programs in nextUpItems but not in watch next
 		val programsToAdd = nextUpItems
-			.filter { next -> currentWatchNextPrograms.none { it.internalProviderId == next.id.toString() } }
+			.filter { next -> next.watchNextKey !in hidden && currentWatchNextPrograms.none { it.internalProviderId == next.id.toString() } }
 		context.contentResolver.bulkInsert(
 			WatchNextPrograms.CONTENT_URI,
 			programsToAdd.map { item -> getBaseItemAsWatchNextProgram(item).toContentValues() }
 				.toTypedArray())
 	}
+
+	private val hiddenKey get() = "watch_next_hidden ${sessionRepository.accountKey}"
+
+	private fun hiddenByUser(): Set<String> =
+		context.getSharedPreferences(CHANNEL_STORE_NAME, Context.MODE_PRIVATE).getStringSet(hiddenKey, null).orEmpty()
+
+	private fun storeHidden(hidden: Set<String>) =
+		context.getSharedPreferences(CHANNEL_STORE_NAME, Context.MODE_PRIVATE).edit { putStringSet(hiddenKey, hidden) }
 
 	/**
 	 * Delete stale programs from the watch next row. Items that don't need to be touched are

@@ -1,5 +1,7 @@
 package org.jellyfin.androidtv.psy.library
 
+import org.jellyfin.androidtv.psy.components.noAnswer
+import org.jellyfin.androidtv.psy.components.showNote
 import org.jellyfin.androidtv.psy.components.tr
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +19,7 @@ import org.jellyfin.androidtv.util.playFirstUnwatchedItem
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.UpdateUserItemDataDto
+import timber.log.Timber
 
 enum class PsyContextAction { RESUME, PLAY, FROM_START, NEXT_UP, FIRST_UNWATCHED, SHUFFLE, DETAILS, MARK_PLAYED, MARK_UNPLAYED, FAVORITE_ADD, FAVORITE_REMOVE, REMOVE_FROM_CONTINUE, QUEUE, INSTANT_MIX }
 
@@ -88,7 +91,14 @@ class PsyContextActionRunner(
 	@Suppress("DEPRECATION")
 	private fun queueAll(item: BaseItemDto, context: Context) =
 		playbackHelper.getItemsToPlay(context, item, false, false, object : Response<List<BaseItemDto>>() {
-			override fun onResponse(response: List<BaseItemDto>) = mediaManager.addToAudioQueue(response)
+			override fun onResponse(response: List<BaseItemDto>) =
+				if (response.isEmpty()) showNote(context, tr("Nichts zum Abspielen gefunden", "Nothing to play"))
+				else mediaManager.addToAudioQueue(response)
+
+			override fun onError(exception: Exception) {
+				Timber.w(exception, "Failed to load the items for the queue")
+				showNote(context, noAnswer())
+			}
 		})
 
 	suspend fun run(action: PsyContextAction, item: BaseItemDto, context: Context): Boolean = when (action) {

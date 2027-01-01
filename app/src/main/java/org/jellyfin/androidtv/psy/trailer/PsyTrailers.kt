@@ -1,7 +1,11 @@
 package org.jellyfin.androidtv.psy.trailer
 
+import androidx.compose.ui.input.key.Key
 import org.jellyfin.sdk.model.api.BaseItemDto
 import java.net.URI
+
+/** Seconds the remote jumps with Left and Right. */
+private const val SEEK_SECONDS = 10
 
 private val idPattern = Regex("^[A-Za-z0-9_-]{11}$")
 
@@ -33,6 +37,16 @@ fun trailerRefusal(code: Int): PsyTrailerRefusal = when (code) {
 	else -> PsyTrailerRefusal.OTHER
 }
 
+/** What a key of the remote does in the trailer page; null for keys that are not for the trailer. */
+fun trailerCommand(key: Key): String? = when (key) {
+	Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.MediaPlayPause, Key.Spacebar -> "psyToggle()"
+	Key.MediaPlay -> "psyPlay()"
+	Key.MediaPause -> "psyPause()"
+	Key.DirectionLeft, Key.MediaRewind -> "psySeek(-$SEEK_SECONDS)"
+	Key.DirectionRight, Key.MediaFastForward -> "psySeek($SEEK_SECONDS)"
+	else -> null
+}
+
 /**
  * Page around YouTube's official IFrame player: fullscreen, autoplay, no YouTube controls (the remote drives it
  * through [PsyTrailerBridge]). Ending or an error calls back into the app.
@@ -58,6 +72,8 @@ fun trailerPage(videoId: String, origin: String): String = """
 		});
 	}
 	function psyToggle() { if (!player) return; if (player.getPlayerState() == 1) player.pauseVideo(); else player.playVideo(); }
+	function psyPlay() { if (player) player.playVideo(); }
+	function psyPause() { if (player) player.pauseVideo(); }
 	function psySeek(s) { if (!player) return; player.seekTo(Math.max(0, player.getCurrentTime() + s), true); }
 	function psyProgress() { if (!player || !player.getDuration) return; PsyTrailer.progress(player.getCurrentTime(), player.getDuration()); }
 	setInterval(psyProgress, 500);
