@@ -215,6 +215,8 @@ fun CustomPlaybackOverlayFragment.showSceneCast() {
 	val position = playbackControllerContainer.playbackController?.currentPosition ?: return
 	val actors = sceneTimeline?.actorsAt(position) ?: return
 
+	// Pausing would bring the controls up behind the row; the next key in the player allows them again.
+	leanbackOverlayFragment.setShouldShowOverlay(false)
 	PsySceneCastDialog.show(requireContext(), api, actors) { keyCode, event -> onKey(view, keyCode, event) }
 }
 
