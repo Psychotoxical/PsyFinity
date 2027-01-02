@@ -981,7 +981,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     }
 
     public void endPlayback(Boolean closeActivity) {
-        org.jellyfin.androidtv.psy.player.PsyTrackDialog.dismissOpen();
+        org.jellyfin.androidtv.psy.player.PsyPlayerDialog.dismissOpen();
         if (audioDeviceWatcher != null) {
             audioDeviceWatcher.stop();
             audioDeviceWatcher = null;
@@ -1019,7 +1019,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     }
 
     public void next() {
-        org.jellyfin.androidtv.psy.player.PsyTrackDialog.dismissOpen();
+        org.jellyfin.androidtv.psy.player.PsyPlayerDialog.dismissOpen();
         Timber.d("Next called.");
         if (mCurrentIndex < mItems.size() - 1) {
             stop();
@@ -1033,7 +1033,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     }
 
     public void prev() {
-        org.jellyfin.androidtv.psy.player.PsyTrackDialog.dismissOpen();
+        org.jellyfin.androidtv.psy.player.PsyPlayerDialog.dismissOpen();
         Timber.d("Prev called.");
         if (mCurrentIndex > 0 && mItems.size() > 0) {
             stop();
