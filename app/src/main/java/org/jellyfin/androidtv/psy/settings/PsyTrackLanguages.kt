@@ -1,5 +1,7 @@
 package org.jellyfin.androidtv.psy.settings
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.psy.components.tr
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.localizationApi
@@ -75,14 +77,19 @@ val subtitleModes = listOf(
 	SubtitlePlaybackMode.ALWAYS,
 )
 
-/** Reads and writes the language choices in the profile of the signed-in user on the server, which picks the tracks. */
+/**
+ * Reads and writes the language choices in the profile of the signed-in user on the server, which picks the tracks.
+ * The requests move to an IO thread themselves, because the client reads the answers on the thread it is called from.
+ */
 class PsyTrackLanguageRepository(private val api: ApiClient) {
-	suspend fun load(): UserConfiguration = requireNotNull(api.userApi.getCurrentUser().content.configuration) { "The server sent no user configuration" }
+	suspend fun load(): UserConfiguration = withContext(Dispatchers.IO) {
+		requireNotNull(api.userApi.getCurrentUser().content.configuration) { "The server sent no user configuration" }
+	}
 
-	suspend fun cultures(): List<CultureDto> = api.localizationApi.getCultures().content
+	suspend fun cultures(): List<CultureDto> = withContext(Dispatchers.IO) { api.localizationApi.getCultures().content }
 
 	/** The profile is written as a whole, so [change] goes on top of what is stored now and not of what was shown. */
 	suspend fun change(change: (UserConfiguration) -> UserConfiguration) {
-		api.userApi.updateUserConfiguration(data = change(load()))
+		withContext(Dispatchers.IO) { api.userApi.updateUserConfiguration(data = change(load())) }
 	}
 }
