@@ -6,7 +6,7 @@ Every version has its own section. The section of a version becomes the text of 
 
 ### Added
 
-- Settings, Playback: choose the audio language, the subtitle language and when subtitles show. The choice is kept in the Jellyfin account and applies on every device.
+- Settings, Playback: choose the audio language, the subtitle language and when subtitles show. The choice is kept in the Jellyfin account and applies on every device you use with it.
 
 ### Changed
 
