@@ -20,6 +20,7 @@ import androidx.leanback.widget.PlaybackTransportRowPresenter;
 import androidx.leanback.widget.RowPresenter;
 
 import org.jellyfin.androidtv.R;
+import org.jellyfin.androidtv.psy.components.PsyLanguageKt;
 import org.jellyfin.androidtv.preference.UserPreferences;
 import org.jellyfin.androidtv.preference.constant.ClockBehavior;
 import org.jellyfin.androidtv.ui.playback.PlaybackController;
@@ -35,6 +36,7 @@ import org.jellyfin.androidtv.ui.playback.overlay.action.PlaybackSpeedAction;
 import org.jellyfin.androidtv.ui.playback.overlay.action.PreviousLiveTvChannelAction;
 import org.jellyfin.androidtv.ui.playback.overlay.action.RecordAction;
 import org.jellyfin.androidtv.ui.playback.overlay.action.RewindAction;
+import org.jellyfin.androidtv.ui.playback.overlay.action.SceneCastAction;
 import org.jellyfin.androidtv.ui.playback.overlay.action.SelectAudioAction;
 import org.jellyfin.androidtv.ui.playback.overlay.action.SelectQualityAction;
 import org.jellyfin.androidtv.ui.playback.overlay.action.SkipNextAction;
@@ -60,6 +62,7 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
     private PlaybackSpeedAction playbackSpeedAction;
     private ZoomAction zoomAction;
     private ChapterAction chapterAction;
+    private SceneCastAction sceneCastAction;
 
     // TV actions
     private PreviousLiveTvChannelAction previousLiveTvChannelAction;
@@ -207,6 +210,9 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
         chapterAction = new ChapterAction(context, this);
         chapterAction.setLabels(new String[]{context.getString(R.string.lbl_chapters)});
 
+        sceneCastAction = new SceneCastAction(context, this);
+        sceneCastAction.setLabels(new String[]{PsyLanguageKt.tr("Schauspieler der Szene", "Actors in this scene")});
+
         previousLiveTvChannelAction = new PreviousLiveTvChannelAction(context, this);
         previousLiveTvChannelAction.setLabels(new String[]{context.getString(R.string.lbl_prev_item)});
         channelBarChannelAction = new ChannelBarChannelAction(context, this);
@@ -255,7 +261,7 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
             primaryActionsAdapter.add(skipNextAction);
         }
 
-        // Right: audio · subtitles · (live TV) · chapters · speed · quality · aspect ratio
+        // Right: audio · subtitles · (live TV) · actors · chapters · speed · quality · aspect ratio
         if (playerAdapter.hasMultiAudio()) {
             secondaryActionsAdapter.add(selectAudioAction);
         }
@@ -272,6 +278,10 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
                 secondaryActionsAdapter.add(recordAction);
                 recordingStateChanged();
             }
+        }
+
+        if (playerAdapter.hasSceneCast()) {
+            secondaryActionsAdapter.add(sceneCastAction);
         }
 
         if (playerAdapter.hasChapters()) {
@@ -367,6 +377,14 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
         if (secondaryActionsAdapter.size() > 0)
             secondaryActionsAdapter.clear();
         addMediaActions();
+    }
+
+    /** The actors arrive after the bar was filled: adds their button in place, the focus stays where it is. */
+    void sceneCastChanged() {
+        if (!getPlayerAdapter().hasSceneCast() || secondaryActionsAdapter.indexOf(sceneCastAction) >= 0) return;
+        int next = secondaryActionsAdapter.indexOf(chapterAction);
+        if (next < 0) next = secondaryActionsAdapter.indexOf(playbackSpeedAction);
+        if (next >= 0) secondaryActionsAdapter.add(next, sceneCastAction);
     }
 
     void recordingStateChanged() {

@@ -45,7 +45,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -353,7 +352,10 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto, colle
 				LazyRow(state = castState, modifier = Modifier.fillMaxSize().padding(5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
 					itemsIndexed(castList, key = { index, member -> "${member.id}-$index" }) { index, member ->
 						PsyCastCard(
-							member = member,
+							name = member.name,
+							role = member.role,
+							imageUrl = member.image?.getUrl(api, fillWidth = 220, fillHeight = 220),
+							blurHash = member.image?.blurHash,
 							modifier = Modifier.focusRequester(castFocus[index]),
 							onFocus = { viewModel.focus = PsyInfoFocus.Cast(index) },
 							onClick = { navigationRepository.navigate(Destinations.psyLibrary(PsyLibraryLevel.Person(member.id), tr("Schauspieler", "Actors"), member.name)) },
@@ -492,41 +494,6 @@ private fun PsyInfoContent(viewModel: PsyInfoViewModel, item: BaseItemDto, colle
 			onChanged = { viewModel.onReturned() },
 		)
 		null -> Unit
-	}
-}
-
-@Composable
-private fun PsyCastCard(member: PsyCastMember, modifier: Modifier, onFocus: () -> Unit, onClick: () -> Unit, onLongClick: () -> Unit) {
-	val api = koinInject<ApiClient>()
-	val interactionSource = remember { MutableInteractionSource() }
-	val focused by interactionSource.collectIsFocusedAsState()
-	LaunchedEffect(focused) { if (focused) onFocus() }
-	Column(
-		modifier = modifier
-			.width(110.dp)
-			.height(155.dp)
-			.clip(RoundedCornerShape(5.dp))
-			.background(if (focused) PsyColors.mauve else PsyColors.surface0.copy(alpha = 0.6f))
-			.combinedClickable(interactionSource = interactionSource, indication = null, role = Role.Button, onClick = onClick, onLongClick = onLongClick),
-	) {
-		Box(modifier = Modifier.fillMaxWidth().height(110.dp).clipToBounds().background(PsyColors.surface0), contentAlignment = Alignment.Center) {
-			val image = member.image
-			if (image != null) {
-				AsyncImage(
-					url = image.getUrl(api, fillWidth = 220, fillHeight = 220),
-					blurHash = image.blurHash,
-					aspectRatio = 1f,
-					scaleType = ImageView.ScaleType.CENTER_CROP,
-					modifier = Modifier.fillMaxSize(),
-				)
-			} else {
-				Image(imageVector = PsyIcons.user, contentDescription = null, colorFilter = ColorFilter.tint(PsyColors.overlay0), modifier = Modifier.size(36.dp))
-			}
-		}
-		Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
-			Text(member.name, color = if (focused) PsyColors.crust else PsyColors.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-			member.role?.let { Text(it, color = if (focused) PsyColors.mantle else PsyColors.subtext0, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-		}
 	}
 }
 

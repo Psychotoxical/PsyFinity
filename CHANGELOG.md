@@ -7,6 +7,7 @@ Every version has its own section. The section of a version becomes the text of 
 ### Added
 
 - Settings, Playback: choose the audio language, the subtitle language and when subtitles show. The choice is kept in the Jellyfin account and applies on every device you use with it.
+- Player: a new button shows the actors of the running scene. It appears for films and episodes that the [X-Ray plugin](https://github.com/jobinlawrance/jellyfin-xray) on the server has analysed; without the plugin nothing changes.
 
 ### Changed
 

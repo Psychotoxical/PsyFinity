@@ -5,6 +5,7 @@ import androidx.leanback.media.PlayerAdapter;
 
 import org.jellyfin.androidtv.auth.repository.UserRepository;
 import org.jellyfin.androidtv.ui.playback.CustomPlaybackOverlayFragment;
+import org.jellyfin.androidtv.ui.playback.CustomPlaybackOverlayFragmentHelperKt;
 import org.jellyfin.androidtv.ui.playback.PlaybackController;
 import org.jellyfin.androidtv.util.Utils;
 import org.jellyfin.androidtv.util.apiclient.StreamHelper;
@@ -177,6 +178,10 @@ public class VideoPlayerAdapter extends PlayerAdapter {
 
     MediaSourceInfo getCurrentMediaSource() {
         return playbackController.getCurrentMediaSource();
+    }
+
+    boolean hasSceneCast() {
+        return !isLiveTv() && customPlaybackOverlayFragment != null && CustomPlaybackOverlayFragmentHelperKt.getSceneTimeline(customPlaybackOverlayFragment) != null;
     }
 
     boolean hasChapters() {

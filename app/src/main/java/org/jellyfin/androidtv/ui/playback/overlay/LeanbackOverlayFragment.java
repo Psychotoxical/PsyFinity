@@ -123,6 +123,10 @@ public class LeanbackOverlayFragment extends PlaybackSupportFragment {
         playerAdapter.updateDuration();
     }
 
+    public void sceneCastChanged() {
+        playerGlue.sceneCastChanged();
+    }
+
     public void recordingStateChanged() {
         playerGlue.recordingStateChanged();
     }

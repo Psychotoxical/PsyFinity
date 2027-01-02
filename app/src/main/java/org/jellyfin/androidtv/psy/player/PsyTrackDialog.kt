@@ -50,15 +50,6 @@ data class PsyTrackChoice(val id: Int, val line: PsyTrackLine, val checked: Bool
  * language and tags above, codec below; for audio a right column with where the sound goes now.
  */
 object PsyTrackDialog {
-	private var open: ComponentDialog? = null
-
-	/** Closes an open dialog: the player ended or moved to another item, its tracks no longer apply. */
-	@JvmStatic
-	fun dismissOpen() {
-		open?.takeIf { it.isShowing }?.dismiss()
-		open = null
-	}
-
 	fun show(
 		context: Context,
 		title: String,
@@ -77,13 +68,7 @@ object PsyTrackDialog {
 			}
 		}
 		dialog.setContentView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-		dialog.setOnDismissListener {
-			if (open === dialog) open = null
-			onDismiss()
-		}
-		dismissOpen()
-		open = dialog
-		dialog.show()
+		PsyPlayerDialog.show(dialog, onDismiss)
 		// The dialog theme caps the window width; the content decides it here (wide with the output column).
 		val widthDp = if (output != null) 760 else 520
 		dialog.window?.setLayout((widthDp * context.resources.displayMetrics.density).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)

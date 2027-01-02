@@ -10,6 +10,8 @@ import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.data.repository.ItemMutationRepository
+import org.jellyfin.androidtv.psy.player.PsySceneCastDialog
+import org.jellyfin.androidtv.psy.player.PsySceneTimeline
 import org.jellyfin.androidtv.ui.GuideChannelHeader
 import org.jellyfin.androidtv.ui.asTimerInfoDto
 import org.jellyfin.androidtv.ui.livetv.TvManager
@@ -187,6 +189,33 @@ fun CustomPlaybackOverlayFragment.recordProgram(program: BaseItemDto, isSeries: 
 			}
 		)
 	}
+}
+
+/** Who is on screen when in the playing file, null while unknown or when the server cannot tell. */
+val CustomPlaybackOverlayFragment.sceneTimeline: PsySceneTimeline?
+	get() {
+		val playbackControllerContainer by inject<PlaybackControllerContainer>()
+		return sceneCast.timelineOf(playbackControllerContainer.playbackController?.currentMediaSource?.id)
+	}
+
+fun CustomPlaybackOverlayFragment.loadSceneCast() {
+	val api by inject<ApiClient>()
+	val playbackControllerContainer by inject<PlaybackControllerContainer>()
+	val sourceId = playbackControllerContainer.playbackController?.currentMediaSource?.id
+
+	lifecycleScope.launch {
+		withContext(Dispatchers.IO) { sceneCast.load(api, sourceId) }
+		leanbackOverlayFragment?.sceneCastChanged()
+	}
+}
+
+fun CustomPlaybackOverlayFragment.showSceneCast() {
+	val api by inject<ApiClient>()
+	val playbackControllerContainer by inject<PlaybackControllerContainer>()
+	val position = playbackControllerContainer.playbackController?.currentPosition ?: return
+	val actors = sceneTimeline?.actorsAt(position) ?: return
+
+	PsySceneCastDialog.show(requireContext(), api, actors) { keyCode, event -> onKey(view, keyCode, event) }
 }
 
 fun CustomPlaybackOverlayFragment.askToSkip(start: Duration, end: Duration) {

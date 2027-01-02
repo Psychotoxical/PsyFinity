@@ -46,6 +46,7 @@ import org.jellyfin.androidtv.databinding.VlcPlayerInterfaceBinding;
 import org.jellyfin.androidtv.ui.GuideChannelHeader;
 import org.jellyfin.androidtv.ui.GuidePagingButton;
 import org.jellyfin.androidtv.ui.HorizontalScrollViewListener;
+import org.jellyfin.androidtv.psy.player.PsySceneCast;
 import org.jellyfin.androidtv.ui.LiveProgramDetailPopup;
 import org.jellyfin.androidtv.ui.ObservableHorizontalScrollView;
 import org.jellyfin.androidtv.ui.ObservableScrollView;
@@ -93,6 +94,7 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
     private ListRow mChapterRow;
     private ArrayObjectAdapter mPopupRowAdapter;
     private PositionableListRowPresenter mPopupRowPresenter;
+    final PsySceneCast sceneCast = new PsySceneCast();
 
     //Live guide items
     private static final int PAGE_SIZE = 75;
@@ -1276,6 +1278,7 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
                 prepareChannelAdapter();
             } else {
                 prepareChapterAdapter();
+                CustomPlaybackOverlayFragmentHelperKt.loadSceneCast(this);
             }
         }
     }
