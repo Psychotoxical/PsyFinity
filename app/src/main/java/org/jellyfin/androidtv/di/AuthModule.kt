@@ -20,6 +20,7 @@ val authModule = module {
 	single<AuthenticationRepository> {
 		AuthenticationRepositoryImpl(get(), get(), get(), get(), get(), get(defaultDeviceInfo))
 	}
+	single { org.jellyfin.androidtv.psy.settings.PsyTrackLanguageRepository(get()) }
 	single { CredentialPromptRepository(get(), get(), get(), get(), get(defaultDeviceInfo)) }
 	single<ServerRepository> { ServerRepositoryImpl(get(), get()) }
 	single<ServerUserRepository> { ServerUserRepositoryImpl(get(), get(), get()) }

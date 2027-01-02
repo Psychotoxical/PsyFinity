@@ -4,6 +4,14 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+### Added
+
+- Settings, Playback: choose the audio language, the subtitle language and when subtitles show. The choice is kept in the Jellyfin account and applies on every device.
+
+### Changed
+
+- Player: an audio track or subtitles picked by hand stay for that film, or for the whole series. The next film starts with the languages from the settings again.
+
 ### Fixed
 
 - Player: films whose subtitle tracks are not numbered in order could crash the app when they started.

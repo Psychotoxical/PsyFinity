@@ -87,6 +87,10 @@ object Routes {
 	const val LIVETV_GUIDE_CHANNEL_ORDER = "/livetv/guide/channel-order"
 	const val PLAYBACK = "/playback"
 	const val PLAYBACK_PLAYER = "/playback/player"
+	const val PLAYBACK_LANGUAGES = "/playback/languages"
+	const val PLAYBACK_AUDIO_LANGUAGE = "/playback/languages/audio"
+	const val PLAYBACK_SUBTITLE_LANGUAGE = "/playback/languages/subtitles"
+	const val PLAYBACK_SUBTITLE_MODE = "/playback/languages/subtitle-mode"
 	const val PLAYBACK_PHOTO_PLAYER = "/playback/photo-player"
 	const val PLAYBACK_NEXT_UP = "/playback/next-up"
 	const val PLAYBACK_NEXT_UP_BEHAVIOR = "/playback/next-up/behavior"
@@ -211,6 +215,18 @@ val routes = mapOf<String, RouteComposable>(
 	},
 	Routes.PLAYBACK_PLAYER to {
 		SettingsPlaybackPlayerScreen()
+	},
+	Routes.PLAYBACK_LANGUAGES to {
+		org.jellyfin.androidtv.psy.settings.SettingsTrackLanguagesScreen()
+	},
+	Routes.PLAYBACK_AUDIO_LANGUAGE to {
+		org.jellyfin.androidtv.psy.settings.SettingsAudioLanguageScreen()
+	},
+	Routes.PLAYBACK_SUBTITLE_LANGUAGE to {
+		org.jellyfin.androidtv.psy.settings.SettingsSubtitleLanguageScreen()
+	},
+	Routes.PLAYBACK_SUBTITLE_MODE to {
+		org.jellyfin.androidtv.psy.settings.SettingsSubtitleModeScreen()
 	},
 	Routes.PLAYBACK_PHOTO_PLAYER to {
 		SettingsPlaybackPhotoPlayerScreen()
