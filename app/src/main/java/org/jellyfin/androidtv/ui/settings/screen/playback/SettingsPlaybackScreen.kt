@@ -16,6 +16,7 @@ import coil3.compose.rememberAsyncImagePainter
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.repository.ExternalAppRepository
 import org.jellyfin.androidtv.preference.UserPreferences
+import org.jellyfin.androidtv.psy.components.tr
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.LocalShapes
 import org.jellyfin.androidtv.ui.base.Text
@@ -62,6 +63,15 @@ fun SettingsPlaybackScreen() {
 				},
 				onClick = { router.push(Routes.PLAYBACK_PLAYER) },
 				modifier = Modifier.focusKey(Routes.PLAYBACK_PLAYER)
+			)
+		}
+
+		item {
+			ListButton(
+				leadingContent = { Icon(painterResource(R.drawable.ic_language), contentDescription = null) },
+				headingContent = { Text(tr("Ton- und Untertitelsprache", "Audio and subtitle language")) },
+				onClick = { router.push(Routes.PLAYBACK_LANGUAGES) },
+				modifier = Modifier.focusKey(Routes.PLAYBACK_LANGUAGES)
 			)
 		}
 
